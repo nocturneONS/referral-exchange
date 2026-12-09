@@ -20,6 +20,7 @@ import { runEvidenceQualityStudy, exportEvidenceQualityMarkdown } from "./exchan
 import { runAdmissionPathwayStudy, exportAdmissionPathwayMarkdown } from "./admission-pathway-study.js";
 import { runRecommenderAccountabilityStudy, exportRecommenderAccountabilityMarkdown } from "./recommender-accountability-study.js";
 import { runModerationCohortCalibration, exportModerationCohortCalibrationMarkdown } from "./moderation-cohort-calibration.js";
+import { runSignalProvenanceStudy } from "./signal-provenance.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -38,7 +39,11 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("moderation-cohorts")) {
+if (args.has("signal-provenance")) {
+  const report = runSignalProvenanceStudy(runId);
+  await writeFile(resolve(outputDir, `${runId}.signal-provenance.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
+  process.stdout.write(JSON.stringify({ runId, cases: report.cases.map(row => ({ id: row.id, expected: row.expectedIndependentSignals, actual: row.result.distinctRiskSignals, passed: row.passed })) }, null, 2) + "\n");
+} else if (args.has("moderation-cohorts")) {
   const report = runModerationCohortCalibration(runId);
   await writeFile(resolve(outputDir, `${runId}.moderation-cohorts.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.moderation-cohorts.md`), exportModerationCohortCalibrationMarkdown(report), "utf8");
