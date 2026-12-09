@@ -36,6 +36,10 @@ describe("behavior feature extraction", () => {
     expect(a.disputeShare).toBeCloseTo(1 / 3);
     expect(a.reciprocalPartnerCount).toBe(1);
     expect(a.reciprocalPartnerShare).toBeCloseTo(0.5);
+    expect(a.firstExchangeLagHours).toBeGreaterThan(0);
+    expect(a.sameDayCohortFirstExchangeWithin48hShare).toBe(1);
+    expect(a.sameDayCohortMedianFirstExchangeLagHours).not.toBeNull();
+    expect(a.sameDayCohortActivationLagIqrHours).toBe(0);
     expect(rows.directionalExchangeCoverage).toBe(1);
   });
 
@@ -60,6 +64,11 @@ describe("behavior feature extraction", () => {
     expect(dataset.directionalExchangeCoverage).toBe(1);
     expect(dataset.features.reduce((sum, row) => sum + row.directionalExchangeCount, 0)).toBe(80);
     expect(summarizeFeatureDataset(dataset).directionalExchangeCoverage).toBe(1);
+  });
+
+  it("rejects exchanges dated before a participant account was created", () => {
+    const newAccount = account("new", "2026-12-09T09:00:00.000Z", null);
+    expect(() => extractBehaviorFeatures([newAccount, account("old")], [exchange("early", "new", "old", "2026-12-09T08:00:00.000Z")], asOf)).toThrow(/before a participant account was created/);
   });
 
   it("rejects future events, unknown participants and invalid initiators", () => {

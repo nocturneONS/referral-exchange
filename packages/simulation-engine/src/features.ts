@@ -1,6 +1,6 @@
 import type { SyntheticAccount, SyntheticExchange, VerificationTier } from "../../domain/src/types.js";
 
-export const FEATURE_SCHEMA_VERSION = "1.1.0";
+export const FEATURE_SCHEMA_VERSION = "1.2.0";
 export const VELOCITY_WINDOWS_HOURS = [24, 168, 720] as const;
 
 export interface AccountBehaviorFeatures {
@@ -33,6 +33,10 @@ export interface AccountBehaviorFeatures {
   activeDaysLast7d: number;
   createdAccountsSameDay: number;
   createdAccountsLast7d: number;
+  firstExchangeLagHours: number | null;
+  sameDayCohortFirstExchangeWithin48hShare: number;
+  sameDayCohortMedianFirstExchangeLagHours: number | null;
+  sameDayCohortActivationLagIqrHours: number | null;
   velocityAcceleration7dVs30d: number;
   directionalExchangeCount: number;
   directionalPartnerCount: number;
@@ -100,6 +104,7 @@ export function extractBehaviorFeatures(
     if (!a || !b) throw new Error(`Exchange ${exchange.id} references an unknown account`);
     const timestamp = validTimestamp(exchange.createdAt, `exchange ${exchange.id} createdAt`);
     if (timestamp > now) throw new Error(`Exchange ${exchange.id} occurs after asOf`);
+    if (timestamp < Date.parse(a.createdAt) || timestamp < Date.parse(b.createdAt)) throw new Error(`Exchange ${exchange.id} occurs before a participant account was created`);
     if (exchange.initiatorId && exchange.initiatorId !== exchange.participantA && exchange.initiatorId !== exchange.participantB) {
       throw new Error(`Exchange ${exchange.id} initiator is not a participant`);
     }
@@ -140,6 +145,29 @@ export function extractBehaviorFeatures(
   }
 
   const creationTimes = accounts.map(account => Date.parse(account.createdAt));
+  const cohortLifecycle = new Map<string, { accountCount: number; within48h: number; activationLagsHours: number[] }>();
+  const firstExchangeAt = new Map<string, number | null>();
+  for (const account of accounts) {
+    const own = byAccount.get(account.id)!;
+    const first = own.length ? Math.min(...own.map(exchange => Date.parse(exchange.createdAt))) : null;
+    firstExchangeAt.set(account.id, first);
+    const day = new Date(Date.parse(account.createdAt)).toISOString().slice(0, 10);
+    const cohort = cohortLifecycle.get(day) ?? { accountCount: 0, within48h: 0, activationLagsHours: [] };
+    cohort.accountCount++;
+    if (first !== null) {
+      const lagHours = (first - Date.parse(account.createdAt)) / HOUR;
+      cohort.activationLagsHours.push(lagHours);
+      if (lagHours <= 48) cohort.within48h++;
+    }
+    cohortLifecycle.set(day, cohort);
+  }
+  const percentile = (values: number[], p: number): number | null => {
+    if (!values.length) return null;
+    const sorted = [...values].sort((a, b) => a - b);
+    const position = (sorted.length - 1) * p;
+    const lower = Math.floor(position), upper = Math.ceil(position);
+    return sorted[lower]! + (sorted[upper]! - sorted[lower]!) * (position - lower);
+  };
   const features = accounts.map(account => {
     const ownExchanges = byAccount.get(account.id)!;
     const partnerCounts = new Map<string, number>();
@@ -195,6 +223,11 @@ export function extractBehaviorFeatures(
     const createdAccountsSameDay = creationTimes.filter(ts =>
       new Date(ts).toISOString().slice(0, 10) === new Date(createdAt).toISOString().slice(0, 10)).length;
     const createdAccountsLast7d = creationTimes.filter(ts => ts >= now - 7 * DAY && ts <= now).length;
+    const cohortDay = new Date(createdAt).toISOString().slice(0, 10);
+    const lifecycle = cohortLifecycle.get(cohortDay)!;
+    const firstAt = firstExchangeAt.get(account.id)!;
+    const activationLags = lifecycle.activationLagsHours;
+    const q1 = percentile(activationLags, 0.25), q3 = percentile(activationLags, 0.75);
     return {
       accountId: account.id,
       verificationTier: account.verification,
@@ -225,6 +258,10 @@ export function extractBehaviorFeatures(
       activeDaysLast7d: new Set(timestamps.filter(ts => now - ts <= 7 * DAY).map(ts => new Date(ts).toISOString().slice(0, 10))).size,
       createdAccountsSameDay,
       createdAccountsLast7d,
+      firstExchangeLagHours: firstAt === null ? null : (firstAt - createdAt) / HOUR,
+      sameDayCohortFirstExchangeWithin48hShare: safeShare(lifecycle.within48h, lifecycle.accountCount),
+      sameDayCohortMedianFirstExchangeLagHours: percentile(activationLags, 0.5),
+      sameDayCohortActivationLagIqrHours: q1 === null || q3 === null ? null : q3 - q1,
       velocityAcceleration7dVs30d: exchangesLast30dPerWeek ? (exchangesLast7d / exchangesLast30dPerWeek) : 0,
       directionalExchangeCount: [...directionalPartners.values()].reduce((sum, pair) => sum + pair.out, 0),
       directionalPartnerCount,
