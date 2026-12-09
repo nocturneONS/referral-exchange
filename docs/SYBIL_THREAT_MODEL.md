@@ -36,17 +36,18 @@
 
 ## Defensive principles
 
-1. Use multiple independent signals; no single heuristic is decisive.
-2. Cap influence from one account and correlated clusters.
-3. Diminish repeated-pair contributions.
+1. Use multiple independent behavioral signals; no single heuristic is decisive.
+2. Cap influence from one account and correlated clusters only where evidence supports a real coordinated pattern.
+3. Diminish repeated-pair contributions without treating a small number of partners as suspicious by itself.
 4. Evaluate velocity in multiple windows (for example 24h, 7d, 30d) and in context.
 5. Separate risk flags from permanent reputation penalties.
 6. Treat identity verification as one signal, not a guarantee.
-7. Do not equate shared network/device context with common control.
-8. Require stronger evidence for severe actions.
-9. Preserve reason codes and evidence provenance.
-10. Turn every discovered exploit into a regression test.
+7. Shared counterparties, small components, reciprocal contacts, IPs, devices or geography are not proof of common control and must not trigger enforcement on their own.
+8. Do not attempt to infer family, friendship, household, workplace or other private relationships. Users are not required to explain or prove such relationships.
+9. Require stronger evidence for severe actions; KYC comes before human moderation where proportionate, and only a human can decide a ban.
+10. Preserve reason codes and evidence provenance.
+11. Turn every discovered exploit into a regression test.
 
 ## Red-team evaluation
 
-Measure attack cost, time to acquire reputation, maximum reputation inflation, fraction of attack accounts flagged, collateral impact on honest users, and time to detection. Explicitly test legitimate family, workplace, and community networks to quantify false positives.
+Measure attack cost, time to acquire reputation, maximum reputation inflation, fraction of attack accounts escalated, and impact on ordinary behavior profiles. Include small-network and single-partner controls to ensure topology alone does not trigger KYC or moderation. Do not create a family/friend detector or claim to estimate relationship-based false-positive rates.

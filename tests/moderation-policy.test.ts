@@ -1,14 +1,20 @@
 import { describe, expect, it } from "vitest";
 import { recommendEnforcement, validateModeratorResolution } from "../packages/simulation-engine/src/moderation-policy.js";
 
-const base = { distinctRiskSignals: 0, signalDays: 0, postKycRiskSignals: 0, postKycSignalDays: 0, kycState: "not_requested" as const, previousKycRequests: 0, previousModerationCases: 0 };
+const base = { distinctRiskSignals: 0, signalDays: 0, postKycRiskSignals: 0, postKycSignalDays: 0, networkContextObservations: 0, kycState: "not_requested" as const, previousKycRequests: 0, previousModerationCases: 0 };
 
 describe("graduated verification and moderation policy", () => {
   it("does not escalate a single anomaly", () => {
     expect(recommendEnforcement({ ...base, distinctRiskSignals: 1, signalDays: 1 }).action).toBe("none");
   });
-  it("requests KYC before moderation when signals repeat", () => {
-    const result = recommendEnforcement({ ...base, distinctRiskSignals: 3, signalDays: 2 });
+  it("does not escalate shared-network context on its own", () => {
+    const result = recommendEnforcement({ ...base, networkContextObservations: 20 });
+    expect(result.action).toBe("none");
+    expect(result.reputationInfluence).toBe("normal");
+    expect(result.reasonCodes).toContain("network_context_recorded_not_decisive");
+  });
+  it("requests KYC before moderation when independent signals repeat", () => {
+    const result = recommendEnforcement({ ...base, distinctRiskSignals: 3, signalDays: 2, networkContextObservations: 20 });
     expect(result.action).toBe("request_kyc");
     expect(result.reputationInfluence).toBe("temporarily_capped");
     expect(result.automaticBan).toBe(false);

@@ -17,6 +17,7 @@
 - [x] Graph metrics and multi-run experiment matrix.
 - [x] Versioned account-level behavior feature extraction and regression tests.
 - [x] Descriptive feature-separability baseline and graduated KYC/moderation policy prototype.
+- [x] Explicit safeguard: shared-network context alone cannot trigger KYC, reputation penalties or moderation.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
@@ -31,9 +32,9 @@
 - [ ] Security/fairness report generation.
 
 ## Milestone 4 — Honest-user calibration
-- [ ] Broader legitimate behavior matrix (family, friends, small circles, returning and high-velocity users).
-- [ ] False-positive analysis across all legitimate profiles.
-- [ ] Sensitivity and fairness review.
+- [ ] Calibrate ordinary behavior profiles (single-partner, multi-partner, returning, inactive and high-velocity) without inferring personal relationships.
+- [ ] Verify that shared-network context alone never escalates a user.
+- [ ] Review false positives for independent behavioral signals.
 
 ## Milestone 5 — Cold-start experiments
 - [ ] Zero-reputation initial population.

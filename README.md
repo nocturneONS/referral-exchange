@@ -30,7 +30,9 @@ Synthetic-data laboratory for developing and red-teaming a reputation and trust 
 ### Milestone 1.6 — Detection baseline and graduated enforcement
 - Descriptive per-group feature distributions, standardized mean differences, Cliff's delta and histogram overlap.
 - Evaluation-only labels are isolated from feature extraction; no classifier, guessed threshold, reputation score or automatic ban.
-- Conservative response policy: repeated distinct signals may request KYC; persistent signals after verification or recurrence may go to human moderation.
+- Repeated independent behavioral signals may request KYC; persistent signals after verification or recurrence may go to human moderation.
+- Shared counterparties and small networks are informational context only and never trigger enforcement alone.
+- The project does not infer family, friendship, household or workplace relationships.
 - KYC verifies identity, not honesty. Failed KYC alone is not proof of fraud.
 - Human decisions are auditable; bans require a written reason and an appeal path.
 
@@ -68,4 +70,4 @@ No production user data, credentials, or production database are used. No produc
 
 ## Policy and limitations
 
-See [Detection Baseline](docs/DETECTION_BASELINE.md) and [Enforcement & Moderation](docs/ENFORCEMENT_AND_MODERATION.md). A topology or feature anomaly is not proof of abuse. Families, friends and small communities require explicit false-positive calibration before any production policy is considered.
+See [Detection Baseline](docs/DETECTION_BASELINE.md) and [Enforcement & Moderation](docs/ENFORCEMENT_AND_MODERATION.md). A topology or feature anomaly is not proof of abuse. Shared-network context alone cannot trigger KYC, reduce reputation or cause moderation.

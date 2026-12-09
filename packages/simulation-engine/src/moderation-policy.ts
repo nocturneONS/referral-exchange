@@ -3,10 +3,13 @@ export type EnforcementAction = "none" | "request_kyc" | "manual_review";
 export type ReputationInfluence = "normal" | "temporarily_capped";
 
 export interface ModerationSignals {
+  /** Distinct, independently meaningful behavioral signals. Shared-network context alone must not increment this. */
   distinctRiskSignals: number;
   signalDays: number;
   postKycRiskSignals: number;
   postKycSignalDays: number;
+  /** Informational only: shared counterparties, small components or repeated community contacts. Never triggers escalation alone. */
+  networkContextObservations: number;
   kycState: KycState;
   previousKycRequests: number;
   previousModerationCases: number;
@@ -30,6 +33,7 @@ export function recommendEnforcement(signals: ModerationSignals): EnforcementRec
   const persistentAfterKyc = signals.postKycRiskSignals >= 2 && signals.postKycSignalDays >= 2;
   const reasonCodes: string[] = [];
   if (signals.distinctRiskSignals > 0) reasonCodes.push("risk_signals_observed");
+  if (signals.networkContextObservations > 0) reasonCodes.push("network_context_recorded_not_decisive");
   if (repeated) reasonCodes.push("signals_repeated_across_days");
   if (signals.kycState === "failed") reasonCodes.push("kyc_not_verified");
   if (persistentAfterKyc) reasonCodes.push("signals_persist_after_kyc");
