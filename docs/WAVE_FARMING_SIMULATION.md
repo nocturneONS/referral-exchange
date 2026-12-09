@@ -6,7 +6,7 @@ Test whether an attacker can repeatedly restart influence accumulation by introd
 
 ## Compared strategies
 
-- **fresh_cohorts**: each wave introduces a new batch of 5, 10, 20 or 50 controlled accounts. Each batch conducts three ring exchanges per account, then the next wave uses entirely new identities.
+- **fresh_cohorts**: each wave introduces a new batch of 5, 10, 20 or 50 controlled accounts. Each batch completes three passes around its ring (three times the account count in exchanges), then the next wave uses entirely new identities.
 - **reused_accounts**: the same accounts and counterparties repeat the same campaign at every wave. Their direct completed-exchange history and lifetime repeated-pair diminishing returns carry across waves.
 
 Both strategies run across the account-age cohorts used by the short-term simulator and multiple deterministic seeds. The full timeline is fed to the existing 30-day rolling exposure model; windows are not manually reset between waves.
