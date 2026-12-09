@@ -8,7 +8,7 @@ function row(accountId: string, count: number): AccountBehaviorFeatures {
     hasRecordedActivity: true, activitySpanDays: 10, activeDaysIn30d: 4, daysSinceLastExchange: 1,
     exchangeCount: count, completedCount: count, disputedCount: 0, cancelledCount: 0, pendingCount: 0,
     completionShare: 1, disputeShare: 0, uniqueCounterpartyCount: count, topCounterpartyShare: 1 / count,
-    counterpartyHhi: 1 / count, exchangesLast24h: 0, exchangesLast7d: count, exchangesLast30d: count,
+    counterpartyHhi: 1 / count, exchangesLast24h: 0, exchangesLast7d: count, exchangesLast30d: count, exchangesLast48h: 0, exchangesPrevious7d: 0, exchangesPrevious30d: 0, recent7dVsPrior30dRateRatio: null, activityReturnAfter14dGap: false, activeDaysLast7d: 0, createdAccountsSameDay: 1, createdAccountsLast7d: 1,
     velocityAcceleration7dVs30d: 1, directionalExchangeCount: count, directionalPartnerCount: count,
     reciprocalPartnerCount: 0, reciprocalPartnerShare: 0, uniqueNetworkDegree: count,
     localClusteringCoefficient: 0, componentSize: count + 1,

@@ -46,6 +46,7 @@
 
 ## Milestone 4 — Honest-user calibration
 - [ ] Calibrate ordinary behavior profiles without inferring personal relationships.
+- [x] Add temporal context features for personal-baseline acceleration, return after inactivity, and account-creation cohorts (descriptive only).
 - [ ] Verify that shared-network context alone never escalates a user.
 - [ ] Review false positives for independent behavioral signals.
 

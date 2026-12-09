@@ -41,7 +41,7 @@ const NUMERIC_FEATURES: Array<keyof AccountBehaviorFeatures> = [
   "daysSinceLastExchange", "exchangeCount", "completedCount", "disputedCount",
   "cancelledCount", "pendingCount", "completionShare", "disputeShare",
   "uniqueCounterpartyCount", "topCounterpartyShare", "counterpartyHhi",
-  "exchangesLast24h", "exchangesLast7d", "exchangesLast30d",
+  "exchangesLast24h", "exchangesLast7d", "exchangesLast30d", "exchangesLast48h", "exchangesPrevious7d", "exchangesPrevious30d", "recent7dVsPrior30dRateRatio", "activeDaysLast7d", "createdAccountsSameDay", "createdAccountsLast7d",
   "velocityAcceleration7dVs30d", "directionalExchangeCount", "directionalPartnerCount",
   "reciprocalPartnerCount", "reciprocalPartnerShare", "uniqueNetworkDegree",
   "localClusteringCoefficient", "componentSize",
@@ -135,6 +135,7 @@ export function evaluateFeatureSeparability(dataset: FeatureDataset, groups: Eva
       "Comparison accounts may contain legitimate edge cases and other adversarial accounts; interpret each group in scenario context.",
       "KYC status is descriptive metadata, not evidence that an account or its transactions are honest.",
       "Synthetic ground-truth labels are available only to this evaluation layer and must never be passed to feature extraction or a production detector.",
+      "Recent activity acceleration, return-after-inactivity and account-creation cohort counts are context features, not standalone proof of abuse; no threshold or action is inferred.",
     ],
   };
 }

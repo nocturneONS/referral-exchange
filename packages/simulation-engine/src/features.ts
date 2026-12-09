@@ -1,6 +1,6 @@
 import type { SyntheticAccount, SyntheticExchange, VerificationTier } from "../../domain/src/types.js";
 
-export const FEATURE_SCHEMA_VERSION = "1.0.0";
+export const FEATURE_SCHEMA_VERSION = "1.1.0";
 export const VELOCITY_WINDOWS_HOURS = [24, 168, 720] as const;
 
 export interface AccountBehaviorFeatures {
@@ -25,6 +25,14 @@ export interface AccountBehaviorFeatures {
   exchangesLast24h: number;
   exchangesLast7d: number;
   exchangesLast30d: number;
+  exchangesLast48h: number;
+  exchangesPrevious7d: number;
+  exchangesPrevious30d: number;
+  recent7dVsPrior30dRateRatio: number | null;
+  activityReturnAfter14dGap: boolean;
+  activeDaysLast7d: number;
+  createdAccountsSameDay: number;
+  createdAccountsLast7d: number;
   velocityAcceleration7dVs30d: number;
   directionalExchangeCount: number;
   directionalPartnerCount: number;
@@ -131,12 +139,14 @@ export function extractBehaviorFeatures(
     for (const member of component) componentSizeByAccount.set(member, component.length);
   }
 
+  const creationTimes = accounts.map(account => Date.parse(account.createdAt));
   const features = accounts.map(account => {
     const ownExchanges = byAccount.get(account.id)!;
     const partnerCounts = new Map<string, number>();
     const timestamps: number[] = [];
     let completedCount = 0, disputedCount = 0, cancelledCount = 0, pendingCount = 0;
-    let exchangesLast24h = 0, exchangesLast7d = 0, exchangesLast30d = 0;
+    let exchangesLast24h = 0, exchangesLast7d = 0, exchangesLast30d = 0, exchangesLast48h = 0;
+    let exchangesPrevious7d = 0, exchangesPrevious30d = 0;
     for (const exchange of ownExchanges) {
       const partner = exchange.participantA === account.id ? exchange.participantB : exchange.participantA;
       partnerCounts.set(partner, (partnerCounts.get(partner) ?? 0) + 1);
@@ -148,7 +158,10 @@ export function extractBehaviorFeatures(
       else pendingCount++;
       const age = now - ts;
       if (age <= 24 * HOUR) exchangesLast24h++;
+      if (age <= 48 * HOUR) exchangesLast48h++;
       if (age <= 7 * DAY) exchangesLast7d++;
+      if (age > 7 * DAY && age <= 14 * DAY) exchangesPrevious7d++;
+      if (age > 7 * DAY && age <= 37 * DAY) exchangesPrevious30d++;
       if (age <= 30 * DAY) exchangesLast30d++;
     }
     const total = ownExchanges.length;
@@ -172,6 +185,16 @@ export function extractBehaviorFeatures(
     const ageDays = (now - Date.parse(account.createdAt)) / DAY;
     const activitySpanDays = first === null || last === null ? 0 : (last - first) / DAY;
     const exchangesLast30dPerWeek = exchangesLast30d / (30 / 7);
+    const recent7dPerDay = exchangesLast7d / 7;
+    const prior30dPerDay = exchangesPrevious30d / 30;
+    const priorEvents = timestamps.filter(ts => ts < now - 7 * DAY).sort((a, b) => b - a);
+    const firstRecentEvent = timestamps.filter(ts => ts >= now - 7 * DAY).sort((a, b) => a - b)[0];
+    const inactivityGapDays = firstRecentEvent !== undefined && priorEvents.length
+      ? (firstRecentEvent - priorEvents[0]!) / DAY : null;
+    const createdAt = Date.parse(account.createdAt);
+    const createdAccountsSameDay = creationTimes.filter(ts =>
+      new Date(ts).toISOString().slice(0, 10) === new Date(createdAt).toISOString().slice(0, 10)).length;
+    const createdAccountsLast7d = creationTimes.filter(ts => ts >= now - 7 * DAY && ts <= now).length;
     return {
       accountId: account.id,
       verificationTier: account.verification,
@@ -194,6 +217,14 @@ export function extractBehaviorFeatures(
       exchangesLast24h,
       exchangesLast7d,
       exchangesLast30d,
+      exchangesLast48h,
+      exchangesPrevious7d,
+      exchangesPrevious30d,
+      recent7dVsPrior30dRateRatio: prior30dPerDay > 0 ? recent7dPerDay / prior30dPerDay : null,
+      activityReturnAfter14dGap: inactivityGapDays !== null && inactivityGapDays >= 14,
+      activeDaysLast7d: new Set(timestamps.filter(ts => now - ts <= 7 * DAY).map(ts => new Date(ts).toISOString().slice(0, 10))).size,
+      createdAccountsSameDay,
+      createdAccountsLast7d,
       velocityAcceleration7dVs30d: exchangesLast30dPerWeek ? (exchangesLast7d / exchangesLast30dPerWeek) : 0,
       directionalExchangeCount: [...directionalPartners.values()].reduce((sum, pair) => sum + pair.out, 0),
       directionalPartnerCount,
