@@ -104,7 +104,6 @@ export function extractBehaviorFeatures(
     if (!a || !b) throw new Error(`Exchange ${exchange.id} references an unknown account`);
     const timestamp = validTimestamp(exchange.createdAt, `exchange ${exchange.id} createdAt`);
     if (timestamp > now) throw new Error(`Exchange ${exchange.id} occurs after asOf`);
-    if (timestamp < Date.parse(a.createdAt) || timestamp < Date.parse(b.createdAt)) throw new Error(`Exchange ${exchange.id} occurs before a participant account was created`);
     if (exchange.initiatorId && exchange.initiatorId !== exchange.participantA && exchange.initiatorId !== exchange.participantB) {
       throw new Error(`Exchange ${exchange.id} initiator is not a participant`);
     }
@@ -156,8 +155,10 @@ export function extractBehaviorFeatures(
     cohort.accountCount++;
     if (first !== null) {
       const lagHours = (first - Date.parse(account.createdAt)) / HOUR;
-      cohort.activationLagsHours.push(lagHours);
-      if (lagHours <= 48) cohort.within48h++;
+      if (lagHours >= 0) {
+        cohort.activationLagsHours.push(lagHours);
+        if (lagHours <= 48) cohort.within48h++;
+      }
     }
     cohortLifecycle.set(day, cohort);
   }
