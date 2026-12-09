@@ -76,7 +76,7 @@ export function exportMatrixMarkdown(matrix: ExperimentMatrixResult): string {
   ];
   const rows = matrix.rows.map(r => {
     const n = r.network;
-    return `| ${r.scenario} | ${r.summary.users} | ${r.summary.exchanges} | ${n.connectedComponents} | ${(n.largestComponentShare * 100).toFixed(1)}% | ${n.averageLocalClustering.toFixed(3)} | ${n.globalClustering.toFixed(3)} | ${(n.repeatedExchangeShare * 100).toFixed(1)}% | ${(n.topAccountExchangeShare * 100).toFixed(1)}% | ${r.features.medianCounterpartyHhi.toFixed(4)} | ${r.features.meanExchangesLast7d.toFixed(3)} | ${r.influenceExposure.totals.totalExposure.toFixed(3)} | ${r.influenceExposure.totals.maxAccountExposure.toFixed(3)} | ${r.influenceExposure.totals.maxSingleSourceExposure.toFixed(3)} |`;
+    return `| ${r.scenario} | ${r.summary.users} | ${r.summary.exchanges} | ${n.connectedComponents} | ${(n.largestComponentShare * 100).toFixed(1)}% | ${n.averageLocalClustering.toFixed(3)} | ${n.globalClustering.toFixed(3)} | ${(n.repeatedExchangeShare * 100).toFixed(1)}% | ${(n.topAccountExchangeShare * 100).toFixed(1)}% | ${r.features.medianCounterpartyHhi.toFixed(4)} | ${r.features.meanExchangesLast7d.toFixed(3)} | ${r.influenceExposure.totals.totalExposure.toFixed(3)} | ${r.influenceExposure.totals.maxAccountWindowExposure.toFixed(3)} | ${r.influenceExposure.totals.maxSingleSourceWindowExposure.toFixed(3)} |`;
   });
   const detail = matrix.rows.flatMap(r => [
     "", `## ${r.scenario}`, "",

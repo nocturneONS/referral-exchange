@@ -8,6 +8,8 @@ Schema version: `1.0.0`. This is a deterministic, scenario-only measurement for 
 
 For each successful completed exchange, the experiment measures a hypothetical directional exposure from each participant to the other at exchange start. The source's activity-maturity proxy uses only that source's own prior successful completed exchanges. Incoming exposure is never included in the source snapshot, so reputation-like influence cannot cascade through a multi-hop chain.
 
+The metric reports cumulative lifetime totals separately from rolling-window maxima. The reported maximum account/source exposure columns refer to the rolling 30-day window, not lifetime sums.
+
 The metric uses:
 - inverse-square-root diminishing returns for repeated pairs;
 - a rolling 30-day cap of 1 exposure unit per recipient/source pair;
@@ -20,7 +22,9 @@ KYC/email/phone verification is ignored by the exposure calculation. KYC establi
 ## Interpretation limits
 
 - Exposure units are synthetic comparison units, not points users would receive.
-- The model deliberately does not infer family, friendship, household, workplace, shared control, or other private relationships.
+- Cumulative lifetime exposure can exceed a rolling cap when activity spans multiple 30-day windows; this is expected and is not a cap violation.
+
+The model deliberately does not infer family, friendship, household, workplace, shared control, or other private relationships.
 - Shared counterparties and small networks are not risk labels and never trigger enforcement.
 - Organic controls are measured alongside attack scenarios; concentration alone is not evidence of abuse.
 - This experiment does not decide whether an exchange is genuine or whether a user is trustworthy.

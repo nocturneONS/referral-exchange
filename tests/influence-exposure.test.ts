@@ -34,8 +34,9 @@ describe("scenario-only influence exposure", () => {
     const exchanges = Array.from({ length: 8 }, (_, i) => exchange(String(i), "hub", "u" + i, i));
     const report = measureInfluenceExposure(accounts, exchanges);
     expect(report.accounts.find(x => x.accountId === "u0")!.receivedExposure).toBeLessThanOrEqual(1);
-    expect(report.totals.maxSingleSourceExposure).toBeLessThanOrEqual(5);
-    expect(report.accounts.find(x => x.accountId === "hub")!.receivedExposure).toBeLessThanOrEqual(3);
+    expect(report.totals.maxSingleSourceWindowExposure).toBeLessThanOrEqual(5);
+    expect(report.totals.maxAccountWindowExposure).toBeLessThanOrEqual(3);
+    expect(report.totals.maxSingleSourceWindowExposure).toBeLessThanOrEqual(5);
   });
 
   it("does not multiply influence for KYC verification", () => {

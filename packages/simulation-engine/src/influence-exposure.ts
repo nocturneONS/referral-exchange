@@ -34,8 +34,10 @@ export interface InfluenceExposureReport {
     acceptedContributions: number;
     cappedContributions: number;
     totalExposure: number;
-    maxAccountExposure: number;
-    maxSingleSourceExposure: number;
+    maxLifetimeAccountExposure: number;
+    maxLifetimeSingleSourceExposure: number;
+    maxAccountWindowExposure: number;
+    maxSingleSourceWindowExposure: number;
   };
   accounts: AccountExposure[];
 }
@@ -67,6 +69,8 @@ export function measureInfluenceExposure(
   let candidateContributions = 0;
   let acceptedContributions = 0;
   let cappedContributions = 0;
+  let maxAccountWindowExposure = 0;
+  let maxSingleSourceWindowExposure = 0;
   const windowMs = EXPOSURE_WINDOW_DAYS * 86_400_000;
 
   const prune = (rows: Array<{ at: number; amount: number }>, now: number) => {
@@ -108,6 +112,8 @@ export function measureInfluenceExposure(
         pairWindows.set(pairKey, pairRows);
         sourceRows.push({ at, amount: allowed });
         sourceWindows.set(source, sourceRows);
+        maxAccountWindowExposure = Math.max(maxAccountWindowExposure, accountUsed + allowed);
+        maxSingleSourceWindowExposure = Math.max(maxSingleSourceWindowExposure, sourceUsed + allowed);
         received.set(recipient, (received.get(recipient) ?? 0) + allowed);
         accepted.set(recipient, (accepted.get(recipient) ?? 0) + 1);
         sources.set(recipient, sources.get(recipient) ?? new Set());
@@ -148,8 +154,10 @@ export function measureInfluenceExposure(
     totals: {
       completedExchanges: ordered.filter(e => e.status === "completed" && e.outcome === "success").length,
       candidateContributions, acceptedContributions, cappedContributions, totalExposure,
-      maxAccountExposure: Math.max(0, ...rows.map(row => row.receivedExposure)),
-      maxSingleSourceExposure: Math.max(0, ...sourceTotals.values()),
+      maxLifetimeAccountExposure: Math.max(0, ...rows.map(row => row.receivedExposure)),
+      maxLifetimeSingleSourceExposure: Math.max(0, ...sourceTotals.values()),
+      maxAccountWindowExposure,
+      maxSingleSourceWindowExposure,
     },
     accounts: rows,
   };
