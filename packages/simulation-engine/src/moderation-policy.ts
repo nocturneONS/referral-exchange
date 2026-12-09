@@ -32,7 +32,7 @@ export function recommendEnforcement(signals: ModerationSignals): EnforcementRec
     "networkContextObservations", "previousKycRequests", "previousModerationCases",
   ];
   for (const key of countFields) {
-    const value = signals[key];
+    const value = signals[key] as number;
     if (!Number.isInteger(value) || value < 0) throw new Error(`Invalid moderation signal: ${key}`);
   }
   if (!Number.isFinite(signals.activityAccelerationRatio) || signals.activityAccelerationRatio < 0) {
