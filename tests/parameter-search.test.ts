@@ -23,7 +23,7 @@ describe("adversarial parameter search", () => {
     const config = {
       runId: "parameter-search-test", seeds: [11], totalUsers: 80, foundingUsers: 8,
       exchangesToGenerate: 40, asOf: "2026-12-09T10:00:00.000Z",
-      scenarios: ["organic_control", "repeated_pair"],
+      scenarios: ["organic_control", "repeated_pair"] as ("organic_control" | "repeated_pair")[],
       policyIds: ["baseline_balanced", "strict"],
     };
     const first = runParameterSearch(config);

@@ -96,6 +96,7 @@ export function runParameterSearch(config: ParameterSearchConfig): ParameterSear
         const target = new Set(result.oracle?.targetAccountIds ?? []);
         const groupIds = scenario === "organic_control"
           ? new Set(result.population.accounts.map(account => account.id))
+          : scenario === "trusted_hub" && target.size ? target
           : coordinated.size ? coordinated : target;
         const groupRows = exposure.accounts.filter(account => groupIds.has(account.accountId));
         const key = `${entry.id}::${scenario}`;
