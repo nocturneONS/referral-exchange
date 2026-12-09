@@ -38,9 +38,9 @@ await mkdir(outputDir, { recursive: true });
 
 if (args.has("admission-pathways")) {
   const report = runAdmissionPathwayStudy(asOf);
-  await writeFile(resolve(outputDir, `${runId}.admission-pathways.json`), JSON.stringify(report, null, 2) + "\\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.admission-pathways.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.admission-pathways.md`), exportAdmissionPathwayMarkdown(report), "utf8");
-  process.stdout.write(JSON.stringify({ runId, results: report.results }, null, 2) + "\\n");
+  process.stdout.write(JSON.stringify({ runId, results: report.results }, null, 2) + "\n");
 } else if (args.has("evidence-quality")) {
   const report = runEvidenceQualityStudy(asOf);
   await writeFile(resolve(outputDir, `${runId}.evidence-quality.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
