@@ -94,6 +94,18 @@ jobs:
           --seeds=20261209,20261210,20261211
           --run-id=push-red-team-${{ github.sha }}
           --as-of=2026-12-09T10:00:00.000Z
+      - name: Run long-term adversarial simulation on push
+        if: github.event_name == 'push'
+        run: >
+          npm run simulate --
+          --long-term
+          --users=240
+          --founding=12
+          --exchanges=120
+          --seeds=20261209,20261210,20261211
+          --horizons=90,180,365
+          --run-id=push-long-term-${{ github.sha }}
+          --as-of=2026-12-09T10:00:00.000Z
       - name: Run full scenario matrix on push
         if: github.event_name == 'push'
         run: >

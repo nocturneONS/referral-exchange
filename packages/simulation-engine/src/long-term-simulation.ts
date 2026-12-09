@@ -84,7 +84,7 @@ function makeHonestProfileExchanges(accounts:SyntheticAccount[], end:number, hor
   }
   return result;
 }
-function accumulate(row:Omit<LongTermRow,"capPressureRate"|"exposurePerCompletedExchange"|"exposurePerAccount"|"evaluatedAccounts"|"evaluatedGroupExposure">, exposure:ReturnType<typeof measureInfluenceExposure>, groupIds:Set<string>) {
+function accumulate(row:Omit<LongTermRow,"capPressureRate"|"exposurePerCompletedExchange"|"exposurePerAccount"|"evaluatedAccounts"|"evaluatedGroupExposure"|"maxAccountWindowExposure"|"maxSourceWindowExposure">, exposure:ReturnType<typeof measureInfluenceExposure>, groupIds:Set<string>) {
   const group=exposure.accounts.filter(a=>groupIds.has(a.accountId));
   return {...row,capPressureRate:exposure.totals.candidateContributions?exposure.totals.cappedContributions/exposure.totals.candidateContributions:0,
     exposurePerCompletedExchange:exposure.totals.completedExchanges?exposure.totals.totalExposure/exposure.totals.completedExchanges:0,
