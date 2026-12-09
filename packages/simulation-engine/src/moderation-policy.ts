@@ -5,7 +5,7 @@ export type ReputationInfluence = "normal" | "temporarily_capped";
 export interface ModerationSignals {
   /** Distinct, independently meaningful behavioral signals. Shared-network context alone must not increment this. */
   distinctRiskSignals: number;
-  signalDays: number;
+  signalDays: number;\n  /** Descriptive velocity only; never increments distinctRiskSignals or triggers escalation alone. */\n  activityAccelerationRatio: number;
   postKycRiskSignals: number;
   postKycSignalDays: number;
   /** Informational only: shared counterparties, small components or repeated community contacts. Never triggers escalation alone. */
@@ -32,7 +32,7 @@ export function recommendEnforcement(signals: ModerationSignals): EnforcementRec
   const repeated = signals.distinctRiskSignals >= 2 && signals.signalDays >= 2;
   const persistentAfterKyc = signals.postKycRiskSignals >= 2 && signals.postKycSignalDays >= 2;
   const reasonCodes: string[] = [];
-  if (signals.distinctRiskSignals > 0) reasonCodes.push("risk_signals_observed");
+  if (signals.distinctRiskSignals > 0) reasonCodes.push("risk_signals_observed");\n  if (signals.activityAccelerationRatio > 1) reasonCodes.push("activity_acceleration_context_only");
   if (signals.networkContextObservations > 0) reasonCodes.push("network_context_recorded_not_decisive");
   if (repeated) reasonCodes.push("signals_repeated_across_days");
   if (signals.kycState === "failed") reasonCodes.push("kyc_not_verified");
