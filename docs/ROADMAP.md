@@ -58,7 +58,7 @@
 - [x] Separate short-window multi-signal detection from persistent anomalies.
 - [x] Add an explicit enhanced-monitoring stage before KYC request.
 - [x] Keep KYC failure non-punitive by itself and reserve enforcement for human review.
-- [ ] Calibrate monitoring windows and signal independence against matched high-activity organic cohorts.
+- [x] Add deterministic policy-pathway calibration fixtures for high-activity organic controls and coordinated-abuse stress cases.\n- [ ] Calibrate monitoring windows and signal independence against empirical/matched high-activity organic cohorts.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
