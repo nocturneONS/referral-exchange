@@ -8,5 +8,7 @@ export * from "./export.js";
 export * from "./network-metrics.js";
 export * from "./features.js";
 export * from "./experiment-matrix.js";
+export * from "./detection-baseline.js";
+export * from "./moderation-policy.js";
 export { generateAttackScenario } from "../../attack-library/src/index.js";
 export type { AttackScenarioType, AttackScenarioConfig, AttackScenarioOracle, AttackScenarioResult } from "../../attack-library/src/index.js";

@@ -16,6 +16,7 @@
 - [x] Ground-truth/oracle separation from observable event data.
 - [x] Graph metrics and multi-run experiment matrix.
 - [x] Versioned account-level behavior feature extraction and regression tests.
+- [x] Descriptive feature-separability baseline and graduated KYC/moderation policy prototype.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
@@ -30,8 +31,8 @@
 - [ ] Security/fairness report generation.
 
 ## Milestone 4 — Honest-user calibration
-- [ ] Legitimate behavior matrix.
-- [ ] False-positive analysis.
+- [ ] Broader legitimate behavior matrix (family, friends, small circles, returning and high-velocity users).
+- [ ] False-positive analysis across all legitimate profiles.
 - [ ] Sensitivity and fairness review.
 
 ## Milestone 5 — Cold-start experiments
@@ -42,5 +43,7 @@
 ## Milestone 6 — Production readiness
 - [ ] API and integration contracts.
 - [ ] Privacy, security, and abuse-operation review.
+- [ ] KYC provider due diligence and data-retention design.
+- [ ] Human moderation workflow, evidence log and appeal process.
 - [ ] Migration and rollout plan.
 - [ ] Documented limitations and residual risks.

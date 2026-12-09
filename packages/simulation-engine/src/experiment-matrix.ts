@@ -2,6 +2,7 @@ import type { AttackScenarioType } from "../../attack-library/src/index.js";
 import { runSimulation, type SimulationRunConfig, type SimulationResult } from "./runner.js";
 import { calculateNetworkMetrics, type NetworkMetrics } from "./network-metrics.js";
 import { extractBehaviorFeatures, summarizeFeatureDataset, type FeatureSummary } from "./features.js";
+import { evaluateFeatureSeparability, type DetectionBaselineReport } from "./detection-baseline.js";
 
 export const DEFAULT_EXPERIMENT_SCENARIOS: AttackScenarioType[] = [
   "organic_control", "trusted_hub", "closed_ring", "sybil_cluster",
@@ -12,20 +13,15 @@ export interface ExperimentMatrixConfig extends Omit<SimulationRunConfig, "runId
   runId: string;
   scenarios?: AttackScenarioType[];
 }
-
 export interface ExperimentMatrixRow {
   runId: string;
   scenario: AttackScenarioType;
   summary: SimulationResult["summary"];
   network: NetworkMetrics;
   features: FeatureSummary;
-  oracle: {
-    coordinatedAccounts: number;
-    targetAccounts: number;
-    hiddenControllers: number;
-  };
+  detectionBaseline: DetectionBaselineReport;
+  oracle: { coordinatedAccounts: number; targetAccounts: number; hiddenControllers: number };
 }
-
 export interface ExperimentMatrixResult {
   matrixId: string;
   seed: number;
@@ -41,12 +37,23 @@ export function runExperimentMatrix(config: ExperimentMatrixConfig): ExperimentM
     const runId = `${config.runId}-${scenario}`;
     const result = runSimulation({ ...config, runId, scenario });
     const oracle = result.oracle!;
+    const featureDataset = extractBehaviorFeatures(result.population.accounts, result.exchanges, config.asOf);
+    const evaluationGroups = scenario === "organic_control"
+      ? [...new Set(result.population.accounts.map(account => account.archetype))].map(archetype => ({
+          label: `honest_profile_${archetype}`,
+          kind: "honest" as const,
+          // Archetype is used only as synthetic evaluation ground truth, never as a feature.
+          accountIds: result.population.accounts.filter(account => account.archetype === archetype).map(account => account.id),
+        }))
+      : [
+          { label: "coordinated_accounts", kind: "adversarial" as const, accountIds: oracle.coordinatedAccountIds },
+          ...(oracle.targetAccountIds.length ? [{ label: "scenario_targets", kind: "unknown" as const, accountIds: oracle.targetAccountIds }] : []),
+        ];
     return {
-      runId,
-      scenario,
-      summary: result.summary,
+      runId, scenario, summary: result.summary,
       network: calculateNetworkMetrics(result.population.accounts, result.exchanges),
-      features: summarizeFeatureDataset(extractBehaviorFeatures(result.population.accounts, result.exchanges, config.asOf)),
+      features: summarizeFeatureDataset(featureDataset),
+      detectionBaseline: evaluateFeatureSeparability(featureDataset, evaluationGroups),
       oracle: {
         coordinatedAccounts: oracle.coordinatedAccountIds.length,
         targetAccounts: oracle.targetAccountIds.length,
@@ -62,7 +69,7 @@ export function exportMatrixMarkdown(matrix: ExperimentMatrixResult): string {
     `# Experiment matrix: ${matrix.matrixId}`, "",
     `- Seed: ${matrix.seed}`, `- As of: ${matrix.generatedAt}`, "",
     "| Scenario | Users | Exchanges | Components | Largest component | Mean clustering | Global clustering | Repeated share | Top-account share | Median partner HHI | Mean 7d velocity |",
-    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+    "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
   ];
   const rows = matrix.rows.map(r => {
     const n = r.network;
@@ -81,6 +88,14 @@ export function exportMatrixMarkdown(matrix: ExperimentMatrixResult): string {
     `- Median activity maturity (days): ${r.features.medianActivityMaturityDays.toFixed(1)}`,
     `- Mean reciprocal partner share: ${r.features.meanReciprocalPartnerShare === null ? "unknown" : r.features.meanReciprocalPartnerShare.toFixed(3)}`,
     `- Directional exchange coverage: ${(r.features.directionalExchangeCoverage * 100).toFixed(1)}%`,
+    "", "### Descriptive feature separation", "",
+    "| Label | Kind | N | Feature | Group median | Comparison median | Cliff's delta | Histogram overlap |",
+    "|---|---|---:|---|---:|---:|---:|---:|",
+    ...r.detectionBaseline.groups.flatMap(group => group.features
+      .filter(feature => feature.cliffsDelta !== null)
+      .sort((a, b) => Math.abs(b.cliffsDelta ?? 0) - Math.abs(a.cliffsDelta ?? 0))
+      .slice(0, 8)
+      .map(feature => `| ${group.label} | ${group.kind} | ${group.sampleSize} | ${feature.feature} | ${feature.positive.median.toFixed(3)} | ${feature.comparison.median.toFixed(3)} | ${feature.cliffsDelta!.toFixed(3)} | ${feature.histogramOverlap.toFixed(3)} |`)),
   ]);
-  return [...header, ...rows, ...detail, "", "> Synthetic descriptive metrics only. These metrics do not classify accounts as fraudulent and do not calculate reputation.", ""].join("\n");
+  return [...header, ...rows, ...detail, "", "> Synthetic descriptive metrics only. Feature separation is not a fraud probability, classifier result or proof of collusion. No automatic enforcement or ban is performed.", ""].join("\n");
 }

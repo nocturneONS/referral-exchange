@@ -26,7 +26,13 @@ Synthetic-data laboratory for developing and red-teaming a reputation and trust 
 - Directional initiator data for newly generated synthetic exchanges; legacy data explicitly reports missing direction coverage.
 - Oracle, cohort and archetype labels excluded from feature extraction.
 - Trust influence and independent identity count deferred until their source systems exist.
-- Single-run CLI exports account-level feature rows as a separate `.features.json` artifact; matrix runs include aggregate feature summaries.
+
+### Milestone 1.6 — Detection baseline and graduated enforcement
+- Descriptive per-group feature distributions, standardized mean differences, Cliff's delta and histogram overlap.
+- Evaluation-only labels are isolated from feature extraction; no classifier, guessed threshold, reputation score or automatic ban.
+- Conservative response policy: repeated distinct signals may request KYC; persistent signals after verification or recurrence may go to human moderation.
+- KYC verifies identity, not honesty. Failed KYC alone is not proof of fraud.
+- Human decisions are auditable; bans require a written reason and an appeal path.
 
 ## Requirements
 
@@ -50,9 +56,7 @@ Single scenario:
 npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=trusted_hub --run-id=hub-001
 ```
 
-Feature extraction is available as a pure function from the simulation-engine package; see `docs/FEATURE_EXTRACTION.md`.
-
-Full experiment matrix:
+Full experiment matrix (includes descriptive feature-separability analysis):
 
 ```bash
 npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --matrix --run-id=matrix-001
@@ -60,8 +64,8 @@ npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 -
 
 Reports are written to `reports/`. On GitHub, use Actions → Trust Laboratory CI & Simulation → Run workflow and select matrix mode. The JSON report includes a separate analyst-only oracle summary; never pass it to the Trust Engine.
 
-No production user data, credentials, or production database are used. No reputation or fraud-detection algorithm is implemented yet.
+No production user data, credentials, or production database are used. No production reputation or fraud-detection classifier is implemented yet.
 
-## Next
+## Policy and limitations
 
-Milestone 1.5: detector input feature contracts and baseline statistical comparisons, without yet assigning reputation scores.
+See [Detection Baseline](docs/DETECTION_BASELINE.md) and [Enforcement & Moderation](docs/ENFORCEMENT_AND_MODERATION.md). A topology or feature anomaly is not proof of abuse. Families, friends and small communities require explicit false-positive calibration before any production policy is considered.

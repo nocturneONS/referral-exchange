@@ -1,0 +1,40 @@
+import { describe, expect, it } from "vitest";
+import { recommendEnforcement, validateModeratorResolution } from "../packages/simulation-engine/src/moderation-policy.js";
+
+const base = { distinctRiskSignals: 0, signalDays: 0, postKycRiskSignals: 0, postKycSignalDays: 0, kycState: "not_requested" as const, previousKycRequests: 0, previousModerationCases: 0 };
+
+describe("graduated verification and moderation policy", () => {
+  it("does not escalate a single anomaly", () => {
+    expect(recommendEnforcement({ ...base, distinctRiskSignals: 1, signalDays: 1 }).action).toBe("none");
+  });
+  it("requests KYC before moderation when signals repeat", () => {
+    const result = recommendEnforcement({ ...base, distinctRiskSignals: 3, signalDays: 2 });
+    expect(result.action).toBe("request_kyc");
+    expect(result.reputationInfluence).toBe("temporarily_capped");
+    expect(result.automaticBan).toBe(false);
+  });
+  it("does not automatically ban when KYC fails", () => {
+    const result = recommendEnforcement({ ...base, distinctRiskSignals: 3, signalDays: 2, kycState: "failed" });
+    expect(result.action).toBe("request_kyc");
+    expect(result.automaticBan).toBe(false);
+  });
+  it("refers persistent post-KYC signals to human moderation", () => {
+    const result = recommendEnforcement({ ...base, distinctRiskSignals: 4, signalDays: 3, postKycRiskSignals: 2, postKycSignalDays: 2, kycState: "verified" });
+    expect(result.action).toBe("manual_review");
+    expect(result.requiresHumanDecision).toBe(true);
+    expect(result.automaticBan).toBe(false);
+  });
+  it("refers repeated cases after a failed KYC request to a human", () => {
+    expect(recommendEnforcement({ ...base, distinctRiskSignals: 4, signalDays: 3, kycState: "failed", previousKycRequests: 1 }).action).toBe("manual_review");
+  });
+  it("requires a reason and an appeal path for human bans", () => {
+    expect(() => validateModeratorResolution({
+      caseId: "case-1", moderatorId: "mod-1", decision: "ban", reason: "confirmed coordinated fraud",
+      decidedAt: "2026-12-09T10:00:00.000Z", appealAvailable: false,
+    })).toThrow(/appeal/);
+    expect(validateModeratorResolution({
+      caseId: "case-1", moderatorId: "mod-1", decision: "ban", reason: "documented evidence",
+      decidedAt: "2026-12-09T10:00:00.000Z", appealAvailable: true,
+    }).decision).toBe("ban");
+  });
+});
