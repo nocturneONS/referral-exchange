@@ -13,6 +13,7 @@ describe("short-term reputation farming simulation", () => {
     expect(ACCOUNT_AGE_COHORTS.map(x => x.id)).toEqual(["0_7d", "8_30d", "31_90d", "91_180d", "over_180d"]);
     expect(first.rows.some(x => x.scenario === "reciprocal_ring" && x.activityWindowDays === 1)).toBe(true);
     expect(first.rows.some(x => x.scenario === "established_hub")).toBe(true);
+    expect(first.rows.some(x => x.scenario === "prepared_ring")).toBe(true);
     expect(first.rows.some(x => x.scenario === "organic_single_partner")).toBe(true);
     expect(first.rows.some(x => x.scenario === "organic_multi_partner")).toBe(true);
     expect(first.safeguards.noProductionPolicySelected).toBe(true);
@@ -22,6 +23,8 @@ describe("short-term reputation farming simulation", () => {
     const recent = report.rows.find(x => x.scenario === "reciprocal_ring" && x.cohort === "0_7d")!;
     const aged = report.rows.find(x => x.scenario === "reciprocal_ring" && x.cohort === "over_180d")!;
     expect(recent.exposurePerAccount).toBe(aged.exposurePerAccount);
+    const prepared = report.rows.find(x => x.scenario === "prepared_ring" && x.cohort === "over_180d")!;
+    expect(prepared.exposurePerAccount).toBeGreaterThan(aged.exposurePerAccount);
   });
   it("keeps all measured rows finite and within valid cap-pressure bounds", () => {
     const report = runShortTermFarmingSimulation(config);

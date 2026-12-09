@@ -10,7 +10,7 @@ The primary threat hypothesis is now short-term, low-margin abuse: a controller 
 - Campaign sizes: 5, 10, 20 and 50 controlled accounts.
 - Activity windows: 1, 2, 7, 14 and 30 days.
 - Evaluation horizons: 7, 30 and 90 days.
-- Attack patterns: reciprocal ring and an established active hub interacting with new controlled accounts.
+- Attack patterns: reciprocal ring, a prepared ring whose accounts have three prior direct completed exchanges, and an established active hub interacting with new controlled accounts.
 - Honest controls: single-partner and multi-partner ordinary referral patterns.
 - Multiple deterministic seeds.
 
@@ -18,7 +18,7 @@ The simulator records completed exchanges, capped/accepted influence exposure, e
 
 ## Critical separation: age vs history
 
-Controlled accounts are assigned an age cohort but start with zero completed-exchange history. Thus, an account does not gain influence merely by remaining registered. The established-hub scenario explicitly seeds an old active account with direct history to test the distinct case of an established participant interacting with a burst of new accounts.
+Controlled accounts are assigned an age cohort but start with zero completed-exchange history. Thus, an account does not gain influence merely by remaining registered. The prepared-ring scenario gives each controlled account three prior direct completed exchanges before campaign activation; the account age is still varied independently. The established-hub scenario separately seeds one old active account with direct history to test a burst of new accounts around a trusted-looking source.
 
 This is deliberately not a policy that treats all accounts older than 180 days as trustworthy. Account age can be a weak contextual prior; it cannot establish honesty, and it does not protect against account purchase, takeover, or prepared accounts.
 

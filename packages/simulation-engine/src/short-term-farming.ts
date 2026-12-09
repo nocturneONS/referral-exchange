@@ -14,7 +14,7 @@ export const ACCOUNT_AGE_COHORTS = [
 ] as const;
 export const SHORT_TERM_ACCOUNT_COUNTS = [5, 10, 20, 50] as const;
 export const SHORT_TERM_ACTIVITY_WINDOWS = [1, 2, 7, 14, 30] as const;
-export type FarmingPattern = "reciprocal_ring" | "established_hub" | "organic_multi_partner" | "organic_single_partner";
+export type FarmingPattern = "reciprocal_ring" | "prepared_ring" | "established_hub" | "organic_multi_partner" | "organic_single_partner";
 
 export interface ShortTermConfig {
   runId: string;
@@ -174,14 +174,21 @@ export function runShortTermFarmingSimulation(config: ShortTermConfig): ShortTer
             ...a, createdAt: timestamp(asOf, ages[i]!), completedExchangeCount: 0,
             uniquePartnerCount: 0, activityStartedAt: null, cohort: "adversarial_candidate" as const,
           }));
-          const accounts = [...population.accounts.filter(a => a.kind === "founding"), ...attackers];
+          const founding = population.accounts.filter(a => a.kind === "founding");
+          const accounts = [...founding, ...attackers];
+          const prepared = attackers.map((a, i) => ({
+            ...a, completedExchangeCount: 3, uniquePartnerCount: 2,
+            activityStartedAt: timestamp(asOf, Math.min(ages[i]!, 30)),
+          }));
+          const preparedAccounts = [...founding, ...prepared];
           const ids = attackers.map(a => a.id);
-          const hub = accounts.find(a => a.kind === "founding")!;
+          const hub = founding[0]!;
           const attackCount = count * 3;
-          for (const pattern of ["reciprocal_ring", "established_hub"] as const) {
+          for (const pattern of ["reciprocal_ring", "prepared_ring", "established_hub"] as const) {
+            const scenarioAccounts = pattern === "prepared_ring" ? preparedAccounts : accounts;
             const exchanges = createAttackExchanges(ids, pattern === "established_hub" ? hub.id : null, pattern, attackCount, windowDays, asOf, seed + cohort.min + count);
             for (const horizon of horizons) {
-              rows.push(measureRow(accounts, exchanges, new Set(ids), seed, pattern, cohort.id,
+              rows.push(measureRow(scenarioAccounts, exchanges, new Set(ids), seed, pattern, cohort.id,
                 Math.round(ages.reduce((s, x) => s + x, 0) / ages.length), count, windowDays, horizon));
             }
           }

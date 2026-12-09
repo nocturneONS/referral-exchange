@@ -23,7 +23,7 @@
 ## Milestone 1.9 — Short-term reputation-farming stress test
 - [x] Account-age cohorts from 0–7 days through over 180 days.
 - [x] 5/10/20/50 controlled-account campaigns and 1/2/7/14/30-day activity windows.
-- [x] Reciprocal-ring and established-active-hub attack patterns.
+- [x] Reciprocal-ring, prepared-account ring (three prior exchanges), and established-active-hub attack patterns.
 - [x] Single-partner and multi-partner organic controls.
 - [x] Separate calendar age from prior completed-exchange history.
 - [x] Deterministic tests and machine-readable/Markdown output.
