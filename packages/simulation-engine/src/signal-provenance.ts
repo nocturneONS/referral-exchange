@@ -55,6 +55,39 @@ function timestamp(value: string, id: string): number {
 }
 function unique(values: string[]): string[] { return [...new Set(values)].sort(); }
 
+import type { EventRegistry } from "./event-registry.js";
+
+export interface LedgerBackedSignalInput {
+  id: string;
+  subjectId: string;
+  eventIds: string[];
+  observedAt: string;
+  derivedFromSignalIds?: string[];
+}
+
+/** Resolve event IDs and evidence domain from the trusted ledger for one subject. */
+export function createLedgerBackedBehavioralObservation(
+  registry: Pick<EventRegistry, "get">,
+  input: LedgerBackedSignalInput,
+): BehavioralSignalObservation {
+  if (!input.id.trim() || !input.subjectId.trim()) throw new Error("Signal id and subjectId are required");
+  if (input.eventIds.length === 0 || input.eventIds.some(id => !id.trim())) throw new Error("At least one valid ledger event ID is required");
+  const events = [...new Set(input.eventIds)].map(eventId => {
+    const event = registry.get(eventId);
+    if (!event) throw new Error("Unknown ledger event: " + eventId);
+    if (event.subjectId !== input.subjectId) throw new Error("Ledger event subject does not match evaluated subject");
+    return event;
+  });
+  const domains = unique(events.map(event => event.domain));
+  if (domains.length !== 1) throw new Error("A behavioral observation must use events from one evidence domain");
+  timestamp(input.observedAt, input.id);
+  return {
+    id: input.id, kind: "behavioral", domain: domains[0]!, observedAt: input.observedAt,
+    sourceEventIds: events.map(event => event.eventId).sort(),
+    ...(input.derivedFromSignalIds ? { derivedFromSignalIds: [...input.derivedFromSignalIds] } : {}),
+  };
+}
+
 /**
  * Conservatively groups correlated feature observations into evidence units.
  * A behavioral domain contributes at most one unit per evaluation; shared source
