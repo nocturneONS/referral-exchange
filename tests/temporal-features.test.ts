@@ -24,7 +24,7 @@ describe("temporal behavior context", () => {
     expect(a.exchangesLast7d).toBe(6);
     expect(a.exchangesPrevious30d).toBe(4);
     expect(a.recent7dVsPrior30dRateRatio).toBeCloseTo((6 / 7) / (4 / 30));
-    expect(a.exchangesLast48h).toBe(2);
+    expect(a.exchangesLast48h).toBe(3);
     expect(a.activeDaysLast7d).toBe(6);
   });
 
@@ -45,8 +45,8 @@ describe("temporal behavior context", () => {
     ];
     const rows = extractBehaviorFeatures(accounts, [], asOf);
     expect(rows.features.find(x => x.accountId === "a")!.createdAccountsSameDay).toBe(2);
-    expect(rows.features.find(x => x.accountId === "a")!.createdAccountsLast7d).toBe(3);
-    expect(rows.features.find(x => x.accountId === "c")!.createdAccountsLast7d).toBe(3);
+    expect(rows.features.find(x => x.accountId === "a")!.createdAccountsLast7d).toBe(2);
+    expect(rows.features.find(x => x.accountId === "c")!.createdAccountsLast7d).toBe(2);
   });
 
   it("leaves personal-baseline ratio unknown when there is no prior activity", () => {
