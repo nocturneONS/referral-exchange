@@ -8,6 +8,8 @@ describe("recommender accountability study", () => {
     const two = report.results.find(x => x.policy === "liability_after_two_confirmed_cases")!;
     expect(one.inviterBanned).toBe(true);
     expect(two.inviterBanned).toBe(true);
+    const four = report.results.find(x => x.policy === "liability_after_four_confirmed_cases")!;
+    expect(four.inviterBanned).toBe(false);
     expect(one.confirmedFraudInvitees).toBe(3);
   });
   it("does not treat unresolved claims as confirmed fraud", () => {
@@ -15,7 +17,7 @@ describe("recommender accountability study", () => {
   });
   it("shows the honest-user cost of a blanket direct-pair ban", () => {
     const block = report.results.find(x => x.policy === "block_direct_pair")!;
-    expect(block.directPairExchangesBlocked).toBe(10);
+    expect(block.directPairExchangesBlocked).toBe(13);
     expect(block.honestInviteesAffectedByPairBlock).toBe(2);
   });
   it("keeps monitoring separate from automatic enforcement", () => {
