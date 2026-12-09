@@ -16,6 +16,7 @@ import { runCohortLifecycleEvaluation, exportCohortLifecycleMarkdown } from "./c
 import { runReferralGraphEvaluation, exportReferralGraphMarkdown } from "./referral-graph-evaluation.js";
 import { measureReputationMaturation, exportReputationMaturationMarkdown } from "./reputation-maturation.js";
 import { runMaturationStressTest, exportMaturationStressMarkdown } from "./reputation-maturation-stress.js";
+import { runEvidenceQualityStudy, exportEvidenceQualityMarkdown } from "./exchange-evidence-quality.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -34,7 +35,12 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("maturation-stress")) {
+if (args.has("evidence-quality")) {
+  const report = runEvidenceQualityStudy(asOf);
+  await writeFile(resolve(outputDir, `${runId}.evidence-quality.json`), JSON.stringify(report, null, 2) + "\\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.evidence-quality.md`), exportEvidenceQualityMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId, rows: report.rows.length, matchedComparisons: report.matchedComparisons }, null, 2) + "\\n");
+} else if (args.has("maturation-stress")) {
   const report = runMaturationStressTest(asOf);
   await writeFile(resolve(outputDir, `${runId}.maturation-stress.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.maturation-stress.md`), exportMaturationStressMarkdown(report), "utf8");
