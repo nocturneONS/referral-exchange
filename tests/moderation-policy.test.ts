@@ -13,7 +13,13 @@ describe("graduated verification and moderation policy", () => {
     expect(result.reputationInfluence).toBe("normal");
     expect(result.reasonCodes).toContain("network_context_recorded_not_decisive");
   });
-  it("requests KYC before moderation when independent signals repeat", () => {
+  it("starts enhanced monitoring when multiple independent signals appear in a short window", () => {
+    const result = recommendEnforcement({ ...base, distinctRiskSignals: 2, signalDays: 1 });
+    expect(result.action).toBe("enhanced_monitoring");
+    expect(result.reputationInfluence).toBe("normal");
+    expect(result.automaticBan).toBe(false);
+  });
+  it("requests KYC only after independent signals persist across days", () => {
     const result = recommendEnforcement({ ...base, distinctRiskSignals: 3, signalDays: 2, networkContextObservations: 20 });
     expect(result.action).toBe("request_kyc");
     expect(result.reputationInfluence).toBe("temporarily_capped");
