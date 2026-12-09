@@ -134,7 +134,6 @@ export function extractBehaviorFeatures(
   const features = accounts.map(account => {
     const ownExchanges = byAccount.get(account.id)!;
     const partnerCounts = new Map<string, number>();
-    const dates = new Set<string>();
     const timestamps: number[] = [];
     let completedCount = 0, disputedCount = 0, cancelledCount = 0, pendingCount = 0;
     let exchangesLast24h = 0, exchangesLast7d = 0, exchangesLast30d = 0;
@@ -143,7 +142,6 @@ export function extractBehaviorFeatures(
       partnerCounts.set(partner, (partnerCounts.get(partner) ?? 0) + 1);
       const ts = Date.parse(exchange.createdAt);
       timestamps.push(ts);
-      dates.add(new Date(ts).toISOString().slice(0, 10));
       if (exchange.status === "completed") completedCount++;
       else if (exchange.status === "disputed") disputedCount++;
       else if (exchange.status === "cancelled") cancelledCount++;

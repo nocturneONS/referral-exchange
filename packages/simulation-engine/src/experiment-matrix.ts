@@ -61,7 +61,7 @@ export function exportMatrixMarkdown(matrix: ExperimentMatrixResult): string {
   const header = [
     `# Experiment matrix: ${matrix.matrixId}`, "",
     `- Seed: ${matrix.seed}`, `- As of: ${matrix.generatedAt}`, "",
-    "| Scenario | Users | Exchanges | Components | Largest component | Mean clustering | Repeated share | Top-account share | Median partner HHI | Mean 7d velocity |",
+    "| Scenario | Users | Exchanges | Components | Largest component | Mean clustering | Global clustering | Repeated share | Top-account share | Median partner HHI | Mean 7d velocity |",
     "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
   ];
   const rows = matrix.rows.map(r => {

@@ -56,7 +56,7 @@ export function runSimulation(config: SimulationRunConfig): SimulationResult {
     if (account.verification !== "none") emit(account.createdAt, "account.verified", account.id, { tier: account.verification });
   }
   for (const exchange of exchanges) {
-    emit(exchange.createdAt, "exchange.proposed", exchange.id, { participantA: exchange.participantA, participantB: exchange.participantB });
+    emit(exchange.createdAt, "exchange.proposed", exchange.id, { participantA: exchange.participantA, participantB: exchange.participantB, initiatorId: exchange.initiatorId ?? null });
     if (exchange.status !== "proposed") emit(exchange.createdAt, "exchange.accepted", exchange.id, { status: exchange.status });
     if (exchange.status === "completed") emit(exchange.createdAt, "exchange.completed", exchange.id, { outcome: exchange.outcome });
     if (exchange.status === "disputed") emit(exchange.createdAt, "exchange.disputed", exchange.id, { outcome: exchange.outcome });
