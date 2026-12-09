@@ -14,6 +14,7 @@ import { runTemporalSeparabilitySimulation, exportTemporalSeparabilityMarkdown }
 import { runCombinedSignalEvaluation, exportCombinedSignalMarkdown } from "./combined-signal-evaluation.js";
 import { runCohortLifecycleEvaluation, exportCohortLifecycleMarkdown } from "./cohort-lifecycle-evaluation.js";
 import { runReferralGraphEvaluation, exportReferralGraphMarkdown } from "./referral-graph-evaluation.js";
+import { measureReputationMaturation, exportReputationMaturationMarkdown } from "./reputation-maturation.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -32,7 +33,38 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("referral-graph")) {
+if (args.has("reputation-maturation")) {
+  const asOfDate = new Date(asOf);
+  const day = 86_400_000;
+  const accounts = Array.from({ length: 12 }, (_, i) => ({
+    id: `maturation_${i}`, kind: "newcomer" as const,
+    createdAt: new Date(asOfDate.getTime() - (i < 6 ? 120 : 3) * day).toISOString(),
+    verification: "email" as const, archetype: "steady" as const, cohort: "ordinary" as const,
+    activityStartedAt: null, completedExchangeCount: 0, uniquePartnerCount: 0,
+  }));
+  const exchanges = [];
+  for (let i = 0; i < 8; i++) {
+    for (let j = 0; j < 6; j++) {
+      const a = accounts[j]!, b = accounts[(j + 1) % 6]!;
+      exchanges.push({ id: `mature_exchange_${i}_${j}`, participantA: a.id, participantB: b.id,
+        initiatorId: a.id, createdAt: new Date(asOfDate.getTime() - (90 - i * 10) * day).toISOString(),
+        status: "completed" as const, outcome: "success" as const });
+    }
+  }
+  for (let j = 6; j < 12; j++) {
+    exchanges.push({ id: `new_exchange_${j}`, participantA: accounts[j]!.id, participantB: accounts[0]!.id,
+      initiatorId: accounts[j]!.id, createdAt: new Date(asOfDate.getTime() - 1 * day).toISOString(),
+      status: "completed" as const, outcome: "success" as const });
+  }
+  const referrals = accounts.slice(1).map((account, i) => ({
+    inviterAccountId: accounts[0]!.id, inviteeAccountId: account.id,
+    invitedAt: new Date(asOfDate.getTime() - (i + 1) * day).toISOString(),
+  }));
+  const report = measureReputationMaturation(accounts, exchanges, asOf, referrals);
+  await writeFile(resolve(outputDir, `${runId}.reputation-maturation.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.reputation-maturation.md`), exportReputationMaturationMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId, totals: report.totals, stages: report.accounts.reduce((acc, row) => ({ ...acc, [row.stage]: (acc[row.stage] ?? 0) + 1 }), {}), referralContext: report.referralContext }, null, 2) + "\n");
+} else if (args.has("referral-graph")) {
   const report = runReferralGraphEvaluation({ runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf });
   await writeFile(resolve(outputDir, `${runId}.referral-graph.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.referral-graph.md`), exportReferralGraphMarkdown(report), "utf8");
