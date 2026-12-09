@@ -37,6 +37,7 @@
 - [x] Extend combined-signal evaluation with matched honest small-community, seasonal-return and launch-promotion histories that exactly reproduce attack-labelled observable patterns.
 - [x] Add account-creation cohort lifecycle features: first-exchange lag, 48-hour activation share, median activation lag and cohort lag dispersion (descriptive only).
 - [x] Evaluate synchronized new-account activation against staggered onboarding, with exact-match promotion and prepared-cohort counterexamples.
+- [x] Evaluate explicit inviter-to-invitee attribution graphs, branching, depth and cascade timing against matched campaign and organic-viral controls.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.

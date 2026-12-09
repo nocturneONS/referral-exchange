@@ -13,6 +13,7 @@ import { runOrganicWaveControlSimulation, exportOrganicWaveControlMarkdown } fro
 import { runTemporalSeparabilitySimulation, exportTemporalSeparabilityMarkdown } from "./temporal-separability.js";
 import { runCombinedSignalEvaluation, exportCombinedSignalMarkdown } from "./combined-signal-evaluation.js";
 import { runCohortLifecycleEvaluation, exportCohortLifecycleMarkdown } from "./cohort-lifecycle-evaluation.js";
+import { runReferralGraphEvaluation, exportReferralGraphMarkdown } from "./referral-graph-evaluation.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -31,7 +32,12 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("cohort-lifecycle")) {
+if (args.has("referral-graph")) {
+  const report = runReferralGraphEvaluation({ runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf });
+  await writeFile(resolve(outputDir, `${runId}.referral-graph.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.referral-graph.md`), exportReferralGraphMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId: report.runId, comparisons: report.comparisons.length, summaries: report.summaries }, null, 2) + "\n");
+} else if (args.has("cohort-lifecycle")) {
   const report = runCohortLifecycleEvaluation({ runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf });
   await writeFile(resolve(outputDir, runId + ".cohort-lifecycle.json"), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, runId + ".cohort-lifecycle.md"), exportCohortLifecycleMarkdown(report), "utf8");
