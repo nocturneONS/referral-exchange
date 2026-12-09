@@ -48,6 +48,12 @@
 - [ ] Expand experiments for inviter capacity, compromised recommenders, provider coverage gaps, and waitlist fallback.
 - [ ] Review honest-user exclusion before selecting any access policy.
 
+### Admission pathway follow-up — recommender accountability
+- [x] Compare direct-pair monitoring with a blanket recommender/invitee transaction prohibition.
+- [x] Model recommender liability after independently confirmed invitee fraud at configurable thresholds.
+- [x] Measure honest exchanges blocked and keep unresolved claims outside ban triggers.
+- [ ] Expand from a single recommender fixture to multi-layer invitation rings, compromised recommenders, indirect routing, and appeal/fairness analysis.
+
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
 - [ ] Identity and network feature extraction.
