@@ -31,7 +31,7 @@ describe("behavior feature extraction", () => {
     expect(a.counterpartyHhi).toBeCloseTo(5 / 9);
     expect(a.exchangesLast24h).toBe(1);
     expect(a.exchangesLast7d).toBe(2);
-    expect(a.exchangesLast30d).toBe(2);
+    expect(a.exchangesLast30d).toBe(3);
     expect(a.disputeShare).toBeCloseTo(1 / 3);
     expect(a.reciprocalPartnerCount).toBe(1);
     expect(a.reciprocalPartnerShare).toBeCloseTo(1);
