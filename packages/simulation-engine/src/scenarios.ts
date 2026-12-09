@@ -41,7 +41,7 @@ export function generateExchanges(
       : draw < completionRate + disputeRate ? "disputed"
       : draw < 0.97 ? "accepted" : "proposed";
     const outcome = status === "completed" ? "success" : status === "disputed" ? "failure" : "pending";
-    exchanges.push({ id: `ex_${config.runId}_${String(i + 1).padStart(5, "0")}`, participantA: a.id, participantB: b.id, createdAt, status, outcome });
+    exchanges.push({ id: `ex_${config.runId}_${String(i + 1).padStart(5, "0")}`, participantA: a.id, participantB: b.id, initiatorId: a.id, createdAt, status, outcome });
   }
   return exchanges.sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 }

@@ -21,6 +21,12 @@ Synthetic-data laboratory for developing and red-teaming a reputation and trust 
 - Seven-scenario matrix with identical population, seed and exchange count for comparable outputs.
 - Separate analyst-only oracle summary; metrics receive only accounts and exchanges.
 
+### Milestone 1.5 — Feature extraction contract
+- Versioned account-level features for maturity, velocity, outcomes, counterparty concentration, reciprocity and graph structure.
+- Directional initiator data for newly generated synthetic exchanges; legacy data explicitly reports missing direction coverage.
+- Oracle, cohort and archetype labels excluded from feature extraction.
+- Trust influence and independent identity count deferred until their source systems exist.
+
 ## Requirements
 
 - Node.js 24+
@@ -42,6 +48,8 @@ Single scenario:
 ```bash
 npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=trusted_hub --run-id=hub-001
 ```
+
+Feature extraction is available as a pure function from the simulation-engine package; see `docs/FEATURE_EXTRACTION.md`.
 
 Full experiment matrix:
 

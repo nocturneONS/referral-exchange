@@ -15,6 +15,7 @@
 - [x] Reproducible attack scenario library and organic control.
 - [x] Ground-truth/oracle separation from observable event data.
 - [x] Graph metrics and multi-run experiment matrix.
+- [x] Versioned account-level behavior feature extraction and regression tests.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
