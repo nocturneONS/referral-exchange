@@ -30,7 +30,7 @@
 - [x] Repeated-wave campaigns every 7/14/30/31 days across a 90-day horizon.
 - [x] Compare fresh identity cohorts with repeated use of the same accounts and pairs.
 - [x] Matched recurring organic controls at the same cadence, account counts and exchange volume.
-- [ ] Review full CI results and distribution overlap before selecting any candidate policy.
+- [x] Review full CI results and distribution overlap; document why no candidate policy is selected.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
