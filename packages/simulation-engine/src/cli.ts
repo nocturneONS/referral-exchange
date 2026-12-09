@@ -21,6 +21,7 @@ import { runAdmissionPathwayStudy, exportAdmissionPathwayMarkdown } from "./admi
 import { runRecommenderAccountabilityStudy, exportRecommenderAccountabilityMarkdown } from "./recommender-accountability-study.js";
 import { runModerationCohortCalibration, exportModerationCohortCalibrationMarkdown } from "./moderation-cohort-calibration.js";
 import { runSignalProvenanceStudy } from "./signal-provenance.js";
+import { EventRegistry } from "./event-registry.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -39,7 +40,15 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("signal-provenance")) {
+if (args.has("event-registry")) {
+  let sequence = 0;
+  const registry = new EventRegistry({ idFactory: () => "study-event-" + (++sequence), clock: () => "2026-12-09T10:00:00.000Z" });
+  const payload = { subjectId: "account-early-1", eventType: "exchange.created", eventVersion: 1, occurredAt: "2026-12-09T09:00:00.000Z", source: "provider" as const, sourceRecordId: "provider-exchange-1", idempotencyKey: "delivery-1", payloadDigest: "sha256:fixture" };
+  const first = registry.ingest(payload); const retry = registry.ingest(payload);
+  const report = { runId, eventCount: registry.size, firstInserted: first.inserted, retryInserted: retry.inserted, sameEventId: first.event.eventId === retry.event.eventId };
+  await writeFile(resolve(outputDir, `${runId}.event-registry.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
+  process.stdout.write(JSON.stringify(report, null, 2) + "\n");
+} else if (args.has("signal-provenance")) {
   const report = runSignalProvenanceStudy(runId);
   await writeFile(resolve(outputDir, `${runId}.signal-provenance.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   process.stdout.write(JSON.stringify({ runId, cases: report.cases.map(row => ({ id: row.id, expected: row.expectedIndependentSignals, actual: row.result.distinctRiskSignals, passed: row.passed })) }, null, 2) + "\n");
