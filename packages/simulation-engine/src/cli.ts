@@ -37,9 +37,9 @@ await mkdir(outputDir, { recursive: true });
 
 if (args.has("evidence-quality")) {
   const report = runEvidenceQualityStudy(asOf);
-  await writeFile(resolve(outputDir, `${runId}.evidence-quality.json`), JSON.stringify(report, null, 2) + "\\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.evidence-quality.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.evidence-quality.md`), exportEvidenceQualityMarkdown(report), "utf8");
-  process.stdout.write(JSON.stringify({ runId, rows: report.rows.length, matchedComparisons: report.matchedComparisons }, null, 2) + "\\n");
+  process.stdout.write(JSON.stringify({ runId, rows: report.rows.length, matchedComparisons: report.matchedComparisons }, null, 2) + "\n");
 } else if (args.has("maturation-stress")) {
   const report = runMaturationStressTest(asOf);
   await writeFile(resolve(outputDir, `${runId}.maturation-stress.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
