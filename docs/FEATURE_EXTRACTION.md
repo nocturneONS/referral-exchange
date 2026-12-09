@@ -33,7 +33,7 @@ Account age and activity maturity are deliberately separate. Age alone is not ev
 - Completion and dispute shares use all observed exchanges as denominator. These are descriptive rates, not judgments about fault.
 
 ### Direction and reciprocity
-- Each exchange may contain `initiatorId`. For newly generated synthetic exchanges, participant A is the recorded initiator; legacy fixtures may omit this field.
+- Each exchange may contain `initiatorId`. For newly generated synthetic exchanges, the initiator is selected deterministically from the two participants; legacy fixtures may omit this field.
 - Reciprocity is the share of directional counterparties with at least one initiation in each direction.
 - `reciprocalPartnerShare` is null when no directional exchange evidence exists.
 - `directionalExchangeCoverage` in the dataset reports the share of exchanges with initiator data. Never interpret missing direction as lack of reciprocity.
