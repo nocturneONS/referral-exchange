@@ -57,7 +57,7 @@ const members: ReferredMember[] = [
 export function runRecommenderAccountabilityStudy(asOf: string): RecommenderAccountabilityReport {
   const timestamp = Date.parse(asOf);
   if (!Number.isFinite(timestamp)) throw new Error("Invalid asOf timestamp");
-  const policies: AccountabilityPolicy[] = ["no_extra_controls", "monitor_direct_pair", "block_direct_pair", "liability_after_one_confirmed_case", "liability_after_two_confirmed_cases"];
+  const policies: AccountabilityPolicy[] = ["no_extra_controls", "monitor_direct_pair", "block_direct_pair", "liability_after_one_confirmed_case", "liability_after_two_confirmed_cases", "liability_after_four_confirmed_cases"];
   const confirmed = members.filter(x => x.outcome === "confirmed_fraud").length;
   const unresolved = members.filter(x => x.outcome === "unresolved").length;
   const honest = members.filter(x => x.outcome === "honest").length;
