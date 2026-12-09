@@ -52,8 +52,8 @@ export interface ShortTermReport {
   safeguards: {
     accountAgeIsNotProofOfTrust: true;
     dormantAgeDoesNotCreateActivityHistory: true;
-    oracleUsedOnlyForGrouping: true;
-    archetypesUsedOnlyForSyntheticControls: true;
+    attackMembershipUsedOnlyForAggregation: true;
+    syntheticControlsAreDescriptiveOnly: true;
     noAutomaticEnforcement: true;
     noPrivateRelationshipInference: true;
     noProductionPolicySelected: true;
@@ -213,7 +213,7 @@ export function runShortTermFarmingSimulation(config: ShortTermConfig): ShortTer
     runId: config.runId, seeds: [...config.seeds], rows,
     safeguards: {
       accountAgeIsNotProofOfTrust: true, dormantAgeDoesNotCreateActivityHistory: true,
-      oracleUsedOnlyForGrouping: true, archetypesUsedOnlyForSyntheticControls: true,
+      attackMembershipUsedOnlyForAggregation: true, syntheticControlsAreDescriptiveOnly: true,
       noAutomaticEnforcement: true, noPrivateRelationshipInference: true, noProductionPolicySelected: true,
     },
   };
