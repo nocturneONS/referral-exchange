@@ -15,7 +15,11 @@ Synthetic-data laboratory for developing and red-teaming a reputation and trust 
 ### Milestone 1.3 — Attack scenario library
 - Seven reproducible scenarios: trusted hub, closed ring, Sybil cluster, KYC collusion, repeated pair, distributed network and organic control.
 - Hidden controller/campaign truth is isolated in an analyst-only oracle object; observable events do not contain scenario labels or controller metadata.
-- Topology and oracle-separation regression tests.
+
+### Milestone 1.4 — Network metrics and experiment matrix
+- Undirected relationship graph with isolated nodes, degrees, connected components, clustering, repeat-pair share and account activity concentration.
+- Seven-scenario matrix with identical population, seed and exchange count for comparable outputs.
+- Separate analyst-only oracle summary; metrics receive only accounts and exchanges.
 
 ## Requirements
 
@@ -33,18 +37,22 @@ npm run build
 
 ## Run experiments
 
+Single scenario:
+
 ```bash
-npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --run-id=baseline-001
 npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=trusted_hub --run-id=hub-001
-npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=sybil_cluster --run-id=sybil-001
-npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=kyc_collusion --run-id=kyc-001
-npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=organic_control --run-id=organic-001
 ```
 
-Reports are written to `reports/`. On GitHub, use Actions → Trust Laboratory CI & Simulation → Run workflow and choose a scenario. The JSON report includes a separate analyst-only oracle; never pass it to the Trust Engine.
+Full experiment matrix:
 
-No production user data, credentials, or production database are used. No reputation algorithm is implemented yet.
+```bash
+npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --matrix --run-id=matrix-001
+```
+
+Reports are written to `reports/`. On GitHub, use Actions → Trust Laboratory CI & Simulation → Run workflow and select matrix mode. The JSON report includes a separate analyst-only oracle summary; never pass it to the Trust Engine.
+
+No production user data, credentials, or production database are used. No reputation or fraud-detection algorithm is implemented yet.
 
 ## Next
 
-Milestone 1.4: graph metrics, batch experiment matrix and attack/organic comparison reports.
+Milestone 1.5: detector input feature contracts and baseline statistical comparisons, without yet assigning reputation scores.

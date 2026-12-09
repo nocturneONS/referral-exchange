@@ -12,8 +12,16 @@ on:
         required: true
         default: "manual-baseline"
         type: string
+      experiment_mode:
+        description: "Run one scenario or the full seven-scenario matrix"
+        required: true
+        default: "single"
+        type: choice
+        options:
+          - single
+          - matrix
       scenario:
-        description: "Synthetic topology to generate"
+        description: "Scenario used in single mode"
         required: true
         default: "organic_control"
         type: choice
@@ -41,7 +49,7 @@ on:
         default: "25"
         type: string
       exchanges:
-        description: "Number of synthetic exchanges"
+        description: "Number of synthetic exchanges per scenario"
         required: true
         default: "1200"
         type: string
@@ -67,22 +75,19 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
-      - name: Run synthetic simulation
-        run: >
-          npm run simulate --
-          --seed=${{ inputs.seed || '20261209' }}
-          --users=${{ inputs.users || '500' }}
-          --founding=${{ inputs.founding || '25' }}
-          --exchanges=${{ inputs.exchanges || '1200' }}
-          --scenario=${{ inputs.scenario || 'organic_control' }}
-          --run-id=${{ inputs.run_id || 'ci-smoke' }}
-          --as-of=${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}
+      - name: Run experiment
+        run: |
+          if [ "${{ inputs.experiment_mode || 'single' }}" = "matrix" ]; then
+            npm run simulate -- --matrix --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --run-id="${{ inputs.run_id || 'ci-matrix' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
+          else
+            npm run simulate -- --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --scenario="${{ inputs.scenario || 'organic_control' }}" --run-id="${{ inputs.run_id || 'ci-smoke' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
+          fi
       - name: Upload simulation reports
         uses: actions/upload-artifact@v4
         with:
           name: trust-lab-${{ inputs.run_id || 'ci-smoke' }}
           path: |
-            reports/${{ inputs.run_id || 'ci-smoke' }}.json
-            reports/${{ inputs.run_id || 'ci-smoke' }}.md
+            reports/*.json
+            reports/*.md
           if-no-files-found: error
           retention-days: 30

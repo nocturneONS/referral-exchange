@@ -14,7 +14,7 @@
 - [x] Determinism and schema tests.
 - [x] Reproducible attack scenario library and organic control.
 - [x] Ground-truth/oracle separation from observable event data.
-- [ ] Graph metrics and multi-run experiment matrix.
+- [x] Graph metrics and multi-run experiment matrix.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
