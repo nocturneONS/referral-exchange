@@ -33,9 +33,9 @@ if (args.has("organic-waves")) {
     runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf,
     horizonDays: numberArg("horizon", 90),
   });
-  await writeFile(resolve(outputDir, `${runId}.organic-waves.json`), JSON.stringify(report, null, 2) + "\\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.organic-waves.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.organic-waves.md`), exportOrganicWaveControlMarkdown(report), "utf8");
-  process.stdout.write(JSON.stringify({ runId: report.runId, rows: report.rows.length, seeds: report.seeds }, null, 2) + "\\n");
+  process.stdout.write(JSON.stringify({ runId: report.runId, rows: report.rows.length, seeds: report.seeds }, null, 2) + "\n");
 } else if (args.has("waves")) {
   const report = runWaveFarmingSimulation({
     runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf,
