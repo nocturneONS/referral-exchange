@@ -12,6 +12,19 @@ on:
         required: true
         default: "manual-baseline"
         type: string
+      scenario:
+        description: "Synthetic topology to generate"
+        required: true
+        default: "organic_control"
+        type: choice
+        options:
+          - organic_control
+          - trusted_hub
+          - closed_ring
+          - sybil_cluster
+          - kyc_collusion
+          - repeated_pair
+          - distributed_network
       seed:
         description: "Deterministic random seed"
         required: true
@@ -61,6 +74,7 @@ jobs:
           --users=${{ inputs.users || '500' }}
           --founding=${{ inputs.founding || '25' }}
           --exchanges=${{ inputs.exchanges || '1200' }}
+          --scenario=${{ inputs.scenario || 'organic_control' }}
           --run-id=${{ inputs.run_id || 'ci-smoke' }}
           --as-of=${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}
       - name: Upload simulation reports

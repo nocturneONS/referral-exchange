@@ -5,3 +5,5 @@ export * from "./scenarios.js";
 export * from "./replay.js";
 export * from "./runner.js";
 export * from "./export.js";
+export { generateAttackScenario } from "../../attack-library/src/index.js";
+export type { AttackScenarioType, AttackScenarioConfig, AttackScenarioOracle, AttackScenarioResult } from "../../attack-library/src/index.js";

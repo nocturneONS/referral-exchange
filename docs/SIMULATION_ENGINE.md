@@ -1,31 +1,32 @@
-# Simulation Engine — Milestone 1.2
+# Simulation Engine — Milestones 1.2–1.3
 
 ## Scope
 
-This milestone adds deterministic exchange scenario generation, an in-memory append-only event log, replay validation, a runner and JSON/Markdown exports. It remains a synthetic laboratory. It does not calculate reputation, trust tiers, risk scores or Sybil verdicts.
+The engine provides deterministic synthetic populations, ordinary baseline exchanges, explicit attack topologies, an append-only in-memory event log, replay validation and JSON/Markdown exports. It does not calculate reputation, trust tiers, risk scores or Sybil verdicts.
 
 ## Determinism
 
-A run is identified by its explicit `runId`, seed, population settings and fixed `asOf` timestamp. The population generator and exchange generator use separate seed streams (the latter derives its seed from the run seed). Repeating the same inputs produces the same event log and exports, apart from no wall-clock-derived values: report timestamps use the supplied `asOf`.
+A run is identified by its explicit `runId`, seed, population settings, scenario and fixed `asOf` timestamp. The population and exchange/scenario generators use separate deterministic seed streams. Repeating the same inputs produces the same event log and reports.
 
-## Event log
+## Observable event log
 
-Events receive contiguous sequence numbers, unique IDs and chronological timestamps. The in-memory store clones input and output values so callers cannot mutate the stored history. It rejects duplicate IDs and out-of-order appends. Replay checks uniqueness, sequence continuity and chronological order, then derives basic aggregate counters.
+Events receive contiguous sequence numbers, unique IDs and chronological timestamps. The store clones input and output values, rejects duplicate IDs and out-of-order appends, and replay checks sequence and timestamp integrity.
 
-This is an application-level append-only guarantee for the simulation process, not durable tamper-proof storage. A later persistence adapter must add database constraints, transaction boundaries and an audit strategy.
+The observable event stream intentionally excludes attack labels, hidden controller IDs, campaign IDs and oracle ground truth. Those belong only to the separate analyst-side `oracle` object in the exported experiment result. The Trust Engine must receive events, never the oracle.
 
-## Exchange scenarios
+## Scenario library
 
-Each synthetic exchange contains two distinct account IDs, a timestamp, lifecycle status, outcome and a scenario tag. Tags are descriptive experiment labels (e.g. velocity, cross-cohort, repeat-pair candidate); they are not fraud classifications. Completion and dispute rates are configurable in the generator API.
+See [ATTACK_SCENARIOS.md](./ATTACK_SCENARIOS.md) for topology definitions, assumptions and CLI examples. Supported scenarios: `trusted_hub`, `closed_ring`, `sybil_cluster`, `kyc_collusion`, `repeated_pair`, `distributed_network`, and `organic_control`.
 
 ## CLI
 
 ```bash
 npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --run-id=baseline-001
+npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=trusted_hub --run-id=hub-001
 ```
 
-Writes `reports/baseline-001.json` and `reports/baseline-001.md`. Optional flags: `--as-of=ISO_TIMESTAMP` and `--out=directory`.
+Writes JSON and Markdown files to `reports/`. Optional flags: `--as-of=ISO_TIMESTAMP` and `--out=directory`.
 
-## Known limitation
+## Known limitations
 
-The first runner uses a compact exchange lifecycle representation and one event timestamp per generated exchange. Later iterations should model separate proposal, acceptance, completion and dispute timestamps, explicit actor actions, and richer adversarial scenario templates.
+Exchange lifecycle events still share one timestamp per exchange. Scenario templates model graph topology and synthetic coordination, not realistic human decision timing. This milestone adds no reputation or detection algorithm.

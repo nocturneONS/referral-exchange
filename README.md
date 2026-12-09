@@ -5,19 +5,17 @@ Synthetic-data laboratory for developing and red-teaming a reputation and trust 
 ## Current milestones
 
 ### Milestone 1.1 — Simulation foundation
-- TypeScript npm workspace.
-- Validated synthetic account domain model.
-- Deterministic Mulberry32 random generator (simulation use only).
-- Reproducible population generator (default experiment: 500 accounts, 25 founding cohort + 475 newcomers).
+- TypeScript npm workspace, validated synthetic account model and deterministic population generator.
+- Default population: 500 accounts (25 founding cohort + 475 newcomers).
 
 ### Milestone 1.2 — Simulation runner and event replay
-- Deterministic synthetic exchange generator with configurable completion/dispute rates.
-- In-memory append-only Event Store with unique IDs, contiguous sequence numbers, chronological append validation and defensive copies.
-- Event replay with integrity checks and aggregate counters.
-- Simulation Runner and JSON/Markdown report exporters.
-- CLI that writes reproducible run artifacts to `reports/`.
+- Deterministic baseline exchange generator, append-only event store, replay integrity checks and JSON/Markdown exports.
+- CLI and GitHub Actions execution with downloadable experiment artifacts.
 
-No production user data, credentials, or production database are used. The founding cohort is an experimental ground-truth label, **not** a calculated reputation score. No reputation algorithm is implemented in this milestone.
+### Milestone 1.3 — Attack scenario library
+- Seven reproducible scenarios: trusted hub, closed ring, Sybil cluster, KYC collusion, repeated pair, distributed network and organic control.
+- Hidden controller/campaign truth is isolated in an analyst-only oracle object; observable events do not contain scenario labels or controller metadata.
+- Topology and oracle-separation regression tests.
 
 ## Requirements
 
@@ -30,18 +28,23 @@ No production user data, credentials, or production database are used. The found
 npm install
 npm test
 npm run typecheck
+npm run build
 ```
 
-## Run a simulation
+## Run experiments
 
 ```bash
 npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --run-id=baseline-001
+npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=trusted_hub --run-id=hub-001
+npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=sybil_cluster --run-id=sybil-001
+npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=kyc_collusion --run-id=kyc-001
+npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --scenario=organic_control --run-id=organic-001
 ```
 
-Writes `reports/baseline-001.json` and `reports/baseline-001.md`.
+Reports are written to `reports/`. On GitHub, use Actions → Trust Laboratory CI & Simulation → Run workflow and choose a scenario. The JSON report includes a separate analyst-only oracle; never pass it to the Trust Engine.
 
-Optional CLI flags: `--as-of=ISO_TIMESTAMP` and `--out=directory`.
+No production user data, credentials, or production database are used. No reputation algorithm is implemented yet.
 
 ## Next
 
-Milestone 1.3: scenario templates for concrete Sybil/collusion attacks, stronger invariants/property-based tests, and statistical metrics for comparing repeated runs.
+Milestone 1.4: graph metrics, batch experiment matrix and attack/organic comparison reports.
