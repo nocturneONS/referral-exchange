@@ -32,3 +32,8 @@ The model deliberately does not infer family, friendship, household, workplace, 
 ## Next evaluation questions
 
 Compare exposure concentration and caps across repeated-pair, trusted-hub, ring, KYC-collusion, distributed-network and organic-control scenarios. Review attack efficiency together with the exposure retained by ordinary single-partner and small-network users before considering any production design.
+
+
+## Group-level evaluation
+
+The experiment matrix also reports lifetime exposure distribution and capped-contribution counts for synthetic evaluation groups. In organic control, groups are generated archetypes (including single-partner and other ordinary profiles); in attack scenarios, coordinated/target groups come only from the isolated simulation oracle. These labels are report-only ground truth and are never inputs to the exposure calculation or a live detector. Compare organic profile cap pressure against coordinated-account exposure rather than interpreting any individual exposure value as proof of abuse.

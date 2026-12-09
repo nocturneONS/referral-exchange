@@ -22,6 +22,7 @@ export interface ExperimentMatrixRow {
   features: FeatureSummary;
   detectionBaseline: DetectionBaselineReport;
   influenceExposure: InfluenceExposureReport;
+  influenceExposureGroups: Array<{ label: string; accountCount: number; totalExposure: number; meanExposure: number; medianExposure: number; p90Exposure: number; maxExposure: number; cappedContributions: number }>;
   oracle: { coordinatedAccounts: number; targetAccounts: number; hiddenControllers: number };
 }
 export interface ExperimentMatrixResult {
@@ -31,6 +32,16 @@ export interface ExperimentMatrixResult {
   rows: ExperimentMatrixRow[];
 }
 
+function summarizeExposureGroup(label: string, accountIds: string[], exposure: InfluenceExposureReport) {
+  const idSet = new Set(accountIds);
+  const rows = exposure.accounts.filter(row => idSet.has(row.accountId));
+  const values = rows.map(row => row.receivedExposure).sort((a, b) => a - b);
+  const percentile = (p: number) => values.length ? values[Math.min(values.length - 1, Math.ceil(p * values.length) - 1)]! : 0;
+  return { label, accountCount: rows.length, totalExposure: values.reduce((s, v) => s + v, 0),
+    meanExposure: values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0,
+    medianExposure: percentile(0.5), p90Exposure: percentile(0.9), maxExposure: values.at(-1) ?? 0,
+    cappedContributions: rows.reduce((s, row) => s + row.cappedContributions, 0) };
+}
 export function runExperimentMatrix(config: ExperimentMatrixConfig): ExperimentMatrixResult {
   const scenarios = config.scenarios ?? DEFAULT_EXPERIMENT_SCENARIOS;
   if (!scenarios.length) throw new Error("Experiment matrix must contain at least one scenario");
@@ -39,6 +50,15 @@ export function runExperimentMatrix(config: ExperimentMatrixConfig): ExperimentM
     const runId = `${config.runId}-${scenario}`;
     const result = runSimulation({ ...config, runId, scenario });
     const oracle = result.oracle!;
+    const influenceExposure = measureInfluenceExposure(result.population.accounts, result.exchanges);
+    const influenceExposureGroups = scenario === "organic_control"
+      ? [...new Set(result.population.accounts.map(account => account.archetype))].map(archetype =>
+          summarizeExposureGroup("organic_profile_" + archetype, result.population.accounts.filter(account => account.archetype === archetype).map(account => account.id), influenceExposure))
+      : [
+          summarizeExposureGroup("coordinated_accounts_oracle", oracle.coordinatedAccountIds, influenceExposure),
+          summarizeExposureGroup("scenario_targets_oracle", oracle.targetAccountIds, influenceExposure),
+          summarizeExposureGroup("other_accounts", result.population.accounts.filter(account => !oracle.coordinatedAccountIds.includes(account.id) && !oracle.targetAccountIds.includes(account.id)).map(account => account.id), influenceExposure),
+        ];
     const featureDataset = extractBehaviorFeatures(result.population.accounts, result.exchanges, config.asOf);
     const evaluationGroups = scenario === "organic_control"
       ? [...new Set(result.population.accounts.map(account => account.archetype))].map(archetype => ({
@@ -56,7 +76,8 @@ export function runExperimentMatrix(config: ExperimentMatrixConfig): ExperimentM
       network: calculateNetworkMetrics(result.population.accounts, result.exchanges),
       features: summarizeFeatureDataset(featureDataset),
       detectionBaseline: evaluateFeatureSeparability(featureDataset, evaluationGroups),
-      influenceExposure: measureInfluenceExposure(result.population.accounts, result.exchanges),
+      influenceExposure,
+      influenceExposureGroups,
       oracle: {
         coordinatedAccounts: oracle.coordinatedAccountIds.length,
         targetAccounts: oracle.targetAccountIds.length,
@@ -85,6 +106,11 @@ export function exportMatrixMarkdown(matrix: ExperimentMatrixResult): string {
     `- Hidden controllers (oracle): ${r.oracle.hiddenControllers}`,
     `- Influence exposure schema: ${r.influenceExposure.schemaVersion}`,
     `- Candidate / accepted / capped directional contributions: ${r.influenceExposure.totals.candidateContributions} / ${r.influenceExposure.totals.acceptedContributions} / ${r.influenceExposure.totals.cappedContributions}`,
+    `- Rolling 30d max account/source exposure: ${r.influenceExposure.totals.maxAccountWindowExposure.toFixed(3)} / ${r.influenceExposure.totals.maxSingleSourceWindowExposure.toFixed(3)}`,
+    "", "### Influence exposure by evaluation group", "",
+    "| Group (oracle/profile only) | Accounts | Lifetime exposure | Mean/account | Median | P90 | Max | Capped contributions |",
+    "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ...r.influenceExposureGroups.map(group => `| ${group.label} | ${group.accountCount} | ${group.totalExposure.toFixed(3)} | ${group.meanExposure.toFixed(3)} | ${group.medianExposure.toFixed(3)} | ${group.p90Exposure.toFixed(3)} | ${group.maxExposure.toFixed(3)} | ${group.cappedContributions} |`),
     `- Isolated accounts: ${r.network.isolatedNodeCount}`,
     `- Unique relationships: ${r.network.edgeCount}`,
     `- Maximum unique degree: ${r.network.maxDegree}`,
