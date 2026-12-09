@@ -24,6 +24,8 @@ export interface SyntheticExchange {
   id: string;
   participantA: string;
   participantB: string;
+  /** Account that initiated the exchange; optional for legacy fixtures. */
+  initiatorId?: string;
   createdAt: string;
   status: ExchangeStatus;
   outcome: "success" | "failure" | "pending";

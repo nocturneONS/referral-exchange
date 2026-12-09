@@ -1,0 +1,218 @@
+import type { SyntheticAccount, SyntheticExchange, VerificationTier } from "../../domain/src/types.js";
+
+export const FEATURE_SCHEMA_VERSION = "1.0.0";
+export const VELOCITY_WINDOWS_HOURS = [24, 168, 720] as const;
+
+export interface AccountBehaviorFeatures {
+  accountId: string;
+  verificationTier: VerificationTier;
+  accountAgeDays: number;
+  activityMaturityDays: number;
+  hasRecordedActivity: boolean;
+  activitySpanDays: number;
+  activeDaysIn30d: number;
+  daysSinceLastExchange: number | null;
+  exchangeCount: number;
+  completedCount: number;
+  disputedCount: number;
+  cancelledCount: number;
+  pendingCount: number;
+  completionShare: number;
+  disputeShare: number;
+  uniqueCounterpartyCount: number;
+  topCounterpartyShare: number;
+  counterpartyHhi: number;
+  exchangesLast24h: number;
+  exchangesLast7d: number;
+  exchangesLast30d: number;
+  velocityAcceleration7dVs30d: number;
+  directionalExchangeCount: number;
+  directionalPartnerCount: number;
+  reciprocalPartnerCount: number;
+  reciprocalPartnerShare: number | null;
+  uniqueNetworkDegree: number;
+  localClusteringCoefficient: number;
+  componentSize: number;
+}
+
+export interface FeatureDataset {
+  schemaVersion: string;
+  asOf: string;
+  accountCount: number;
+  exchangeCount: number;
+  directionalExchangeCoverage: number;
+  features: AccountBehaviorFeatures[];
+}
+
+const DAY = 86_400_000;
+const HOUR = 3_600_000;
+
+function validTimestamp(value: string, label: string): number {
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) throw new Error(`Invalid ${label} timestamp: ${value}`);
+  return parsed;
+}
+
+function safeShare(numerator: number, denominator: number): number {
+  return denominator ? numerator / denominator : 0;
+}
+
+export function extractBehaviorFeatures(
+  accounts: SyntheticAccount[],
+  exchanges: SyntheticExchange[],
+  asOf: string,
+): FeatureDataset {
+  const now = validTimestamp(asOf, "asOf");
+  const accountById = new Map<string, SyntheticAccount>();
+  for (const account of accounts) {
+    if (accountById.has(account.id)) throw new Error(`Duplicate account id: ${account.id}`);
+    const created = validTimestamp(account.createdAt, `account ${account.id} createdAt`);
+    if (created > now) throw new Error(`Account ${account.id} is created after asOf`);
+    if (account.activityStartedAt) {
+      const activityStart = validTimestamp(account.activityStartedAt, `account ${account.id} activityStartedAt`);
+      if (activityStart < created || activityStart > now) throw new Error(`Invalid activityStartedAt for account ${account.id}`);
+    }
+    accountById.set(account.id, account);
+  }
+
+  const byAccount = new Map<string, SyntheticExchange[]>();
+  const adjacency = new Map<string, Set<string>>();
+  const directional = new Map<string, Map<string, { out: number; incoming: number }>>();
+  for (const id of accountById.keys()) {
+    byAccount.set(id, []);
+    adjacency.set(id, new Set());
+    directional.set(id, new Map());
+  }
+
+  let directionalExchangeCount = 0;
+  for (const exchange of exchanges) {
+    if (exchange.participantA === exchange.participantB) throw new Error(`Self exchange: ${exchange.id}`);
+    const a = accountById.get(exchange.participantA);
+    const b = accountById.get(exchange.participantB);
+    if (!a || !b) throw new Error(`Exchange ${exchange.id} references an unknown account`);
+    const timestamp = validTimestamp(exchange.createdAt, `exchange ${exchange.id} createdAt`);
+    if (timestamp > now) throw new Error(`Exchange ${exchange.id} occurs after asOf`);
+    if (exchange.initiatorId && exchange.initiatorId !== exchange.participantA && exchange.initiatorId !== exchange.participantB) {
+      throw new Error(`Exchange ${exchange.id} initiator is not a participant`);
+    }
+    byAccount.get(a.id)!.push(exchange);
+    byAccount.get(b.id)!.push(exchange);
+    adjacency.get(a.id)!.add(b.id);
+    adjacency.get(b.id)!.add(a.id);
+    if (exchange.initiatorId) {
+      directionalExchangeCount++;
+      const initiator = exchange.initiatorId;
+      const recipient = initiator === a.id ? b.id : a.id;
+      const outgoing = directional.get(initiator)!;
+      const incoming = directional.get(recipient)!;
+      const outPair = outgoing.get(recipient) ?? { out: 0, incoming: 0 };
+      outPair.out++;
+      outgoing.set(recipient, outPair);
+      const inPair = incoming.get(initiator) ?? { out: 0, incoming: 0 };
+      inPair.incoming++;
+      incoming.set(initiator, inPair);
+    }
+  }
+
+  const componentSizeByAccount = new Map<string, number>();
+  const visited = new Set<string>();
+  for (const id of accountById.keys()) {
+    if (visited.has(id)) continue;
+    const stack = [id];
+    const component: string[] = [];
+    visited.add(id);
+    while (stack.length) {
+      const current = stack.pop()!;
+      component.push(current);
+      for (const neighbor of adjacency.get(current)!) {
+        if (!visited.has(neighbor)) { visited.add(neighbor); stack.push(neighbor); }
+      }
+    }
+    for (const member of component) componentSizeByAccount.set(member, component.length);
+  }
+
+  const features = accounts.map(account => {
+    const ownExchanges = byAccount.get(account.id)!;
+    const partnerCounts = new Map<string, number>();
+    const dates = new Set<string>();
+    const timestamps: number[] = [];
+    let completedCount = 0, disputedCount = 0, cancelledCount = 0, pendingCount = 0;
+    let exchangesLast24h = 0, exchangesLast7d = 0, exchangesLast30d = 0;
+    for (const exchange of ownExchanges) {
+      const partner = exchange.participantA === account.id ? exchange.participantB : exchange.participantA;
+      partnerCounts.set(partner, (partnerCounts.get(partner) ?? 0) + 1);
+      const ts = Date.parse(exchange.createdAt);
+      timestamps.push(ts);
+      dates.add(new Date(ts).toISOString().slice(0, 10));
+      if (exchange.status === "completed") completedCount++;
+      else if (exchange.status === "disputed") disputedCount++;
+      else if (exchange.status === "cancelled") cancelledCount++;
+      else pendingCount++;
+      const age = now - ts;
+      if (age <= 24 * HOUR) exchangesLast24h++;
+      if (age <= 7 * DAY) exchangesLast7d++;
+      if (age <= 30 * DAY) exchangesLast30d++;
+    }
+    const total = ownExchanges.length;
+    const counts = [...partnerCounts.values()];
+    const maxPartnerCount = counts.length ? Math.max(...counts) : 0;
+    const counterpartyHhi = total ? counts.reduce((sum, count) => sum + (count / total) ** 2, 0) : 0;
+    const first = timestamps.length ? Math.min(...timestamps) : null;
+    const last = timestamps.length ? Math.max(...timestamps) : null;
+    const maturityStart = account.activityStartedAt ? Date.parse(account.activityStartedAt) : null;
+    const directionalPartners = directional.get(account.id)!;
+    const directionalPartnerCount = directionalPartners.size;
+    const reciprocalPartnerCount = [...directionalPartners.values()].filter(pair => pair.out > 0 && pair.incoming > 0).length;
+    const neighbors = [...adjacency.get(account.id)!];
+    let closedNeighborLinks = 0;
+    for (let i = 0; i < neighbors.length; i++) {
+      for (let j = i + 1; j < neighbors.length; j++) {
+        if (adjacency.get(neighbors[i]!)!.has(neighbors[j]!)) closedNeighborLinks++;
+      }
+    }
+    const possibleNeighborLinks = neighbors.length * (neighbors.length - 1) / 2;
+    const ageDays = (now - Date.parse(account.createdAt)) / DAY;
+    const activitySpanDays = first === null || last === null ? 0 : (last - first) / DAY;
+    const exchangesLast30dPerWeek = exchangesLast30d / (30 / 7);
+    return {
+      accountId: account.id,
+      verificationTier: account.verification,
+      accountAgeDays: ageDays,
+      activityMaturityDays: maturityStart === null ? 0 : (now - maturityStart) / DAY,
+      hasRecordedActivity: total > 0,
+      activitySpanDays,
+      activeDaysIn30d: new Set(timestamps.filter(ts => now - ts <= 30 * DAY).map(ts => new Date(ts).toISOString().slice(0, 10))).size,
+      daysSinceLastExchange: last === null ? null : (now - last) / DAY,
+      exchangeCount: total,
+      completedCount,
+      disputedCount,
+      cancelledCount,
+      pendingCount,
+      completionShare: safeShare(completedCount, total),
+      disputeShare: safeShare(disputedCount, total),
+      uniqueCounterpartyCount: partnerCounts.size,
+      topCounterpartyShare: safeShare(maxPartnerCount, total),
+      counterpartyHhi,
+      exchangesLast24h,
+      exchangesLast7d,
+      exchangesLast30d,
+      velocityAcceleration7dVs30d: exchangesLast30dPerWeek ? (exchangesLast7d / exchangesLast30dPerWeek) : 0,
+      directionalExchangeCount: [...directionalPartners.values()].reduce((sum, pair) => sum + pair.out, 0),
+      directionalPartnerCount,
+      reciprocalPartnerCount,
+      reciprocalPartnerShare: directionalPartnerCount ? reciprocalPartnerCount / directionalPartnerCount : null,
+      uniqueNetworkDegree: neighbors.length,
+      localClusteringCoefficient: possibleNeighborLinks ? closedNeighborLinks / possibleNeighborLinks : 0,
+      componentSize: componentSizeByAccount.get(account.id) ?? 1,
+    } satisfies AccountBehaviorFeatures;
+  });
+
+  return {
+    schemaVersion: FEATURE_SCHEMA_VERSION,
+    asOf: new Date(now).toISOString(),
+    accountCount: accounts.length,
+    exchangeCount: exchanges.length,
+    directionalExchangeCoverage: exchanges.length ? directionalExchangeCount / exchanges.length : 0,
+    features,
+  };
+}
