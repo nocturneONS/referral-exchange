@@ -161,7 +161,7 @@ export function generateAttackScenario(
       participantB: b.id,
       createdAt: new Date(now - ageDays * DAY - rng.int(0, DAY - 1)).toISOString(),
       status,
-      outcome: status === "completed" ? "success" : status === "disputed" ? "failure" : "pending",
+      outcome: (status === "completed" ? "success" : status === "disputed" ? "failure" : "pending") as SyntheticExchange["outcome"],
     };
   }).sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
 
