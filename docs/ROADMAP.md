@@ -20,6 +20,15 @@
 - [x] Explicit safeguard: shared-network context alone cannot trigger KYC, reputation penalties or moderation.
 - [x] Scenario-only influence exposure stress test with bounded, non-transitive exchange-start snapshots.
 
+## Milestone 1.9 — Short-term reputation-farming stress test
+- [x] Account-age cohorts from 0–7 days through over 180 days.
+- [x] 5/10/20/50 controlled-account campaigns and 1/2/7/14/30-day activity windows.
+- [x] Reciprocal-ring and established-active-hub attack patterns.
+- [x] Single-partner and multi-partner organic controls.
+- [x] Separate calendar age from prior completed-exchange history.
+- [x] Deterministic tests and machine-readable/Markdown output.
+- [ ] Review full CI results and calibrate honest-user impact before selecting any candidate policy.
+
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
 - [ ] Identity and network feature extraction.
@@ -29,12 +38,11 @@
 ## Milestone 3 — Red Team
 - [x] Initial attack scenario templates.
 - [x] Deterministic scenario-only parameter sweep across strict, baseline, permissive and time-window variants.
-- [ ] Automated adversarial parameter search.
 - [ ] Exploit-to-regression-test workflow.
 - [ ] Security/fairness report generation.
 
 ## Milestone 4 — Honest-user calibration
-- [ ] Calibrate ordinary behavior profiles (single-partner, multi-partner, returning, inactive and high-velocity) without inferring personal relationships.
+- [ ] Calibrate ordinary behavior profiles without inferring personal relationships.
 - [ ] Verify that shared-network context alone never escalates a user.
 - [ ] Review false positives for independent behavioral signals.
 
