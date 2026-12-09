@@ -167,7 +167,7 @@ export function exportCombinedSignalMarkdown(report: CombinedSignalReport): stri
     "", "## Interpretation",
     "- Timing and volume match by design. The experiment asks whether partner-structure families add descriptive information beyond timing alone.",
     "- Fresh-burst and dormant-return attack-labelled accounts repeat one partner and alternate initiation; honest controls distribute the same dated exchanges across four partners.",
-    "- The repeat-pair, small-community, seasonal-return and launch-promotion controls deliberately match the attack-labelled account’s observable topology and directionality; they test whether richer honest patterns can still be separated.
+    "- The repeat-pair, small-community, seasonal-return and launch-promotion controls deliberately match the attack-labelled account’s observable topology and directionality; they test whether richer honest patterns can still be separated.",
     "- Concentration columns such as top share and HHI are related; none of these features proves intent.",
     "", "## Safeguards and limitations", ...report.interpretationLimits.map(item => `- ${item}`), "",
   ].join("\n");
