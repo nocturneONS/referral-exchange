@@ -59,7 +59,7 @@
 - [x] Add an explicit enhanced-monitoring stage before KYC request.
 - [x] Keep KYC failure non-punitive by itself and reserve enforcement for human review.
 - [x] Add deterministic policy-pathway calibration fixtures for high-activity organic controls and coordinated-abuse stress cases.
-- [ ] Calibrate monitoring windows and signal independence against empirical/matched high-activity organic cohorts.
+- [x] Add provenance-aware evidence clustering so correlated features and shared source events count once.\n- [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
