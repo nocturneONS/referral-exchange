@@ -13,3 +13,4 @@ export * from "./moderation-policy.js";
 export { generateAttackScenario } from "../../attack-library/src/index.js";
 export type { AttackScenarioType, AttackScenarioConfig, AttackScenarioOracle, AttackScenarioResult } from "../../attack-library/src/index.js";
 export * from "./influence-exposure.js";
+export * from "./parameter-search.js";

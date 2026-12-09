@@ -5,6 +5,7 @@ import { runSimulation } from "./runner.js";
 import { extractBehaviorFeatures } from "./features.js";
 import { runExperimentMatrix, exportMatrixMarkdown } from "./experiment-matrix.js";
 import type { AttackScenarioType } from "../../attack-library/src/index.js";
+import { runParameterSearch, exportParameterSearchMarkdown } from "./parameter-search.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -23,7 +24,16 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("matrix")) {
+if (args.has("red-team")) {
+  const report = runParameterSearch({
+    runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
+    totalUsers: numberArg("users", 240), foundingUsers: numberArg("founding", 12),
+    exchangesToGenerate: numberArg("exchanges", 240), asOf,
+  });
+  await writeFile(resolve(outputDir, `${runId}.red-team.json`), JSON.stringify(report, null, 2) + "\\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.red-team.md`), exportParameterSearchMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId: report.runId, policies: [...new Set(report.rows.map(row => row.policyId))], scenarios: report.scenarios, rows: report.rows.length }, null, 2) + "\\n");
+} else if (args.has("matrix")) {
   const matrix = runExperimentMatrix({
     runId, seed, totalUsers: numberArg("users", 500), foundingUsers: numberArg("founding", 25),
     exchangesToGenerate: numberArg("exchanges", 1200), asOf,

@@ -10,6 +10,22 @@ export const EXPOSURE_ACCOUNT_WINDOW_CAP = 3;
 export const EXPOSURE_COUNTERPARTY_WINDOW_CAP = 1;
 export const EXPOSURE_SOURCE_WINDOW_CAP = 5;
 
+export interface InfluenceExposurePolicy {
+  windowDays: number;
+  accountWindowCap: number;
+  counterpartyWindowCap: number;
+  sourceWindowCap: number;
+  diminishingReturnsExponent: number;
+}
+
+export const DEFAULT_INFLUENCE_EXPOSURE_POLICY: InfluenceExposurePolicy = {
+  windowDays: EXPOSURE_WINDOW_DAYS,
+  accountWindowCap: EXPOSURE_ACCOUNT_WINDOW_CAP,
+  counterpartyWindowCap: EXPOSURE_COUNTERPARTY_WINDOW_CAP,
+  sourceWindowCap: EXPOSURE_SOURCE_WINDOW_CAP,
+  diminishingReturnsExponent: 0.5,
+};
+
 export interface AccountExposure {
   accountId: string;
   receivedExposure: number;
@@ -25,7 +41,7 @@ export interface InfluenceExposureReport {
     accountWindowCap: number;
     counterpartyWindowCap: number;
     sourceWindowCap: number;
-    diminishingReturns: "inverse_square_root";
+    diminishingReturnsExponent: number;
     kycInfluenceMultiplier: 1;
   };
   totals: {
@@ -51,12 +67,14 @@ export interface InfluenceExposureReport {
 export function measureInfluenceExposure(
   accounts: SyntheticAccount[],
   exchanges: SyntheticExchange[],
+  policy: InfluenceExposurePolicy = DEFAULT_INFLUENCE_EXPOSURE_POLICY,
 ): InfluenceExposureReport {
+  if (![policy.windowDays, policy.accountWindowCap, policy.counterpartyWindowCap, policy.sourceWindowCap, policy.diminishingReturnsExponent].every(Number.isFinite) || policy.windowDays <= 0 || policy.accountWindowCap < 0 || policy.counterpartyWindowCap < 0 || policy.sourceWindowCap < 0 || policy.diminishingReturnsExponent < 0) throw new RangeError("Invalid influence exposure policy");
   const accountIds = new Set(accounts.map(a => a.id));
   if (accountIds.size !== accounts.length) throw new Error("Duplicate account ids");
   const ordered = [...exchanges].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
   const seenExchangeIds = new Set<string>();
-  const directCompleted = new Map<string, number>();
+  const directCompleted = new Map<string, number>(accounts.map(account => [account.id, account.completedExchangeCount]));
   const pairCounts = new Map<string, number>();
   const accountWindows = new Map<string, Array<{ at: number; amount: number }>>();
   const pairWindows = new Map<string, Array<{ at: number; amount: number }>>();
@@ -71,7 +89,7 @@ export function measureInfluenceExposure(
   let cappedContributions = 0;
   let maxAccountWindowExposure = 0;
   let maxSingleSourceWindowExposure = 0;
-  const windowMs = EXPOSURE_WINDOW_DAYS * 86_400_000;
+  const windowMs = policy.windowDays * 86_400_000;
 
   const prune = (rows: Array<{ at: number; amount: number }>, now: number) => {
     while (rows.length && rows[0]!.at < now - windowMs) rows.shift();
@@ -88,7 +106,7 @@ export function measureInfluenceExposure(
 
     const pair = [exchange.participantA, exchange.participantB].sort().join("::");
     const priorPairCount = pairCounts.get(pair) ?? 0;
-    const diminishing = 1 / Math.sqrt(1 + priorPairCount);
+    const diminishing = 1 / Math.pow(1 + priorPairCount, policy.diminishingReturnsExponent);
     const participants = [exchange.participantA, exchange.participantB];
     for (const recipient of participants) {
       const source = recipient === exchange.participantA ? exchange.participantB : exchange.participantA;
@@ -104,7 +122,7 @@ export function measureInfluenceExposure(
       const accountUsed = accountRows.reduce((sum, row) => sum + row.amount, 0);
       const pairUsed = pairRows.reduce((sum, row) => sum + row.amount, 0);
       const sourceUsed = sourceRows.reduce((sum, row) => sum + row.amount, 0);
-      const allowed = Math.max(0, Math.min(candidate, EXPOSURE_ACCOUNT_WINDOW_CAP - accountUsed, EXPOSURE_COUNTERPARTY_WINDOW_CAP - pairUsed, EXPOSURE_SOURCE_WINDOW_CAP - sourceUsed));
+      const allowed = Math.max(0, Math.min(candidate, policy.accountWindowCap - accountUsed, policy.counterpartyWindowCap - pairUsed, policy.sourceWindowCap - sourceUsed));
       if (allowed > 0) {
         accountRows.push({ at, amount: allowed });
         pairRows.push({ at, amount: allowed });
@@ -144,11 +162,11 @@ export function measureInfluenceExposure(
     schemaVersion: INFLUENCE_EXPOSURE_VERSION,
     methodology: "direct_activity_snapshot_no_transitive_reputation",
     parameters: {
-      windowDays: EXPOSURE_WINDOW_DAYS,
-      accountWindowCap: EXPOSURE_ACCOUNT_WINDOW_CAP,
-      counterpartyWindowCap: EXPOSURE_COUNTERPARTY_WINDOW_CAP,
-      sourceWindowCap: EXPOSURE_SOURCE_WINDOW_CAP,
-      diminishingReturns: "inverse_square_root",
+      windowDays: policy.windowDays,
+      accountWindowCap: policy.accountWindowCap,
+      counterpartyWindowCap: policy.counterpartyWindowCap,
+      sourceWindowCap: policy.sourceWindowCap,
+      diminishingReturnsExponent: policy.diminishingReturnsExponent,
       kycInfluenceMultiplier: 1,
     },
     totals: {

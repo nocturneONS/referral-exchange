@@ -28,7 +28,7 @@
 
 ## Milestone 3 — Red Team
 - [x] Initial attack scenario templates.
-- [ ] Automated adversarial parameter search.
+- [x] Deterministic scenario-only parameter sweep across strict, baseline, permissive and time-window variants.\n- [ ] Automated adversarial parameter search.
 - [ ] Exploit-to-regression-test workflow.
 - [ ] Security/fairness report generation.
 
