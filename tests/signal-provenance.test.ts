@@ -67,6 +67,19 @@ describe("provenance-aware independent risk evidence", () => {
       { id: "derived", kind: "behavioral", domain: "account_integrity", observedAt: "2026-12-01T10:00:00Z", sourceEventIds: ["score"], derivedFromSignalIds: ["network"] },
     ])).toThrow(/Context-only signal/);
   });
+  it("collapses split event IDs across domains only with trusted correlation provenance", () => {
+    const result = runSignalProvenanceStudy("split-events");
+    const split = result.cases.find(item => item.id === "split-events-same-verified-campaign")!;
+    const separate = result.cases.find(item => item.id === "separate-verified-campaigns")!;
+    expect(split.result.distinctRiskSignals).toBe(1);
+    expect(split.result.clusters[0]!.domains).toHaveLength(3);
+    expect(separate.result.distinctRiskSignals).toBe(2);
+  });
+  it("rejects empty verified correlation identifiers", () => {
+    expect(() => deriveIndependentRiskEvidence([
+      { id: "x", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T00:00:00Z", sourceEventIds: ["e1"], verifiedCorrelationGroupId: " " },
+    ])).toThrow(/Invalid correlation group/);
+  });
   it("is deterministic and disclaims classifier performance", () => {
     const a = runSignalProvenanceStudy("repeatable");
     expect(a).toEqual(runSignalProvenanceStudy("repeatable"));
