@@ -41,6 +41,13 @@
 - [x] Add an isolated direct-activity reputation maturation experiment with exchange-start snapshots, recency requirements and referral attribution as report-only context.
 - [x] Stress-test reciprocal exchange-history farming, matched honest repeated-pair histories, broad organic activity and non-transfer of inviter maturity.
 
+## Milestone 1.10 — Admission pathways
+- [x] Document recommendation and completed-referral admission alternatives.
+- [x] Separate sender confirmation from provider-verifiable attribution.
+- [x] Add deterministic evaluation fixture for honest access and colluding claims.
+- [ ] Expand experiments for inviter capacity, compromised recommenders, provider coverage gaps, and waitlist fallback.
+- [ ] Review honest-user exclusion before selecting any access policy.
+
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
 - [ ] Identity and network feature extraction.
