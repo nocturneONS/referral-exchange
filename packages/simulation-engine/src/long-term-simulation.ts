@@ -44,7 +44,8 @@ function spreadExchanges(exchanges:SyntheticExchange[], end:number, horizon:numb
     let offset:number;
     if(strategy==="uniform") offset=rng.int(0,horizon-1);
     else if(strategy==="window_edge") {
-      const bucket=index%Math.max(1,Math.ceil(horizon/(windowDays+2)));
+      const bucketCount=Math.max(1,Math.ceil(horizon/(windowDays+2)));
+      const bucket=Math.min(bucketCount-1,Math.floor(index*bucketCount/Math.max(1,exchanges.length)));
       offset=Math.min(horizon-1,bucket*(windowDays+2)+rng.int(0,1));
     } else {
       const episode=Math.floor(index/Math.max(1,Math.ceil(exchanges.length/Math.max(2,Math.floor(horizon/45)))));
