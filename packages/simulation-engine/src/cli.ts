@@ -19,6 +19,7 @@ import { runMaturationStressTest, exportMaturationStressMarkdown } from "./reput
 import { runEvidenceQualityStudy, exportEvidenceQualityMarkdown } from "./exchange-evidence-quality.js";
 import { runAdmissionPathwayStudy, exportAdmissionPathwayMarkdown } from "./admission-pathway-study.js";
 import { runRecommenderAccountabilityStudy, exportRecommenderAccountabilityMarkdown } from "./recommender-accountability-study.js";
+import { runModerationCohortCalibration, exportModerationCohortCalibrationMarkdown } from "./moderation-cohort-calibration.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -37,7 +38,12 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("recommender-accountability")) {
+if (args.has("moderation-cohorts")) {
+  const report = runModerationCohortCalibration(runId);
+  await writeFile(resolve(outputDir, `${runId}.moderation-cohorts.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.moderation-cohorts.md`), exportModerationCohortCalibrationMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId, summaries: report.summaries }, null, 2) + "\n");
+} else if (args.has("recommender-accountability")) {
   const report = runRecommenderAccountabilityStudy(asOf);
   await writeFile(resolve(outputDir, `${runId}.recommender-accountability.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.recommender-accountability.md`), exportRecommenderAccountabilityMarkdown(report), "utf8");
