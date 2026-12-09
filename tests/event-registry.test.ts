@@ -51,7 +51,7 @@ describe("append-only event registry reference model", () => {
   });
   it("validates timestamps, identifiers and integer versions", () => {
     const store = registry();
-    expect(() => store.ingest(input({ occurredAt: "yesterday" })).toThrow(/occurredAt/);
+    expect(() => store.ingest(input({ occurredAt: "yesterday" }))).toThrow(/occurredAt/);
     expect(() => store.ingest(input({ eventVersion: 1.5 }))).toThrow(/positive integer/);
     expect(() => store.ingest(input({ subjectId: " " }))).toThrow(/subjectId/);
   });
