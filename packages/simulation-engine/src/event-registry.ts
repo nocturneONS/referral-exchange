@@ -80,8 +80,21 @@ export class EventRegistry {
     }
     const recordedAt = this.clock(); validTime(recordedAt, "recordedAt");
     const event: LedgerEvent = {
-      ...structuredClone(input), eventId: this.idFactory(), recordedAt, domain: definition.domain,
-      schemaVersion: EVENT_REGISTRY_VERSION, derivedFromEventIds: [...(input.derivedFromEventIds ?? [])],
+      subjectId: input.subjectId,
+      ...(input.actorId ? { actorId: input.actorId } : {}),
+      eventType: input.eventType,
+      eventVersion: input.eventVersion,
+      occurredAt: input.occurredAt,
+      source: input.source,
+      sourceRecordId: input.sourceRecordId,
+      idempotencyKey: input.idempotencyKey,
+      payloadDigest: input.payloadDigest,
+      ...(input.correctsEventId ? { correctsEventId: input.correctsEventId } : {}),
+      eventId: this.idFactory(),
+      recordedAt,
+      domain: definition.domain,
+      schemaVersion: EVENT_REGISTRY_VERSION,
+      derivedFromEventIds: [...(input.derivedFromEventIds ?? [])],
     };
     nonblank(event.eventId, "generated eventId");
     if (this.events.some(row => row.eventId === event.eventId)) throw new Error("Generated eventId collision");
