@@ -25,7 +25,7 @@ describe("direct-activity reputation maturation",()=>{
     const exchanges=[
       exchange("e1","a","b",1),exchange("e2","a","b",2),exchange("e3","a","b",3),
       exchange("e4","a","b",4),exchange("e5","a","b",5),exchange("e6","a","b",6),
-      exchange("e7","a","b",7),exchange("e8","a","b",8),
+      exchange("e7","a","b",7),exchange("e8","a","b",8),exchange("e9","a","b",98),exchange("e10","a","b",99),
     ];
     const active=measureReputationMaturation(accounts,exchanges,new Date(base+100*DAY).toISOString());
     expect(active.accounts.find(row=>row.accountId==="a")?.stage).toBe("mature");

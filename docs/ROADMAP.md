@@ -38,7 +38,6 @@
 - [x] Add account-creation cohort lifecycle features: first-exchange lag, 48-hour activation share, median activation lag and cohort lag dispersion (descriptive only).
 - [x] Evaluate synchronized new-account activation against staggered onboarding, with exact-match promotion and prepared-cohort counterexamples.
 - [x] Evaluate explicit inviter-to-invitee attribution graphs, branching, depth and cascade timing against matched campaign and organic-viral controls.
-- [x] Add an isolated direct-activity reputation maturation experiment with exchange-start snapshots, recency requirements and referral attribution as report-only context.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.

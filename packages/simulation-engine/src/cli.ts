@@ -58,7 +58,7 @@ if (args.has("reputation-maturation")) {
   }
   const referrals = accounts.slice(1).map((account, i) => ({
     inviterAccountId: accounts[0]!.id, inviteeAccountId: account.id,
-    invitedAt: new Date(asOfDate.getTime() - (i + 1) * day).toISOString(),
+    invitedAt: new Date(Date.parse(account.createdAt) + day).toISOString(),
   }));
   const report = measureReputationMaturation(accounts, exchanges, asOf, referrals);
   await writeFile(resolve(outputDir, `${runId}.reputation-maturation.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
