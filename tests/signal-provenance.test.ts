@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   deriveIndependentRiskEvidence,
+  createLedgerBackedBehavioralObservation,
   deriveCrossAccountCampaignContext,
   runSignalProvenanceStudy,
   toModerationEvidenceCounts,
   type SignalObservation,
 } from "../packages/simulation-engine/src/signal-provenance.js";
+import { EventRegistry } from "../packages/simulation-engine/src/event-registry.js";
 
 describe("provenance-aware independent risk evidence", () => {
   it("counts correlated features from one domain as one independent signal", () => {
@@ -105,5 +107,33 @@ describe("provenance-aware independent risk evidence", () => {
     expect(a.cases.every(row => row.passed)).toBe(true);
     expect(a.safeguards.syntheticFixturesAreNotFraudEvidence).toBe(true);
     expect(a.safeguards.noProductionThresholdSelected).toBe(true);
+  });
+
+  it("builds provenance from existing ledger events and derives their evidence domain", () => {
+    let nextId = 0;
+    const registry = new EventRegistry({ idFactory: () => "ledger-" + (++nextId), clock: () => "2026-12-02T00:00:00Z" });
+    const event = registry.ingest({ subjectId: "account-a", eventType: "exchange.created", eventVersion: 1, occurredAt: "2026-12-01T10:00:00Z", source: "provider", sourceRecordId: "provider-1", idempotencyKey: "delivery-1", payloadDigest: "sha256:one" }).event;
+    const observation = createLedgerBackedBehavioralObservation(registry, { id: "feature-volume", subjectId: "account-a", eventIds: [event.eventId], observedAt: "2026-12-01T11:00:00Z" });
+    expect(observation).toMatchObject({ kind: "behavioral", domain: "exchange_behavior", sourceEventIds: [event.eventId] });
+    expect(deriveIndependentRiskEvidence([observation]).distinctRiskSignals).toBe(1);
+  });
+
+  it("rejects unknown events, cross-account events and mixed evidence domains", () => {
+    let nextId = 0;
+    const registry = new EventRegistry({ idFactory: () => "ledger-" + (++nextId), clock: () => "2026-12-02T00:00:00Z" });
+    const exchange = registry.ingest({ subjectId: "account-a", eventType: "exchange.created", eventVersion: 1, occurredAt: "2026-12-01T10:00:00Z", source: "provider", sourceRecordId: "provider-1", idempotencyKey: "delivery-1", payloadDigest: "sha256:one" }).event;
+    const referral = registry.ingest({ subjectId: "account-a", eventType: "referral.attributed", eventVersion: 1, occurredAt: "2026-12-01T10:05:00Z", source: "provider", sourceRecordId: "provider-2", idempotencyKey: "delivery-2", payloadDigest: "sha256:two" }).event;
+    expect(() => createLedgerBackedBehavioralObservation(registry, { id: "missing", subjectId: "account-a", eventIds: ["not-in-ledger"], observedAt: "2026-12-01T11:00:00Z" })).toThrow(/Unknown ledger event/);
+    expect(() => createLedgerBackedBehavioralObservation(registry, { id: "cross-account", subjectId: "account-b", eventIds: [exchange.eventId], observedAt: "2026-12-01T11:00:00Z" })).toThrow(/does not match/);
+    expect(() => createLedgerBackedBehavioralObservation(registry, { id: "mixed-domains", subjectId: "account-a", eventIds: [exchange.eventId, referral.eventId], observedAt: "2026-12-01T11:00:00Z" })).toThrow(/one evidence domain/);
+  });
+
+  it("does not copy caller-supplied trusted correlation metadata into ledger-backed signals", () => {
+    let nextId = 0;
+    const registry = new EventRegistry({ idFactory: () => "ledger-" + (++nextId), clock: () => "2026-12-02T00:00:00Z" });
+    const event = registry.ingest({ subjectId: "account-a", eventType: "exchange.created", eventVersion: 1, occurredAt: "2026-12-01T10:00:00Z", source: "provider", sourceRecordId: "provider-1", idempotencyKey: "delivery-1", payloadDigest: "sha256:one" }).event;
+    const forged = { id: "feature", subjectId: "account-a", eventIds: [event.eventId], observedAt: "2026-12-01T11:00:00Z", verifiedCorrelationGroupId: "fake" };
+    const observation = createLedgerBackedBehavioralObservation(registry, forged);
+    expect((observation as typeof observation & { verifiedCorrelationGroupId?: string }).verifiedCorrelationGroupId).toBeUndefined();
   });
 });
