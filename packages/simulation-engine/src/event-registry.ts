@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 export const EVENT_REGISTRY_VERSION = "1.0.0" as const;
 export type EventDomain = "exchange_behavior" | "exchange_integrity" | "referral_integrity" | "account_lifecycle" | "account_integrity";
 export type EventSource = "platform" | "provider" | "moderator" | "migration";
@@ -20,11 +21,7 @@ export interface LedgerEvent extends EventIngestionInput {
 }
 export interface IngestResult { event: LedgerEvent; inserted: boolean }
 export interface EventRegistryOptions { idFactory?: () => string; clock?: () => string }
-const defaultId = () => {
-  const bytes = Array.from({ length: 16 }, () => Math.floor(Math.random() * 256));
-  bytes[6] = (bytes[6]! & 0x0f) | 0x40; bytes[8] = (bytes[8]! & 0x3f) | 0x80;
-  return bytes.map((byte, index) => ([4, 6, 8, 10].includes(index) ? "-" : "") + byte.toString(16).padStart(2, "0")).join("");
-};
+const defaultId = () => randomUUID();
 const nonblank = (value: string, field: string) => { if (!value.trim()) throw new Error(field + " is required"); };
 const validTime = (value: string, field: string) => {
   if (!/^\d{4}-\d{2}-\d{2}T/.test(value) || !Number.isFinite(Date.parse(value))) throw new Error("Invalid " + field);
