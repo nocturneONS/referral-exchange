@@ -30,7 +30,7 @@ describe("direct-activity reputation maturation",()=>{
     const active=measureReputationMaturation(accounts,exchanges,new Date(base+100*DAY).toISOString());
     expect(active.accounts.find(row=>row.accountId==="a")?.stage).toBe("mature");
     const dormant=measureReputationMaturation(accounts,exchanges,new Date(base+80*DAY).toISOString());
-    expect(dormant.accounts.find(row=>row.accountId==="a")?.stage).toBe("none");
+    expect(dormant.accounts.find(row=>row.accountId==="a")?.stage).toBe("provisional");
   });
   it("uses an exchange-start snapshot and excludes the current, failed and disputed events",()=>{
     const accounts=[account("a"),account("b")];
