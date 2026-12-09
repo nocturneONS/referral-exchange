@@ -26,3 +26,4 @@ export * from "./reputation-maturation.js";
 export * from "./reputation-maturation-stress.js";
 export * from "./exchange-evidence-quality.js";
 export * from "./admission-pathway-study.js";
+export * from "./recommender-accountability-study.js";
