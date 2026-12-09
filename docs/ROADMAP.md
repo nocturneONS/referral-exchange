@@ -61,6 +61,7 @@
 - [x] Add deterministic policy-pathway calibration fixtures for high-activity organic controls and coordinated-abuse stress cases.
 - [x] Add provenance-aware evidence clustering so correlated features and shared source events count once.
 - [x] Add trusted correlation-group deduplication for split event IDs, without treating network proximity as proof or transferring liability across accounts.
+- [x] Surface verified cross-account campaign context for human review with zero individual risk contribution and no automatic enforcement.
 - [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
 
 ## Milestone 2 — Trust Engine v0.x
