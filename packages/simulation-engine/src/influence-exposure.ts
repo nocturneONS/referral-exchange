@@ -8,6 +8,7 @@ export const INFLUENCE_EXPOSURE_VERSION = "1.0.0";
 export const EXPOSURE_WINDOW_DAYS = 30;
 export const EXPOSURE_ACCOUNT_WINDOW_CAP = 3;
 export const EXPOSURE_COUNTERPARTY_WINDOW_CAP = 1;
+export const EXPOSURE_SOURCE_WINDOW_CAP = 5;
 
 export interface AccountExposure {
   accountId: string;
@@ -23,6 +24,7 @@ export interface InfluenceExposureReport {
     windowDays: number;
     accountWindowCap: number;
     counterpartyWindowCap: number;
+    sourceWindowCap: number;
     diminishingReturns: "inverse_square_root";
     kycInfluenceMultiplier: 1;
   };
@@ -61,6 +63,7 @@ export function measureInfluenceExposure(
   const capped = new Map<string, number>();
   const sources = new Map<string, Set<string>>();
   const sourceTotals = new Map<string, number>();
+  const sourceWindows = new Map<string, Array<{ at: number; amount: number }>>();
   let candidateContributions = 0;
   let acceptedContributions = 0;
   let cappedContributions = 0;
@@ -93,21 +96,24 @@ export function measureInfluenceExposure(
       const accountRows = prune(accountWindows.get(recipient) ?? [], at);
       const pairKey = `${recipient}::${source}`;
       const pairRows = prune(pairWindows.get(pairKey) ?? [], at);
+      const sourceRows = prune(sourceWindows.get(source) ?? [], at);
       const accountUsed = accountRows.reduce((sum, row) => sum + row.amount, 0);
       const pairUsed = pairRows.reduce((sum, row) => sum + row.amount, 0);
-      const allowed = Math.max(0, Math.min(candidate, EXPOSURE_ACCOUNT_WINDOW_CAP - accountUsed, EXPOSURE_COUNTERPARTY_WINDOW_CAP - pairUsed));
+      const sourceUsed = sourceRows.reduce((sum, row) => sum + row.amount, 0);
+      const allowed = Math.max(0, Math.min(candidate, EXPOSURE_ACCOUNT_WINDOW_CAP - accountUsed, EXPOSURE_COUNTERPARTY_WINDOW_CAP - pairUsed, EXPOSURE_SOURCE_WINDOW_CAP - sourceUsed));
       if (allowed > 0) {
         accountRows.push({ at, amount: allowed });
         pairRows.push({ at, amount: allowed });
         accountWindows.set(recipient, accountRows);
         pairWindows.set(pairKey, pairRows);
+        sourceRows.push({ at, amount: allowed });
+        sourceWindows.set(source, sourceRows);
         received.set(recipient, (received.get(recipient) ?? 0) + allowed);
         accepted.set(recipient, (accepted.get(recipient) ?? 0) + 1);
         sources.set(recipient, sources.get(recipient) ?? new Set());
         sources.get(recipient)!.add(source);
         sourceTotals.set(source, (sourceTotals.get(source) ?? 0) + allowed);
         acceptedContributions++;
-        acceptedContributions; // explicit count is per accepted directional contribution
         if (allowed + 1e-12 < candidate) {
           capped.set(recipient, (capped.get(recipient) ?? 0) + 1);
           cappedContributions++;
@@ -135,6 +141,7 @@ export function measureInfluenceExposure(
       windowDays: EXPOSURE_WINDOW_DAYS,
       accountWindowCap: EXPOSURE_ACCOUNT_WINDOW_CAP,
       counterpartyWindowCap: EXPOSURE_COUNTERPARTY_WINDOW_CAP,
+      sourceWindowCap: EXPOSURE_SOURCE_WINDOW_CAP,
       diminishingReturns: "inverse_square_root",
       kycInfluenceMultiplier: 1,
     },

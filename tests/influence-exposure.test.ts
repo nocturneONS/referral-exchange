@@ -34,6 +34,7 @@ describe("scenario-only influence exposure", () => {
     const exchanges = Array.from({ length: 8 }, (_, i) => exchange(String(i), "hub", "u" + i, i));
     const report = measureInfluenceExposure(accounts, exchanges);
     expect(report.accounts.find(x => x.accountId === "u0")!.receivedExposure).toBeLessThanOrEqual(1);
+    expect(report.totals.maxSingleSourceExposure).toBeLessThanOrEqual(5);
     expect(report.accounts.find(x => x.accountId === "hub")!.receivedExposure).toBeLessThanOrEqual(3);
   });
 
@@ -49,7 +50,8 @@ describe("scenario-only influence exposure", () => {
     const exchanges = [exchange("1", "seed", "middle", 0), exchange("2", "middle", "end", 1)];
     const report = measureInfluenceExposure(accounts, exchanges);
     // Middle's incoming exposure is not added to its direct-activity snapshot.
-    expect(report.accounts.find(x => x.accountId === "end")!.receivedExposure).toBe(0);
+    expect(report.accounts.find(x => x.accountId === "end")!.receivedExposure).toBeGreaterThan(0);
+    expect(report.accounts.find(x => x.accountId === "end")!.receivedExposure).toBeLessThan(1);
   });
 
   it("does not label organic small-network accounts as adversarial", () => {

@@ -12,6 +12,7 @@ The metric uses:
 - inverse-square-root diminishing returns for repeated pairs;
 - a rolling 30-day cap of 1 exposure unit per recipient/source pair;
 - a rolling 30-day cap of 3 exposure units per recipient account;
+- a rolling 30-day cap of 5 exposure units emitted by any single source account;
 - an exchange-start snapshot, before the current exchange is counted.
 
 KYC/email/phone verification is ignored by the exposure calculation. KYC establishes an identity claim; it does not multiply trust or prove honest behavior.
