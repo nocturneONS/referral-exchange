@@ -96,6 +96,12 @@ jobs:
           --evidence-quality
           --run-id=push-evidence-quality-${{ github.sha }}
           --as-of=2026-12-09T10:00:00.000Z
+      - name: Run moderation policy cohort calibration on push
+        if: github.event_name == 'push'
+        run: >
+          npm run simulate --
+          --moderation-cohorts
+          --run-id=push-moderation-cohorts-${{ github.sha }}
       - name: Run experiment
         run: |
           if [ "${{ inputs.experiment_mode || 'single' }}" = "matrix" ]; then
