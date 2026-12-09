@@ -13,6 +13,11 @@ describe("graduated verification and moderation policy", () => {
     expect(result.reputationInfluence).toBe("temporarily_capped");
     expect(result.automaticBan).toBe(false);
   });
+  it("does not send duplicate KYC requests while verification is pending", () => {
+    const result = recommendEnforcement({ ...base, distinctRiskSignals: 3, signalDays: 2, kycState: "pending", previousKycRequests: 1 });
+    expect(result.action).toBe("none");
+    expect(result.reputationInfluence).toBe("temporarily_capped");
+  });
   it("does not automatically ban when KYC fails", () => {
     const result = recommendEnforcement({ ...base, distinctRiskSignals: 3, signalDays: 2, kycState: "failed" });
     expect(result.action).toBe("request_kyc");

@@ -41,6 +41,9 @@ export function recommendEnforcement(signals: ModerationSignals): EnforcementRec
       reasonCodes: [...reasonCodes, "human_review_required"], automaticBan: false, requiresHumanDecision: true,
     };
   }
+  if (repeated && signals.kycState === "pending") {
+    return { action: "none", reputationInfluence: "temporarily_capped", reasonCodes: [...reasonCodes, "kyc_verification_pending"], automaticBan: false, requiresHumanDecision: false };
+  }
   if (repeated && signals.kycState !== "verified") {
     return { action: "request_kyc", reputationInfluence: "temporarily_capped", reasonCodes, automaticBan: false, requiresHumanDecision: false };
   }
