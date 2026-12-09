@@ -1,0 +1,62 @@
+import { describe, expect, it } from "vitest";
+import {
+  deriveIndependentRiskEvidence,
+  runSignalProvenanceStudy,
+  type SignalObservation,
+} from "../packages/simulation-engine/src/signal-provenance.js";
+
+describe("provenance-aware independent risk evidence", () => {
+  it("counts correlated features from one domain as one independent signal", () => {
+    const result = runSignalProvenanceStudy("correlated");
+    const row = result.cases.find(item => item.id === "correlated-exchange-features")!;
+    expect(row.result.distinctRiskSignals).toBe(1);
+    expect(row.result.clusters[0]!.signalIds).toHaveLength(3);
+  });
+  it("merges cross-domain observations that reuse the same source event", () => {
+    const result = runSignalProvenanceStudy("shared-event");
+    expect(result.cases.find(item => item.id === "cross-domain-shared-event")!.result.distinctRiskSignals).toBe(1);
+  });
+  it("counts distinct domains only when their evidence sources are independent", () => {
+    const result = runSignalProvenanceStudy("independent");
+    const row = result.cases.find(item => item.id === "independent-domains")!;
+    expect(row.result.distinctRiskSignals).toBe(3);
+    expect(row.result.signalDays).toBe(3);
+  });
+  it("never counts network or velocity context as behavioral risk", () => {
+    const result = runSignalProvenanceStudy("context");
+    const row = result.cases.find(item => item.id === "context-only")!;
+    expect(row.result.distinctRiskSignals).toBe(0);
+    expect(row.result.networkContextObservations).toBe(1);
+    expect(row.result.activityVelocityObservations).toBe(1);
+  });
+  it("merges derived features into their upstream evidence cluster", () => {
+    const result = runSignalProvenanceStudy("derived");
+    expect(result.cases.find(item => item.id === "derived-feature-chain")!.result.distinctRiskSignals).toBe(1);
+  });
+  it("keeps persistence days separate from independent evidence count", () => {
+    const result = runSignalProvenanceStudy("days");
+    const row = result.cases.find(item => item.id === "same-domain-over-many-days")!;
+    expect(row.result.distinctRiskSignals).toBe(1);
+    expect(row.result.signalDays).toBe(3);
+  });
+  it("rejects missing provenance, duplicate IDs and unknown dependencies", () => {
+    expect(() => deriveIndependentRiskEvidence([
+      { id: "x", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T00:00:00Z", sourceEventIds: [] },
+    ])).toThrow(/source event IDs/);
+    const duplicate: SignalObservation[] = [
+      { id: "x", kind: "network_context", observedAt: "2026-12-01T00:00:00Z" },
+      { id: "x", kind: "activity_velocity", observedAt: "2026-12-01T00:00:00Z" },
+    ];
+    expect(() => deriveIndependentRiskEvidence(duplicate)).toThrow(/Duplicate/);
+    expect(() => deriveIndependentRiskEvidence([
+      { id: "x", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T00:00:00Z", sourceEventIds: ["e1"], derivedFromSignalIds: ["missing"] },
+    ])).toThrow(/Unknown signal dependency/);
+  });
+  it("is deterministic and disclaims classifier performance", () => {
+    const a = runSignalProvenanceStudy("repeatable");
+    expect(a).toEqual(runSignalProvenanceStudy("repeatable"));
+    expect(a.cases.every(row => row.passed)).toBe(true);
+    expect(a.safeguards.syntheticFixturesAreNotFraudEvidence).toBe(true);
+    expect(a.safeguards.noProductionThresholdSelected).toBe(true);
+  });
+});
