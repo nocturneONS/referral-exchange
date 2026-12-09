@@ -1,7 +1,7 @@
 export const RECOMMENDER_ACCOUNTABILITY_VERSION = "1.0.0";
 
 export type InviteeOutcome = "honest" | "confirmed_fraud" | "unresolved" | "inactive";
-export type AccountabilityPolicy = "no_extra_controls" | "monitor_direct_pair" | "block_direct_pair" | "liability_after_one_confirmed_case" | "liability_after_two_confirmed_cases";
+export type AccountabilityPolicy = "no_extra_controls" | "monitor_direct_pair" | "block_direct_pair" | "liability_after_one_confirmed_case" | "liability_after_two_confirmed_cases" | "liability_after_four_confirmed_cases";
 
 export interface ReferredMember {
   id: string;
@@ -63,7 +63,7 @@ export function runRecommenderAccountabilityStudy(asOf: string): RecommenderAcco
   const honest = members.filter(x => x.outcome === "honest").length;
   const results = policies.map(policy => {
     const pairBlock = policy === "block_direct_pair";
-    const threshold = policy === "liability_after_one_confirmed_case" ? 1 : policy === "liability_after_two_confirmed_cases" ? 2 : Number.POSITIVE_INFINITY;
+    const threshold = policy === "liability_after_one_confirmed_case" ? 1 : policy === "liability_after_two_confirmed_cases" ? 2 : policy === "liability_after_four_confirmed_cases" ? 4 : Number.POSITIVE_INFINITY;
     const inviterBanned = confirmed >= threshold;
     const allowed = members.filter(x => !pairBlock || x.directExchangeCount === 0);
     const blocked = members.filter(x => pairBlock && x.directExchangeCount > 0);
@@ -90,6 +90,7 @@ export function runRecommenderAccountabilityStudy(asOf: string): RecommenderAcco
       "Monitoring direct pairs preserves legitimate trade but must not treat a referral relationship or repeated interaction as proof of fraud.",
       "Immediate inviter liability after one confirmed invitee case catches a deliberately permissive sponsor policy but can punish a recommender for one independently acting bad invitee.",
       "A higher confirmed-case threshold reduces single-case collateral damage in this fixture, but coordinated campaigns can still cross it; thresholds require calibration and an appeal path.",
+      "A four-case threshold avoids a ban in this fixture despite three confirmed invitee cases, illustrating the trade-off between deterrence and collateral liability.",
       "The most defensible separation is: referral attribution establishes responsibility context, transaction monitoring observes conduct, and only independently adjudicated misconduct can trigger sanctions."
     ],
     safeguards: {
