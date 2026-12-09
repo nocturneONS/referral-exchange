@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   deriveIndependentRiskEvidence,
   runSignalProvenanceStudy,
+  toModerationEvidenceCounts,
   type SignalObservation,
 } from "../packages/simulation-engine/src/signal-provenance.js";
 
@@ -51,6 +52,20 @@ describe("provenance-aware independent risk evidence", () => {
     expect(() => deriveIndependentRiskEvidence([
       { id: "x", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T00:00:00Z", sourceEventIds: ["e1"], derivedFromSignalIds: ["missing"] },
     ])).toThrow(/Unknown signal dependency/);
+  });
+  it("exposes deduplicated counts for the moderation policy boundary", () => {
+    const evidence = deriveIndependentRiskEvidence([
+      { id: "volume", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T10:00:00Z", sourceEventIds: ["e1"] },
+      { id: "hhi", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-02T10:00:00Z", sourceEventIds: ["e2"] },
+      { id: "network", kind: "network_context", observedAt: "2026-12-02T10:00:00Z" },
+    ]);
+    expect(toModerationEvidenceCounts(evidence)).toEqual({ distinctRiskSignals: 1, signalDays: 2, networkContextObservations: 1 });
+  });
+  it("rejects behavioral signals derived from context-only observations", () => {
+    expect(() => deriveIndependentRiskEvidence([
+      { id: "network", kind: "network_context", observedAt: "2026-12-01T10:00:00Z" },
+      { id: "derived", kind: "behavioral", domain: "account_integrity", observedAt: "2026-12-01T10:00:00Z", sourceEventIds: ["score"], derivedFromSignalIds: ["network"] },
+    ])).toThrow(/Context-only signal/);
   });
   it("is deterministic and disclaims classifier performance", () => {
     const a = runSignalProvenanceStudy("repeatable");
