@@ -16,6 +16,13 @@ describe("simulation runner", () => {
     expect(a.replay.eventCount).toBe(a.events.length);
     expect(a.replay.exchangesProposed).toBe(120);
   });
+  it("keeps the complete event log globally chronological", () => {
+    const result = runSimulation(config);
+    for (let i = 1; i < result.events.length; i++) {
+      expect(result.events[i]!.occurredAt >= result.events[i - 1]!.occurredAt).toBe(true);
+      expect(result.events[i]!.sequence).toBe(i + 1);
+    }
+  });
   it("exports JSON and a human-readable report", () => {
     const result = runSimulation(config);
     expect(JSON.parse(exportJson(result)).runId).toBe("test-run");
