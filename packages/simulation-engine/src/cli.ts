@@ -15,6 +15,7 @@ import { runCombinedSignalEvaluation, exportCombinedSignalMarkdown } from "./com
 import { runCohortLifecycleEvaluation, exportCohortLifecycleMarkdown } from "./cohort-lifecycle-evaluation.js";
 import { runReferralGraphEvaluation, exportReferralGraphMarkdown } from "./referral-graph-evaluation.js";
 import { measureReputationMaturation, exportReputationMaturationMarkdown } from "./reputation-maturation.js";
+import { runMaturationStressTest, exportMaturationStressMarkdown } from "./reputation-maturation-stress.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -33,7 +34,12 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("reputation-maturation")) {
+if (args.has("maturation-stress")) {
+  const report = runMaturationStressTest(asOf);
+  await writeFile(resolve(outputDir, `${runId}.maturation-stress.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.maturation-stress.md`), exportMaturationStressMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId, rows: report.rows.length, comparisons: report.matchedComparisons }, null, 2) + "\n");
+} else if (args.has("reputation-maturation")) {
   const asOfDate = new Date(asOf);
   const day = 86_400_000;
   const accounts = Array.from({ length: 12 }, (_, i) => ({

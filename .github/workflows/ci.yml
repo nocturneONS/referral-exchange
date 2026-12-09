@@ -138,6 +138,13 @@ jobs:
           --seeds=20261209,20261210,20261211
           --run-id=push-combined-signals-${{ github.sha }}
           --as-of=2026-12-09T10:00:00.000Z
+      - name: Run reputation maturation adversarial stress test on push
+        if: github.event_name == 'push'
+        run: >
+          npm run simulate --
+          --maturation-stress
+          --run-id=push-maturation-stress-${{ github.sha }}
+          --as-of=2026-12-09T10:00:00.000Z
       - name: Run direct-activity reputation maturation evaluation on push
         if: github.event_name == 'push'
         run: >

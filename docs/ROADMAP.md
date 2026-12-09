@@ -39,6 +39,7 @@
 - [x] Evaluate synchronized new-account activation against staggered onboarding, with exact-match promotion and prepared-cohort counterexamples.
 - [x] Evaluate explicit inviter-to-invitee attribution graphs, branching, depth and cascade timing against matched campaign and organic-viral controls.
 - [x] Add an isolated direct-activity reputation maturation experiment with exchange-start snapshots, recency requirements and referral attribution as report-only context.
+- [x] Stress-test reciprocal exchange-history farming, matched honest repeated-pair histories, broad organic activity and non-transfer of inviter maturity.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
