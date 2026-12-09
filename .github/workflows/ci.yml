@@ -130,6 +130,14 @@ jobs:
           --seeds=20261209,20261210,20261211
           --run-id=push-temporal-separability-${{ github.sha }}
           --as-of=2026-12-09T10:00:00.000Z
+      - name: Run combined signal-family evaluation on push
+        if: github.event_name == 'push'
+        run: >
+          npm run simulate --
+          --combined-signals
+          --seeds=20261209,20261210,20261211
+          --run-id=push-combined-signals-${{ github.sha }}
+          --as-of=2026-12-09T10:00:00.000Z
       - name: Run long-term adversarial simulation on push
         if: github.event_name == 'push'
         run: >

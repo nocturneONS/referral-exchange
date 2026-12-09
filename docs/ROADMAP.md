@@ -33,6 +33,7 @@
 - [x] Review full CI results and distribution overlap; document why no candidate policy is selected.
 - [x] Add temporal context features for personal-baseline acceleration, return after inactivity and account-creation cohorts.
 - [x] Test temporal-signal identifiability using exact matched attack/honest event histories; document the limits of temporal-only inference.
+- [x] Compare temporal, counterparty-concentration and reciprocity feature families in matched pairs; include an honest repeated-pair counterexample and document feature correlation.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.

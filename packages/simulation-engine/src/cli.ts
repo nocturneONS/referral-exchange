@@ -11,6 +11,7 @@ import { runShortTermFarmingSimulation, exportShortTermMarkdown } from "./short-
 import { runWaveFarmingSimulation, exportWaveFarmingMarkdown } from "./wave-farming.js";
 import { runOrganicWaveControlSimulation, exportOrganicWaveControlMarkdown } from "./organic-wave-controls.js";
 import { runTemporalSeparabilitySimulation, exportTemporalSeparabilityMarkdown } from "./temporal-separability.js";
+import { runCombinedSignalEvaluation, exportCombinedSignalMarkdown } from "./combined-signal-evaluation.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -29,7 +30,12 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("temporal-separability")) {
+if (args.has("combined-signals")) {
+  const report = runCombinedSignalEvaluation({ runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf });
+  await writeFile(resolve(outputDir, `${runId}.combined-signals.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.combined-signals.md`), exportCombinedSignalMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId: report.runId, pairs: report.pairCount, summaries: report.summaries }, null, 2) + "\n");
+} else if (args.has("temporal-separability")) {
   const report = runTemporalSeparabilitySimulation({
     runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf,
   });
