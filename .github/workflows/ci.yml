@@ -82,6 +82,17 @@ jobs:
           else
             npm run simulate -- --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --scenario="${{ inputs.scenario || 'organic_control' }}" --run-id="${{ inputs.run_id || 'ci-smoke' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
           fi
+      - name: Run full scenario matrix on push
+        if: github.event_name == 'push'
+        run: >
+          npm run simulate --
+          --matrix
+          --seed=20261209
+          --users=500
+          --founding=25
+          --exchanges=1200
+          --run-id=push-matrix-${{ github.sha }}
+          --as-of=2026-12-09T10:00:00.000Z
       - name: Upload simulation reports
         uses: actions/upload-artifact@v4
         with:
