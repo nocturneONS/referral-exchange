@@ -124,8 +124,8 @@ export function generateAttackScenario(
       break;
     }
     case "distributed_network": {
-      coordinated = pickMany(rng, newcomers, Math.min(12, newcomers.length));
-      requireAccounts(coordinated, 9, "distributed_network");
+      requireAccounts(newcomers, 12, "distributed_network");
+      coordinated = pickMany(rng, newcomers, 12);
       coordinated.forEach((a, i) => { controllerByAccount[a.id] = `controller_group_${Math.floor(i / 3) + 1}`; });
       const edges: Array<[SyntheticAccount, SyntheticAccount]> = [];
       for (let group = 0; group < 4; group++) {

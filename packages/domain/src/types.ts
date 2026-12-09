@@ -27,7 +27,6 @@ export interface SyntheticExchange {
   createdAt: string;
   status: ExchangeStatus;
   outcome: "success" | "failure" | "pending";
-  scenarioTag: string;
 }
 
 export type SimulationEventType =
