@@ -6,7 +6,7 @@ describe("combined signal-family evaluation", () => {
     const config = { runId: "combined-test", asOf: "2026-12-09T12:00:00.000Z", seeds: [11, 12, 13] };
     const report = runCombinedSignalEvaluation(config);
     expect(report).toEqual(runCombinedSignalEvaluation(config));
-    expect(report.pairCount).toBe(9);
+    expect(report.pairCount).toBe(18);
     for (const row of report.summaries.slice(0, 2)) {
       expect(row.temporalExactMatchRate).toBe(1);
       expect(row.concentrationExactMatchRate).toBe(0);
