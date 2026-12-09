@@ -35,6 +35,8 @@
 - [x] Test temporal-signal identifiability using exact matched attack/honest event histories; document the limits of temporal-only inference.
 - [x] Compare temporal, counterparty-concentration and reciprocity feature families in matched pairs; include an honest repeated-pair counterexample and document feature correlation.
 - [x] Extend combined-signal evaluation with matched honest small-community, seasonal-return and launch-promotion histories that exactly reproduce attack-labelled observable patterns.
+- [x] Add account-creation cohort lifecycle features: first-exchange lag, 48-hour activation share, median activation lag and cohort lag dispersion (descriptive only).
+- [x] Evaluate synchronized new-account activation against staggered onboarding, with exact-match promotion and prepared-cohort counterexamples.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
