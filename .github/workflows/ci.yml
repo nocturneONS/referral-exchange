@@ -82,6 +82,18 @@ jobs:
           else
             npm run simulate -- --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --scenario="${{ inputs.scenario || 'organic_control' }}" --run-id="${{ inputs.run_id || 'ci-smoke' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
           fi
+      - name: Run adversarial parameter search on push
+        if: github.event_name == 'push'
+        run: >
+          npm run simulate --
+          --red-team
+          --seed=20261209
+          --users=240
+          --founding=12
+          --exchanges=240
+          --seeds=20261209,20261210,20261211
+          --run-id=push-red-team-${{ github.sha }}
+          --as-of=2026-12-09T10:00:00.000Z
       - name: Run full scenario matrix on push
         if: github.event_name == 'push'
         run: >
