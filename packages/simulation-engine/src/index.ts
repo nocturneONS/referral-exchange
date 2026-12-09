@@ -11,6 +11,7 @@ export * from "./experiment-matrix.js";
 export * from "./detection-baseline.js";
 export * from "./moderation-policy.js";
 export * from "./moderation-cohort-calibration.js";
+export * from "./signal-provenance.js";
 export { generateAttackScenario } from "../../attack-library/src/index.js";
 export type { AttackScenarioType, AttackScenarioConfig, AttackScenarioOracle, AttackScenarioResult } from "../../attack-library/src/index.js";
 export * from "./influence-exposure.js";
