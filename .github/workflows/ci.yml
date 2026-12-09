@@ -96,6 +96,12 @@ jobs:
           --evidence-quality
           --run-id=push-evidence-quality-${{ github.sha }}
           --as-of=2026-12-09T10:00:00.000Z
+      - name: Run event registry invariants on push
+        if: github.event_name == 'push'
+        run: >
+          npm run simulate --
+          --event-registry
+          --run-id=push-event-registry-${{ github.sha }}
       - name: Run signal provenance independence study on push
         if: github.event_name == 'push'
         run: >
