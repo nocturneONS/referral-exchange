@@ -9,6 +9,7 @@ import { runParameterSearch, exportParameterSearchMarkdown } from "./parameter-s
 import { runLongTermSimulation, exportLongTermMarkdown } from "./long-term-simulation.js";
 import { runShortTermFarmingSimulation, exportShortTermMarkdown } from "./short-term-farming.js";
 import { runWaveFarmingSimulation, exportWaveFarmingMarkdown } from "./wave-farming.js";
+import { runOrganicWaveControlSimulation, exportOrganicWaveControlMarkdown } from "./organic-wave-controls.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -27,7 +28,15 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("waves")) {
+if (args.has("organic-waves")) {
+  const report = runOrganicWaveControlSimulation({
+    runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf,
+    horizonDays: numberArg("horizon", 90),
+  });
+  await writeFile(resolve(outputDir, `${runId}.organic-waves.json`), JSON.stringify(report, null, 2) + "\\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.organic-waves.md`), exportOrganicWaveControlMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId: report.runId, rows: report.rows.length, seeds: report.seeds }, null, 2) + "\\n");
+} else if (args.has("waves")) {
   const report = runWaveFarmingSimulation({
     runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf,
     horizonDays: numberArg("horizon", 90),
