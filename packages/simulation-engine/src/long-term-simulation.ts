@@ -38,7 +38,7 @@ export interface LongTermReport {
 function dateAt(end:number, dayOffset:number, rng:SeededRandom):string {
   return new Date(end - dayOffset*DAY - rng.int(0, DAY-1)).toISOString();
 }
-function spreadExchanges(exchanges:SyntheticExchange[], end:number, horizon:number, strategy:AttackTimingStrategy, windowDays:number, seed:number):SyntheticExchange[] {
+function spreadExchanges(exchanges:SyntheticExchange[], end:number, horizon:number, strategy:"uniform"|"window_edge"|"burst_return", windowDays:number, seed:number):SyntheticExchange[] {
   const rng=new SeededRandom(seed);
   return exchanges.map((exchange,index)=>{
     let offset:number;
