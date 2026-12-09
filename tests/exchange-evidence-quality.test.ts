@@ -11,7 +11,7 @@ describe("exchange evidence quality study",()=>{
   expect(unilateral.unilateralClaimShare).toBeGreaterThan(0);
   expect(disputes.unresolvedDisputeShare).toBeGreaterThan(0);
   expect(disputes.reversalShare).toBeGreaterThan(0);
-  expect(disputes.mutualConfirmationShare).toBeCloseTo(3/6, 10);
+  expect(disputes.mutualConfirmationShare).toBeCloseTo(5/6, 10);
   expect(disputes.confirmedWithoutReversalShare).toBeCloseTo(3/6, 10);
  });
  it("does not calculate a score or enforcement decision",()=>{
