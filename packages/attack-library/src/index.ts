@@ -159,7 +159,7 @@ export function generateAttackScenario(
       id: `ex_${config.runId}_${String(i + 1).padStart(5, "0")}`,
       participantA: a.id,
       participantB: b.id,
-      initiatorId: a.id,
+      initiatorId: rng.bool(0.5) ? a.id : b.id,
       createdAt: new Date(now - ageDays * DAY - rng.int(0, DAY - 1)).toISOString(),
       status,
       outcome: (status === "completed" ? "success" : status === "disputed" ? "failure" : "pending") as SyntheticExchange["outcome"],
