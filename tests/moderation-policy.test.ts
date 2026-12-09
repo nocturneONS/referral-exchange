@@ -30,10 +30,17 @@ describe("graduated verification and moderation policy", () => {
     expect(result.action).toBe("none");
     expect(result.reputationInfluence).toBe("temporarily_capped");
   });
-  it("does not automatically ban when KYC fails", () => {
+  it("does not ban on KYC failure and sends persistent behavioral anomalies to human review", () => {
     const result = recommendEnforcement({ ...base, distinctRiskSignals: 3, signalDays: 2, kycState: "failed" });
-    expect(result.action).toBe("request_kyc");
+    expect(result.action).toBe("manual_review");
+    expect(result.requiresHumanDecision).toBe(true);
+    expect(result.reasonCodes).toContain("kyc_not_verified");
     expect(result.automaticBan).toBe(false);
+  });
+  it("does not escalate KYC failure without persistent independent behavioral signals", () => {
+    const result = recommendEnforcement({ ...base, kycState: "failed" });
+    expect(result.action).toBe("none");
+    expect(result.reputationInfluence).toBe("normal");
   });
   it("refers persistent post-KYC signals to human moderation", () => {
     const result = recommendEnforcement({ ...base, distinctRiskSignals: 4, signalDays: 3, postKycRiskSignals: 2, postKycSignalDays: 2, kycState: "verified" });
