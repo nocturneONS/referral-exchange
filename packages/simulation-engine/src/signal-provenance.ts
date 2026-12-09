@@ -78,7 +78,7 @@ export function createLedgerBackedBehavioralObservation(
     if (event.subjectId !== input.subjectId) throw new Error("Ledger event subject does not match evaluated subject");
     return event;
   });
-  const domains = unique(events.map(event => event.domain));
+  const domains = [...new Set(events.map(event => event.domain))];
   if (domains.length !== 1) throw new Error("A behavioral observation must use events from one evidence domain");
   timestamp(input.observedAt, input.id);
   return {
