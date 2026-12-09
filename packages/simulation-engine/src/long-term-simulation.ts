@@ -8,7 +8,7 @@ import { measureInfluenceExposure, type InfluenceExposurePolicy } from "./influe
 export const LONG_TERM_VERSION = "1.0.0";
 const DAY = 86_400_000;
 
-export type AttackTimingStrategy = "uniform" | "window_edge" | "burst_return";
+export type AttackTimingStrategy = "uniform" | "window_edge_30d" | "window_edge_90d" | "window_edge_180d" | "window_edge_365d" | "burst_return";
 export const LONG_TERM_POLICIES: Array<{id:string; policy:InfluenceExposurePolicy}> = [
   { id:"baseline_30d", policy:{windowDays:30,accountWindowCap:3,counterpartyWindowCap:1,sourceWindowCap:5,diminishingReturnsExponent:0.5} },
   { id:"long_90d", policy:{windowDays:90,accountWindowCap:3,counterpartyWindowCap:1,sourceWindowCap:5,diminishingReturnsExponent:0.5} },
@@ -97,7 +97,7 @@ function accumulate(row:Omit<LongTermRow,"capPressureRate"|"exposurePerCompleted
 export function runLongTermSimulation(config:LongTermConfig):LongTermReport {
   if(!config.runId.trim()||!config.seeds.length||!config.horizonsDays.length) throw new Error("runId, seeds and horizons are required");
   if(config.seeds.some(s=>!Number.isInteger(s))||config.horizonsDays.some(d=>!Number.isInteger(d)||d<30||d>365)) throw new RangeError("Seeds must be integers and horizons must be 30..365 days");
-  const timings=config.timings??["uniform","window_edge","burst_return"];
+  const timings=config.timings??["uniform","window_edge_30d","window_edge_90d","window_edge_180d","window_edge_365d","burst_return"];
   const end=Date.parse(config.asOf); if(!Number.isFinite(end)) throw new Error("Invalid asOf");
   const rows:LongTermRow[]=[];
   for(const seed of config.seeds) for(const horizon of config.horizonsDays){
@@ -108,7 +108,7 @@ export function runLongTermSimulation(config:LongTermConfig):LongTermReport {
       for(const {p,e} of exposureByPolicy){
         const group=new Set(profile.ids);
         const accountRows=e.accounts.filter(a=>group.has(a.accountId));
-        const candidate=profile.exchanges.filter(x=>x.status==="completed").length*2;
+        const candidate=profile.exchanges.filter(x=>x.status==="completed").reduce((sum,x)=>sum+(group.has(x.participantA)?1:0)+(group.has(x.participantB)?1:0),0);
         const capped=accountRows.reduce((s,a)=>s+a.cappedContributions,0);
         rows.push({...accumulate({policyId:p.id,horizonDays:horizon,scenario:"organic_"+profile.profile,timing:"profile_pattern",runs:1,exchanges:profile.exchanges.length,completedExchanges:e.totals.completedExchanges,candidateContributions:candidate,cappedContributions:capped,totalExposure:e.totals.totalExposure},e,group),capPressureRate:candidate?capped/candidate:0});
       }
@@ -116,7 +116,8 @@ export function runLongTermSimulation(config:LongTermConfig):LongTermReport {
     for(const scenario of LONG_TERM_ATTACKS){
       const generated=generateAttackScenario(population.accounts,{runId:`${config.runId}_${seed}_${horizon}_${scenario}`,seed:seed^0x5f3759df,asOf:config.asOf,exchangeCount:config.exchangesPerAttack,scenario});
       for(const timing of timings){
-        const exchanges=spreadExchanges(generated.exchanges,end,horizon,timing,90,seed+horizon+timing.length);
+        const edgeWindow=timing.startsWith("window_edge_")?Number(timing.replace("window_edge_","").replace("d","")):90;
+        const exchanges=spreadExchanges(generated.exchanges,end,horizon,timing==="uniform"||timing==="burst_return"?timing:"window_edge",edgeWindow,seed+horizon+timing.length);
         for(const {id,policy} of LONG_TERM_POLICIES){
           const exposure=measureInfluenceExposure(population.accounts,exchanges,policy);
           const ids=scenario==="trusted_hub"?generated.oracle.targetAccountIds:generated.oracle.coordinatedAccountIds;

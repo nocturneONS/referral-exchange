@@ -8,7 +8,8 @@ describe("long-term simulation",()=>{
   expect(a).toEqual(runLongTermSimulation(config));
   expect(a.rows.some(r=>r.scenario==="organic_single_partner")).toBe(true);
   expect(a.rows.some(r=>r.scenario==="organic_returning")).toBe(true);
-  expect(a.rows.some(r=>r.timing==="window_edge")).toBe(true);
+  expect(a.rows.some(r=>r.timing==="window_edge_30d")).toBe(true);
+  expect(a.rows.some(r=>r.timing==="window_edge_180d")).toBe(true);
   expect(a.rows.some(r=>r.horizonDays===180)).toBe(true);
   expect(a.safeguards.noAutomaticEnforcement).toBe(true);
  });

@@ -1,6 +1,6 @@
 # Long-term adversarial simulation
 
-Schema `1.0.0`. The experiment spans 90, 180 and 365-day horizons and evaluates 30, 90, 180 and 365-day rolling exposure windows. Each attack is tested with three temporal schedules: uniform activity, activity clustered around rolling-window boundaries (an evasion stress case), and repeated burst/return episodes.
+Schema `1.0.0`. The experiment spans 90, 180 and 365-day horizons and evaluates 30, 90, 180 and 365-day rolling exposure windows. Each attack is tested with three temporal schedules: uniform activity, activity clustered around 30/90/180/365-day rolling-window boundaries (evasion stress cases), and repeated burst/return episodes.
 
 Attack topology comes from the existing isolated scenario generator. Exchange timestamps are deterministically redistributed across the chosen horizon. This isolates the temporal effect from topology; it does not claim to model every real-world attacker strategy.
 
