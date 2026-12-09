@@ -1,6 +1,7 @@
 import type { AttackScenarioType } from "../../attack-library/src/index.js";
 import { runSimulation, type SimulationRunConfig, type SimulationResult } from "./runner.js";
 import { calculateNetworkMetrics, type NetworkMetrics } from "./network-metrics.js";
+import { extractBehaviorFeatures, summarizeFeatureDataset, type FeatureSummary } from "./features.js";
 
 export const DEFAULT_EXPERIMENT_SCENARIOS: AttackScenarioType[] = [
   "organic_control", "trusted_hub", "closed_ring", "sybil_cluster",
@@ -17,6 +18,7 @@ export interface ExperimentMatrixRow {
   scenario: AttackScenarioType;
   summary: SimulationResult["summary"];
   network: NetworkMetrics;
+  features: FeatureSummary;
   oracle: {
     coordinatedAccounts: number;
     targetAccounts: number;
@@ -44,6 +46,7 @@ export function runExperimentMatrix(config: ExperimentMatrixConfig): ExperimentM
       scenario,
       summary: result.summary,
       network: calculateNetworkMetrics(result.population.accounts, result.exchanges),
+      features: summarizeFeatureDataset(extractBehaviorFeatures(result.population.accounts, result.exchanges, config.asOf)),
       oracle: {
         coordinatedAccounts: oracle.coordinatedAccountIds.length,
         targetAccounts: oracle.targetAccountIds.length,
@@ -58,12 +61,12 @@ export function exportMatrixMarkdown(matrix: ExperimentMatrixResult): string {
   const header = [
     `# Experiment matrix: ${matrix.matrixId}`, "",
     `- Seed: ${matrix.seed}`, `- As of: ${matrix.generatedAt}`, "",
-    "| Scenario | Users | Exchanges | Components | Largest component | Mean clustering | Global clustering | Repeated share | Top-account share | HHI |",
+    "| Scenario | Users | Exchanges | Components | Largest component | Mean clustering | Repeated share | Top-account share | Median partner HHI | Mean 7d velocity |",
     "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
   ];
   const rows = matrix.rows.map(r => {
     const n = r.network;
-    return `| ${r.scenario} | ${r.summary.users} | ${r.summary.exchanges} | ${n.connectedComponents} | ${(n.largestComponentShare * 100).toFixed(1)}% | ${n.averageLocalClustering.toFixed(3)} | ${n.globalClustering.toFixed(3)} | ${(n.repeatedExchangeShare * 100).toFixed(1)}% | ${(n.topAccountExchangeShare * 100).toFixed(1)}% | ${n.exchangeVolumeHhi.toFixed(4)} |`;
+    return `| ${r.scenario} | ${r.summary.users} | ${r.summary.exchanges} | ${n.connectedComponents} | ${(n.largestComponentShare * 100).toFixed(1)}% | ${n.averageLocalClustering.toFixed(3)} | ${n.globalClustering.toFixed(3)} | ${(n.repeatedExchangeShare * 100).toFixed(1)}% | ${(n.topAccountExchangeShare * 100).toFixed(1)}% | ${r.features.medianCounterpartyHhi.toFixed(4)} | ${r.features.meanExchangesLast7d.toFixed(3)} |`;
   });
   const detail = matrix.rows.flatMap(r => [
     "", `## ${r.scenario}`, "",
@@ -74,6 +77,10 @@ export function exportMatrixMarkdown(matrix: ExperimentMatrixResult): string {
     `- Unique relationships: ${r.network.edgeCount}`,
     `- Maximum unique degree: ${r.network.maxDegree}`,
     `- Maximum weighted degree: ${r.network.maxWeightedDegree}`,
+    `- Median account age (days): ${r.features.medianAccountAgeDays.toFixed(1)}`,
+    `- Median activity maturity (days): ${r.features.medianActivityMaturityDays.toFixed(1)}`,
+    `- Mean reciprocal partner share: ${r.features.meanReciprocalPartnerShare === null ? "unknown" : r.features.meanReciprocalPartnerShare.toFixed(3)}`,
+    `- Directional exchange coverage: ${(r.features.directionalExchangeCoverage * 100).toFixed(1)}%`,
   ]);
   return [...header, ...rows, ...detail, "", "> Synthetic descriptive metrics only. These metrics do not classify accounts as fraudulent and do not calculate reputation.", ""].join("\n");
 }

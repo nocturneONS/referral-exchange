@@ -2,6 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { exportJson, exportMarkdown } from "./export.js";
 import { runSimulation } from "./runner.js";
+import { extractBehaviorFeatures } from "./features.js";
 import { runExperimentMatrix, exportMatrixMarkdown } from "./experiment-matrix.js";
 import type { AttackScenarioType } from "../../attack-library/src/index.js";
 
@@ -39,5 +40,7 @@ if (args.has("matrix")) {
   });
   await writeFile(resolve(outputDir, `${runId}.json`), exportJson(result), "utf8");
   await writeFile(resolve(outputDir, `${runId}.md`), exportMarkdown(result), "utf8");
+  const features = extractBehaviorFeatures(result.population.accounts, result.exchanges, asOf);
+  await writeFile(resolve(outputDir, `${runId}.features.json`), JSON.stringify(features, null, 2) + "\\n", "utf8");
   process.stdout.write(`${JSON.stringify({ ...result.summary, scenario: result.oracle?.scenario ?? "organic_random_baseline" }, null, 2)}\n`);
 }

@@ -10,6 +10,8 @@ describe("experiment matrix", () => {
     expect(result.rows.map(r => r.scenario)).toEqual(DEFAULT_EXPERIMENT_SCENARIOS);
     expect(result.rows.every(r => r.summary.users === 500 && r.summary.exchanges === 120)).toBe(true);
     expect(result.rows.every(r => Number.isFinite(r.network.exchangeVolumeHhi))).toBe(true);
+    expect(result.rows.every(r => r.features.directionalExchangeCoverage === 1)).toBe(true);
+    expect(result.rows.every(r => Number.isFinite(r.features.medianCounterpartyHhi))).toBe(true);
     expect(result.rows.find(r => r.scenario === "repeated_pair")?.network.edgeCount).toBe(1);
   });
 

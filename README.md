@@ -26,6 +26,7 @@ Synthetic-data laboratory for developing and red-teaming a reputation and trust 
 - Directional initiator data for newly generated synthetic exchanges; legacy data explicitly reports missing direction coverage.
 - Oracle, cohort and archetype labels excluded from feature extraction.
 - Trust influence and independent identity count deferred until their source systems exist.
+- Single-run CLI exports account-level feature rows as a separate `.features.json` artifact; matrix runs include aggregate feature summaries.
 
 ## Requirements
 

@@ -5,7 +5,7 @@
 This module converts synthetic account records and observed exchange records into versioned, account-level descriptive features. It does not assign reputation, trust, fraud labels, sanctions, or risk decisions. It does not receive or inspect the scenario oracle, hidden controller mapping, cohort label, or behavior archetype.
 
 Input: account records, exchange records, and a fixed ISO-8601 `asOf` timestamp.
-Output: a deterministic `FeatureDataset` with schema version `1.0.0`.
+Output: a deterministic `FeatureDataset` with schema version `1.0.0`, plus aggregate summaries for cross-scenario comparisons. Single-run CLI exports account-level features to a separate `.features.json` report.
 
 ## Feature groups
 
@@ -56,6 +56,7 @@ Account age and activity maturity are deliberately separate. Age alone is not ev
 3. No single feature is proof of collusion or abuse.
 4. Evaluate false positives on legitimate single-partner, family/community, high-activity and returning-user fixtures before any enforcement policy.
 5. The same fixed `asOf` and input records must yield identical output.
+7. Matrix summaries compare feature distributions across the seven synthetic scenarios; they are descriptive and are not detector thresholds.
 6. Changes to feature semantics require a schema version change and regression tests.
 
 ## Running

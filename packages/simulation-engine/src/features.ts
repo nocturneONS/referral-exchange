@@ -216,3 +216,36 @@ export function extractBehaviorFeatures(
     features,
   };
 }
+
+export interface FeatureSummary {
+  medianAccountAgeDays: number;
+  medianActivityMaturityDays: number;
+  meanExchangesLast7d: number;
+  maxExchangesLast7d: number;
+  meanUniqueCounterparties: number;
+  medianCounterpartyHhi: number;
+  meanReciprocalPartnerShare: number | null;
+  directionalExchangeCoverage: number;
+}
+
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const middle = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[middle]! : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+export function summarizeFeatureDataset(dataset: FeatureDataset): FeatureSummary {
+  const rows = dataset.features;
+  const reciprocal = rows.map(row => row.reciprocalPartnerShare).filter((value): value is number => value !== null);
+  return {
+    medianAccountAgeDays: median(rows.map(row => row.accountAgeDays)),
+    medianActivityMaturityDays: median(rows.map(row => row.activityMaturityDays)),
+    meanExchangesLast7d: rows.length ? rows.reduce((sum, row) => sum + row.exchangesLast7d, 0) / rows.length : 0,
+    maxExchangesLast7d: rows.length ? Math.max(...rows.map(row => row.exchangesLast7d)) : 0,
+    meanUniqueCounterparties: rows.length ? rows.reduce((sum, row) => sum + row.uniqueCounterpartyCount, 0) / rows.length : 0,
+    medianCounterpartyHhi: median(rows.map(row => row.counterpartyHhi)),
+    meanReciprocalPartnerShare: reciprocal.length ? reciprocal.reduce((sum, value) => sum + value, 0) / reciprocal.length : null,
+    directionalExchangeCoverage: dataset.directionalExchangeCoverage,
+  };
+}

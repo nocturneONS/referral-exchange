@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { SyntheticAccount, SyntheticExchange } from "../packages/domain/src/types.js";
-import { extractBehaviorFeatures } from "../packages/simulation-engine/src/features.js";
+import { extractBehaviorFeatures, summarizeFeatureDataset } from "../packages/simulation-engine/src/features.js";
+import { runSimulation } from "../packages/simulation-engine/src/runner.js";
 
 const asOf = "2026-12-09T12:00:00.000Z";
 const account = (id: string, createdAt = "2026-01-01T00:00:00.000Z", activityStartedAt: string | null = "2026-06-01T00:00:00.000Z") => ({
@@ -51,6 +52,14 @@ describe("behavior feature extraction", () => {
     expect(rows.features[0]!.accountAgeDays).toBeGreaterThan(300);
     expect(rows.features[0]!.activityMaturityDays).toBe(0);
     expect(rows.features[0]!.hasRecordedActivity).toBe(false);
+  });
+
+  it("produces directional coverage for generated baseline and attack exchanges", () => {
+    const result = runSimulation({ runId: "features-generated", seed: 22, totalUsers: 100, foundingUsers: 10, exchangesToGenerate: 80, asOf });
+    const dataset = extractBehaviorFeatures(result.population.accounts, result.exchanges, asOf);
+    expect(dataset.directionalExchangeCoverage).toBe(1);
+    expect(dataset.features.reduce((sum, row) => sum + row.directionalExchangeCount, 0)).toBe(80);
+    expect(summarizeFeatureDataset(dataset).directionalExchangeCoverage).toBe(1);
   });
 
   it("rejects future events, unknown participants and invalid initiators", () => {
