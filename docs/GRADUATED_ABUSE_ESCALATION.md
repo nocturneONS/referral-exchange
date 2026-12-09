@@ -16,7 +16,7 @@ Unusual activity is a reason to observe more carefully, not a verdict. The platf
 ## What counts as a useful pattern
 
 Potentially meaningful combinations include:
-- a sharp acceleration relative to the account's own established activity, together with other independent signals;
+- a sharp acceleration relative to the account's own established activity, together with other independent signals; raw acceleration alone remains contextual and must not trigger KYC or enforcement;
 - synchronized activation of a referral cohort plus concentrated, repetitive exchange patterns;
 - reciprocal loops or repeated reversals combined with weak/contradictory transaction evidence;
 - repeated suspicious patterns across several members of the same referral branch;
