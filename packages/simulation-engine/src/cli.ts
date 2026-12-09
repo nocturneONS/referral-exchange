@@ -17,6 +17,7 @@ import { runReferralGraphEvaluation, exportReferralGraphMarkdown } from "./refer
 import { measureReputationMaturation, exportReputationMaturationMarkdown } from "./reputation-maturation.js";
 import { runMaturationStressTest, exportMaturationStressMarkdown } from "./reputation-maturation-stress.js";
 import { runEvidenceQualityStudy, exportEvidenceQualityMarkdown } from "./exchange-evidence-quality.js";
+import { runAdmissionPathwayStudy, exportAdmissionPathwayMarkdown } from "./admission-pathway-study.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -35,7 +36,12 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("evidence-quality")) {
+if (args.has("admission-pathways")) {
+  const report = runAdmissionPathwayStudy(asOf);
+  await writeFile(resolve(outputDir, `${runId}.admission-pathways.json`), JSON.stringify(report, null, 2) + "\\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.admission-pathways.md`), exportAdmissionPathwayMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId, results: report.results }, null, 2) + "\\n");
+} else if (args.has("evidence-quality")) {
   const report = runEvidenceQualityStudy(asOf);
   await writeFile(resolve(outputDir, `${runId}.evidence-quality.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.evidence-quality.md`), exportEvidenceQualityMarkdown(report), "utf8");
