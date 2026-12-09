@@ -27,7 +27,7 @@ No single pattern is conclusive. Repeated counterparties, a small community, a p
 ## KYC boundaries
 
 - KYC is an identity-assurance step, not a fraud score and not proof of good conduct.
-- A failed, unavailable, or incomplete verification result is not by itself proof of fraud.
+- A failed, unavailable, or incomplete verification result is not by itself proof of fraud. If independent behavioral anomalies persist, route the case to human review because of the behavior; record verification status as context only.
 - Request verification only when the observed risk context justifies the friction and the request is proportionate.
 - Offer a documented alternative or appeal path for users who cannot complete the chosen verification method.
 - Minimize collected attributes, restrict access, encrypt records, define retention/deletion periods, and assess provider security and applicable privacy obligations before production use.
