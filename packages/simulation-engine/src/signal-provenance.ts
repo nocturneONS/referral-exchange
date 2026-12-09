@@ -153,6 +153,7 @@ export function deriveIndependentRiskEvidence(observations: SignalObservation[])
       sameDomainFeaturesCountOnce: true,
       sharedSourceEventsCountOnce: true,
       declaredDependenciesCountOnce: true,
+      verifiedCorrelationGroupsCountOnce: true,
       contextOnlySignalsNeverCountAsRisk: true,
       everyBehavioralSignalHasSourceEvents: true,
     },
