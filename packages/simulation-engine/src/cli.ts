@@ -6,6 +6,7 @@ import { extractBehaviorFeatures } from "./features.js";
 import { runExperimentMatrix, exportMatrixMarkdown } from "./experiment-matrix.js";
 import type { AttackScenarioType } from "../../attack-library/src/index.js";
 import { runParameterSearch, exportParameterSearchMarkdown } from "./parameter-search.js";
+import { runLongTermSimulation, exportLongTermMarkdown } from "./long-term-simulation.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -24,7 +25,7 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("red-team")) {
+if (args.has("long-term")) {\n  const report = runLongTermSimulation({\n    runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),\n    horizonsDays: (args.get("horizons") ?? "90,180,365").split(",").map(Number),\n    totalUsers: numberArg("users", 240), foundingUsers: numberArg("founding", 12),\n    exchangesPerAttack: numberArg("exchanges", 240), asOf,\n  });\n  await writeFile(resolve(outputDir, `${runId}.long-term.json`), JSON.stringify(report, null, 2) + "\\n", "utf8");\n  await writeFile(resolve(outputDir, `${runId}.long-term.md`), exportLongTermMarkdown(report), "utf8");\n  process.stdout.write(JSON.stringify({ runId: report.runId, rows: report.rows.length, horizons: report.horizonsDays }, null, 2) + "\\n");\n} else if (args.has("red-team")) {
   const report = runParameterSearch({
     runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
     totalUsers: numberArg("users", 240), foundingUsers: numberArg("founding", 12),

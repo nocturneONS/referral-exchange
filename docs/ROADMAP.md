@@ -40,7 +40,7 @@
 ## Milestone 5 — Cold-start experiments
 - [ ] Zero-reputation initial population.
 - [ ] Founding-member influence experiments.
-- [ ] 7/30/90/180/365-day simulations.
+- [x] 90/180/365-day scenario-only simulations with 30/90/180/365-day rolling-window profiles.\n- [ ] Validate long-horizon results with expanded seeds and organic churn models.
 
 ## Milestone 6 — Production readiness
 - [ ] API and integration contracts.
