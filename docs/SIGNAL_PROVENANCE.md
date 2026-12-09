@@ -18,7 +18,7 @@ A behavioral observation must include:
 The aggregator merges observations into one evidence cluster when any of the following holds:
 1. they belong to the same evidence domain in the evaluation;
 2. they reuse at least one source event ID;
-3. one explicitly declares the other as an upstream dependency (including transitive dependencies).
+3. one explicitly declares the other as an upstream dependency (including transitive dependencies);\n4. trusted server-side evidence assigns the same verified correlation-group ID to observations derived from one underlying action or coordinated campaign.
 
 This deliberately means that volume, counterparty concentration and reciprocity features from the same exchange-behavior domain count as one signal, not three. A derived risk score cannot become a new independent signal merely by being emitted as another feature.
 
@@ -38,12 +38,12 @@ Shared counterparties, network proximity, component membership, small-community 
 
 - Domain assignments and source-event IDs must be produced by trusted server-side ingestion, not accepted from clients.
 - Event IDs must identify the underlying immutable event or source record consistently across derived features.
-- Upstream dependencies must be preserved through transformations.
+- Upstream dependencies must be preserved through transformations.\n- Verified correlation-group IDs may only be assigned from attributable underlying actions or campaign records. They must not be inferred from shared IP, device, household, geography or other proximity alone.\n- Aggregation is scoped to one evaluated subject/case. A correlation group can prevent duplicate evidence within that case, but must never transfer guilt, reputation penalties or sanctions to linked accounts.
 - Missing provenance on a behavioral signal is a validation error, not permission to count it as independent.
 - Domain taxonomy changes require a versioned review because splitting one domain can inflate independent-signal counts.
 
 ## Study coverage and limitations
 
-The `signal-provenance` CLI study checks correlated same-domain features, shared events across domains, truly separate domains, derived feature chains, multi-day persistence and context-only observations.
+The `signal-provenance` CLI study checks correlated same-domain features, shared events across domains, truly separate domains, derived feature chains, multi-day persistence, context-only observations, event-ID splitting across domains with verified correlation provenance, and distinct verified campaigns.
 
 These are synthetic bookkeeping tests. They do not estimate fraud prevalence, detector precision/recall, false-positive rates or the optimal number of signals for KYC. No production threshold or enforcement rule is selected. Before production integration, the ingestion layer must supply verified provenance and the domain taxonomy must be reviewed against real feature lineage.
