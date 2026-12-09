@@ -31,6 +31,8 @@
 - [x] Compare fresh identity cohorts with repeated use of the same accounts and pairs.
 - [x] Matched recurring organic controls at the same cadence, account counts and exchange volume.
 - [x] Review full CI results and distribution overlap; document why no candidate policy is selected.
+- [x] Add temporal context features for personal-baseline acceleration, return after inactivity and account-creation cohorts.
+- [x] Test temporal-signal identifiability using exact matched attack/honest event histories; document the limits of temporal-only inference.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.

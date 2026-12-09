@@ -18,3 +18,4 @@ export * from "./long-term-simulation.js";
 export * from "./short-term-farming.js";
 export * from "./wave-farming.js";
 export * from "./organic-wave-controls.js";
+export * from "./temporal-separability.js";
