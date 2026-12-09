@@ -31,7 +31,7 @@ describe("network metrics", () => {
     expect(metrics.edgeCount).toBe(2);
     expect(metrics.repeatedExchangeShare).toBeCloseTo(1 / 3);
     expect(metrics.maxWeightedDegree).toBe(3);
-    expect(metrics.topAccountExchangeShare).toBe(0.5);
+    expect(metrics.topAccountExchangeShare).toBe(1);
   });
 
   it("returns finite zero metrics for an empty graph", () => {

@@ -14,7 +14,7 @@ The current graph is undirected and unweighted for unique relationships. Every a
 - **Average local clustering** — mean of each node's neighbor-to-neighbor connection ratio; nodes with fewer than two neighbors contribute zero.
 - **Global clustering** — closed connected triples divided by all connected triples (equivalent to transitivity).
 - **Repeated exchange share** — one minus unique pairs divided by total exchanges.
-- **Top-account exchange share** — fraction of all exchange participations attributable to the most active account.
+- **Top-account exchange share** — fraction of all exchanges involving the most active account (bounded from 0 to 1).
 - **Exchange-volume HHI** — sum of squared account shares of exchange participations. It is a concentration indicator, not a fraud verdict.
 
 All metrics are descriptive and must not be interpreted as proof of collusion. Legitimate communities can naturally form dense components or hubs.

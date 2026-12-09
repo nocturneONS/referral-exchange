@@ -108,7 +108,7 @@ export function calculateNetworkMetrics(accounts: SyntheticAccount[], exchanges:
     averageLocalClustering: nodeCount ? localClusteringSum / nodeCount : 0,
     globalClustering: connectedTriples ? triangleTriples / connectedTriples : 0,
     repeatedExchangeShare: exchangeCount ? 1 - edgeCount / exchangeCount : 0,
-    topAccountExchangeShare: exchangeCount ? topWeighted / exchangeCount / 2 : 0,
+    topAccountExchangeShare: exchangeCount ? topWeighted / exchangeCount : 0,
     exchangeVolumeHhi,
   };
 }
