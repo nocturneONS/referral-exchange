@@ -31,7 +31,7 @@ function metrics(exchanges:EvidenceExchange[],asOf:number):EvidenceQualityRow[] 
   return [...groups.entries()].sort(([a],[b])=>a.localeCompare(b)).map(([cohort,items])=>{
     const visible=items.filter(x=>Date.parse(x.startedAt)<=asOf);
     const count=visible.length||1;
-    const mutual=visible.filter(x=>x.state==="mutual_confirmed"||x.state==="delayed_mutual_confirmed");
+    const mutual=visible.filter(x=>x.state!=="unilateral_claim");
     const delays=mutual.flatMap(x=>{
       if(!x.firstConfirmationAt||!x.secondConfirmationAt)return [];
       const start=Date.parse(x.startedAt), first=Date.parse(x.firstConfirmationAt), second=Date.parse(x.secondConfirmationAt);
@@ -43,7 +43,7 @@ function metrics(exchanges:EvidenceExchange[],asOf:number):EvidenceQualityRow[] 
       unilateralClaimShare:visible.filter(x=>x.state==="unilateral_claim").length/count,
       unresolvedDisputeShare:visible.filter(x=>x.state==="unresolved_dispute").length/count,
       reversalShare:visible.filter(x=>x.state==="reversed_after_confirmation"&&!!x.reversedAt&&Date.parse(x.reversedAt)<=asOf).length/count,
-      confirmedWithoutReversalShare:visible.filter(x=>(x.state==="mutual_confirmed"||x.state==="delayed_mutual_confirmed")&&x.state!=="reversed_after_confirmation").length/count,
+      confirmedWithoutReversalShare:visible.filter(x=>x.state==="mutual_confirmed"||x.state==="delayed_mutual_confirmed").length/count,
       medianConfirmationDelayHours:median(delays),
     };
   });
