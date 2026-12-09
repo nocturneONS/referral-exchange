@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { recommendEnforcement, validateModeratorResolution } from "../packages/simulation-engine/src/moderation-policy.js";
 
-const base = { distinctRiskSignals: 0, signalDays: 0, postKycRiskSignals: 0, postKycSignalDays: 0, networkContextObservations: 0, kycState: "not_requested" as const, previousKycRequests: 0, previousModerationCases: 0 };
+const base = { distinctRiskSignals: 0, signalDays: 0, activityAccelerationRatio: 1, postKycRiskSignals: 0, postKycSignalDays: 0, networkContextObservations: 0, kycState: "not_requested" as const, previousKycRequests: 0, previousModerationCases: 0 };
 
 describe("graduated verification and moderation policy", () => {
   it("does not escalate a single anomaly", () => {
     expect(recommendEnforcement({ ...base, distinctRiskSignals: 1, signalDays: 1 }).action).toBe("none");
   });
-  it("does not escalate shared-network context on its own", () => {
+  it("does not escalate a large activity burst without independent behavioral signals", () => {\n    const result = recommendEnforcement({ ...base, activityAccelerationRatio: 25 });\n    expect(result.action).toBe("none");\n    expect(result.reputationInfluence).toBe("normal");\n    expect(result.reasonCodes).toContain("activity_acceleration_context_only");\n  });\n  it("does not escalate shared-network context on its own", () => {
     const result = recommendEnforcement({ ...base, networkContextObservations: 20 });
     expect(result.action).toBe("none");
     expect(result.reputationInfluence).toBe("normal");
