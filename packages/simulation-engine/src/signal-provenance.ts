@@ -75,7 +75,9 @@ export function deriveIndependentRiskEvidence(observations: SignalObservation[])
   for (const observation of observations) {
     if (observation.kind === "behavioral") {
       for (const dependency of observation.derivedFromSignalIds ?? []) {
-        if (!byId.has(dependency)) throw new Error(`Unknown signal dependency ${dependency} for ${observation.id}`);
+        const source = byId.get(dependency);
+        if (!source) throw new Error(`Unknown signal dependency ${dependency} for ${observation.id}`);
+        if (source.kind !== "behavioral") throw new Error(`Context-only signal ${dependency} cannot be behavioral evidence`);
       }
     }
   }
@@ -144,6 +146,14 @@ export function deriveIndependentRiskEvidence(observations: SignalObservation[])
       contextOnlySignalsNeverCountAsRisk: true,
       everyBehavioralSignalHasSourceEvents: true,
     },
+  };
+}
+
+export function toModerationEvidenceCounts(evidence: IndependentRiskEvidence): Pick<IndependentRiskEvidence, "distinctRiskSignals" | "signalDays" | "networkContextObservations"> {
+  return {
+    distinctRiskSignals: evidence.distinctRiskSignals,
+    signalDays: evidence.signalDays,
+    networkContextObservations: evidence.networkContextObservations,
   };
 }
 
