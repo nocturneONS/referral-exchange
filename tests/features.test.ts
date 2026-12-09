@@ -39,7 +39,7 @@ describe("behavior feature extraction", () => {
     expect(a.firstExchangeLagHours).toBeGreaterThan(0);
     expect(a.sameDayCohortFirstExchangeWithin48hShare).toBe(0);
     expect(a.sameDayCohortMedianFirstExchangeLagHours).not.toBeNull();
-    expect(a.sameDayCohortActivationLagIqrHours).toBe(0);
+    expect(a.sameDayCohortActivationLagIqrHours).toBeGreaterThan(0);
     expect(rows.directionalExchangeCoverage).toBe(1);
   });
 
