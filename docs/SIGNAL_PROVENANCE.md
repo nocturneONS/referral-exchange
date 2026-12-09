@@ -30,7 +30,7 @@ The output has separate fields:
 
 Persistence over several days does not manufacture additional independent domains. It is measured separately by `signalDays`.
 
-## Context-only evidence
+## Cross-account campaign context\n\n`deriveCrossAccountCampaignContext` can surface a verified correlation group spanning multiple accounts for human investigation. This is a separate, non-punitive output: its risk-signal contribution is always zero and automatic enforcement is always false. A shared verified campaign marker is investigative context, not proof that every linked account knowingly participated. Each account requires its own attributable evidence and human review before any adverse decision. Network/device/household proximity is not sufficient to create a verified correlation group.\n\n## Context-only evidence
 
 Shared counterparties, network proximity, component membership, small-community structure and raw activity acceleration are contextual. They do not contribute to `distinctRiskSignals` and cannot independently trigger KYC, reputation caps or enforcement.
 
@@ -44,6 +44,6 @@ Shared counterparties, network proximity, component membership, small-community 
 
 ## Study coverage and limitations
 
-The `signal-provenance` CLI study checks correlated same-domain features, shared events across domains, truly separate domains, derived feature chains, multi-day persistence, context-only observations, event-ID splitting across domains with verified correlation provenance, and distinct verified campaigns.
+The `signal-provenance` CLI study checks correlated same-domain features, shared events across domains, truly separate domains, derived feature chains, multi-day persistence, context-only observations, event-ID splitting across domains with verified correlation provenance, distinct verified campaigns, and cross-account campaign context that cannot transfer liability.
 
 These are synthetic bookkeeping tests. They do not estimate fraud prevalence, detector precision/recall, false-positive rates or the optimal number of signals for KYC. No production threshold or enforcement rule is selected. Before production integration, the ingestion layer must supply verified provenance and the domain taxonomy must be reviewed against real feature lineage.
