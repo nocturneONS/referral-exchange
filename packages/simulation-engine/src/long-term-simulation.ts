@@ -65,10 +65,13 @@ function makeHonestProfileExchanges(accounts:SyntheticAccount[], end:number, hor
     for(const [memberIndex,member] of members.entries()){
       const others=accounts.filter(a=>a.id!==member.id);
       if(!others.length) continue;
-      const partnerPool=profile==="single_partner"?[others[memberIndex%others.length]!]
-        :profile==="multi_partner"?others.slice(memberIndex%Math.max(1,others.length-4),memberIndex%Math.max(1,others.length-4)+Math.min(4,others.length))
-        :others;
       const count=profile==="inactive_aged"?2:profile==="sporadic"?5:profile==="returning"?6:10;
+      const shuffled=[...others];
+      for(let k=shuffled.length-1;k>0;k--){const j=rng.int(0,k);[shuffled[k],shuffled[j]]=[shuffled[j]!,shuffled[k]!];}
+      // Randomized per-account partner allocation avoids accidentally turning the
+      // synthetic control into a shared-source hub due to account-ID ordering.
+      const partnerPool=profile==="single_partner"?[rng.pick(others)]
+        :shuffled.slice(0,Math.min(profile==="multi_partner"?4:count,shuffled.length));
       for(let j=0;j<count;j++){
         let offset:number;
         if(profile==="returning") {
