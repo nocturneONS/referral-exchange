@@ -54,6 +54,12 @@
 - [x] Measure honest exchanges blocked and keep unresolved claims outside ban triggers.
 - [ ] Expand from a single recommender fixture to multi-layer invitation rings, compromised recommenders, indirect routing, and appeal/fairness analysis.
 
+### Graduated anomaly escalation
+- [x] Separate short-window multi-signal detection from persistent anomalies.
+- [x] Add an explicit enhanced-monitoring stage before KYC request.
+- [x] Keep KYC failure non-punitive by itself and reserve enforcement for human review.
+- [ ] Calibrate monitoring windows and signal independence against matched high-activity organic cohorts.
+
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
 - [ ] Identity and network feature extraction.
