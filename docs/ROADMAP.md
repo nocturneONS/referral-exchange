@@ -18,6 +18,7 @@
 - [x] Versioned account-level behavior feature extraction and regression tests.
 - [x] Descriptive feature-separability baseline and graduated KYC/moderation policy prototype.
 - [x] Explicit safeguard: shared-network context alone cannot trigger KYC, reputation penalties or moderation.
+- [x] Scenario-only influence exposure stress test with bounded, non-transitive exchange-start snapshots.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.
