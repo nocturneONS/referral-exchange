@@ -26,7 +26,7 @@ describe("reputation maturation adversarial stress test",()=>{
     expect(hub.stageCounts.mature).toBe(1);
     expect(invitees.stageCounts.mature).toBe(0);
     expect(invitees.stageCounts.developing).toBe(6);
-    expect(invitees.meanInfluenceWeight).toBe(0.4);
+    expect(invitees.meanInfluenceWeight).toBeCloseTo(0.4, 10);
   });
   it("does not select production policy or enforcement",()=>{
     expect(report.safeguards.noProductionPolicySelected).toBe(true);
