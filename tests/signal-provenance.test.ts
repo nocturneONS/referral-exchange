@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   deriveIndependentRiskEvidence,
+  deriveCrossAccountCampaignContext,
   runSignalProvenanceStudy,
   toModerationEvidenceCounts,
   type SignalObservation,
@@ -79,6 +80,24 @@ describe("provenance-aware independent risk evidence", () => {
     expect(() => deriveIndependentRiskEvidence([
       { id: "x", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T00:00:00Z", sourceEventIds: ["e1"], verifiedCorrelationGroupId: " " },
     ])).toThrow(/Invalid correlation group/);
+  });
+  it("surfaces verified cross-account campaign context without transferring risk or sanctions", () => {
+    const context = deriveCrossAccountCampaignContext([
+      { subjectId: "account-a", observations: [{ id: "a-exchange", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T10:00:00Z", sourceEventIds: ["a-event"], verifiedCorrelationGroupId: "verified-campaign-9" }] },
+      { subjectId: "account-b", observations: [{ id: "b-referral", kind: "behavioral", domain: "referral_integrity", observedAt: "2026-12-02T10:00:00Z", sourceEventIds: ["b-event"], verifiedCorrelationGroupId: "verified-campaign-9" }] },
+      { subjectId: "account-c", observations: [{ id: "c-lifecycle", kind: "behavioral", domain: "account_lifecycle", observedAt: "2026-12-03T10:00:00Z", sourceEventIds: ["c-event"], verifiedCorrelationGroupId: "verified-campaign-9" }] },
+    ]);
+    expect(context).toEqual([{
+      correlationGroupId: "verified-campaign-9", subjectIds: ["account-a", "account-b", "account-c"],
+      signalIds: ["a-exchange", "b-referral", "c-lifecycle"], riskSignalContribution: 0, automaticEnforcement: false,
+    }]);
+  });
+  it("does not correlate accounts from shared network context alone", () => {
+    const context = deriveCrossAccountCampaignContext([
+      { subjectId: "account-a", observations: [{ id: "a-network", kind: "network_context", observedAt: "2026-12-01T10:00:00Z" }] },
+      { subjectId: "account-b", observations: [{ id: "b-network", kind: "network_context", observedAt: "2026-12-01T10:00:00Z" }] },
+    ]);
+    expect(context).toEqual([]);
   });
   it("is deterministic and disclaims classifier performance", () => {
     const a = runSignalProvenanceStudy("repeatable");
