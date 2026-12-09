@@ -1,5 +1,5 @@
 export type KycState = "not_requested" | "pending" | "verified" | "failed";
-export type EnforcementAction = "none" | "request_kyc" | "manual_review";
+export type EnforcementAction = "none" | "enhanced_monitoring" | "request_kyc" | "manual_review";
 export type ReputationInfluence = "normal" | "temporarily_capped";
 
 export interface ModerationSignals {
@@ -44,6 +44,9 @@ export function recommendEnforcement(signals: ModerationSignals): EnforcementRec
       action: "manual_review", reputationInfluence: "temporarily_capped",
       reasonCodes: [...reasonCodes, "human_review_required"], automaticBan: false, requiresHumanDecision: true,
     };
+  }
+  if (signals.distinctRiskSignals >= 2 && signals.signalDays < 2) {
+    return { action: "enhanced_monitoring", reputationInfluence: "normal", reasonCodes: [...reasonCodes, "multiple_independent_signals_need_longitudinal_observation"], automaticBan: false, requiresHumanDecision: false };
   }
   if (repeated && signals.kycState === "pending") {
     return { action: "none", reputationInfluence: "temporarily_capped", reasonCodes: [...reasonCodes, "kyc_verification_pending"], automaticBan: false, requiresHumanDecision: false };
