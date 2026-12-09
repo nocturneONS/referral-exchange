@@ -34,9 +34,9 @@ export function generatePopulation(input: PopulationConfig): SimulationPopulatio
       : rng.int(0, 5);
     const partnerCount = history === 0 ? 0
       : archetype === "single_partner" ? 1
-      : Math.min(history, archetype === "multi_partner" ? rng.int(3, 12) : rng.int(1, Math.max(1, history)));
+      : Math.min(history, archetype === "multi_partner" ? rng.int(3, Math.max(3, Math.min(12, history))) : rng.int(1, history));
     const activityAge = history === 0 ? null
-      : isoAt(now, Math.max(0, Math.min(ageDays, archetype === "rapid_burst" ? rng.int(0, 3) : rng.int(7, ageDays))));
+      : isoAt(now, Math.min(ageDays, archetype === "rapid_burst" ? rng.int(0, Math.min(3, ageDays)) : rng.int(0, ageDays)));
     const verification = founding
       ? (i % 4 === 0 ? "kyc" : rng.pick(["email", "phone", "none"] as VerificationTier[]))
       : rng.pick(verifications);
