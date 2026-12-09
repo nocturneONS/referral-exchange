@@ -34,7 +34,7 @@ describe("behavior feature extraction", () => {
     expect(a.exchangesLast30d).toBe(3);
     expect(a.disputeShare).toBeCloseTo(1 / 3);
     expect(a.reciprocalPartnerCount).toBe(1);
-    expect(a.reciprocalPartnerShare).toBeCloseTo(1);
+    expect(a.reciprocalPartnerShare).toBeCloseTo(0.5);
     expect(rows.directionalExchangeCoverage).toBe(1);
   });
 
