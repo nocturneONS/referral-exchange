@@ -54,9 +54,9 @@ function makeAccount(id: string, createdAt: number): SyntheticAccount {
   };
 }
 function schedule(pattern: MatchedTemporalPattern, now: number): number[] {
-  if (pattern === "recent_burst") return [-30, -24, -2, -1].map(days => now + days * DAY);
+  if (pattern === "recent_burst") return [-15, -10, -2, -1].map(days => now + days * DAY);
   if (pattern === "return_after_dormancy") return [-45, -2, -1].map(days => now + days * DAY);
-  return [-6, -5, -1, 0].map(days => now + days * DAY);
+  return [-4, -3, -1, 0].map(days => now + days * DAY);
 }
 function featureValues(row: AccountBehaviorFeatures): Array<[string, number | string | boolean | null]> {
   return Object.entries(row)
