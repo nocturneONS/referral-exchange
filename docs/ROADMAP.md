@@ -27,6 +27,8 @@
 - [x] Single-partner and multi-partner organic controls.
 - [x] Separate calendar age from prior completed-exchange history.
 - [x] Deterministic tests and machine-readable/Markdown output.
+- [x] Repeated-wave campaigns every 7/14/30/31 days across a 90-day horizon.
+- [x] Compare fresh identity cohorts with repeated use of the same accounts and pairs.
 - [ ] Review full CI results and calibrate honest-user impact before selecting any candidate policy.
 
 ## Milestone 2 — Trust Engine v0.x

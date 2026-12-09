@@ -104,6 +104,15 @@ jobs:
           --seeds=20261209,20261210,20261211
           --run-id=push-short-term-${{ github.sha }}
           --as-of=2026-12-09T10:00:00.000Z
+      - name: Run repeated-wave reputation-farming simulation on push
+        if: github.event_name == 'push'
+        run: >
+          npm run simulate --
+          --waves
+          --seeds=20261209,20261210,20261211
+          --horizon=90
+          --run-id=push-waves-${{ github.sha }}
+          --as-of=2026-12-09T10:00:00.000Z
       - name: Run long-term adversarial simulation on push
         if: github.event_name == 'push'
         run: >
