@@ -14,6 +14,8 @@ export interface BehavioralSignalObservation {
   sourceEventIds: string[];
   /** Explicit upstream dependencies; observations sharing a dependency are one evidence unit. */
   derivedFromSignalIds?: string[];
+  /** Trusted linkage to the same underlying action; never inferred from network proximity alone. */
+  verifiedCorrelationGroupId?: string;
 }
 export interface ContextSignalObservation {
   id: string;
@@ -40,6 +42,7 @@ export interface IndependentRiskEvidence {
     sameDomainFeaturesCountOnce: true;
     sharedSourceEventsCountOnce: true;
     declaredDependenciesCountOnce: true;
+    verifiedCorrelationGroupsCountOnce: true;
     contextOnlySignalsNeverCountAsRisk: true;
     everyBehavioralSignalHasSourceEvents: true;
   };
@@ -99,6 +102,7 @@ export function deriveIndependentRiskEvidence(observations: SignalObservation[])
   const firstByDomain = new Map<BehavioralEvidenceDomain, number>();
   const firstByEvent = new Map<string, number>();
   const firstBySignalId = new Map<string, number>();
+  const firstByCorrelationGroup = new Map<string, number>();
   behavioral.forEach((row, index) => {
     const sameDomain = firstByDomain.get(row.domain);
     if (sameDomain !== undefined) union(index, sameDomain);
@@ -109,6 +113,12 @@ export function deriveIndependentRiskEvidence(observations: SignalObservation[])
       else firstByEvent.set(eventId, index);
     }
     firstBySignalId.set(row.id, index);
+    if (row.verifiedCorrelationGroupId !== undefined) {
+      if (!row.verifiedCorrelationGroupId.trim()) throw new Error(`Invalid correlation group for ${row.id}`);
+      const first = firstByCorrelationGroup.get(row.verifiedCorrelationGroupId);
+      if (first !== undefined) union(index, first);
+      else firstByCorrelationGroup.set(row.verifiedCorrelationGroupId, index);
+    }
   });
   behavioral.forEach((row, index) => {
     for (const dependency of row.derivedFromSignalIds ?? []) {
@@ -198,6 +208,15 @@ export function runSignalProvenanceStudy(runId: string): SignalProvenanceStudy {
       { id: "volume-day-2", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-02T10:00:00Z", sourceEventIds: ["ex-32"] },
       { id: "volume-day-3", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-03T10:00:00Z", sourceEventIds: ["ex-33"] },
     ] },
+    { id: "split-events-same-verified-campaign", expectedIndependentSignals: 1, observations: [
+      { id: "split-exchange-activity", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T10:00:00Z", sourceEventIds: ["split-ex-1"], verifiedCorrelationGroupId: "campaign-verified-7" },
+      { id: "split-referral-activity", kind: "behavioral", domain: "referral_integrity", observedAt: "2026-12-02T10:00:00Z", sourceEventIds: ["split-ref-1"], verifiedCorrelationGroupId: "campaign-verified-7" },
+      { id: "split-lifecycle-activity", kind: "behavioral", domain: "account_lifecycle", observedAt: "2026-12-03T10:00:00Z", sourceEventIds: ["split-account-1"], verifiedCorrelationGroupId: "campaign-verified-7" },
+    ] },
+    { id: "separate-verified-campaigns", expectedIndependentSignals: 2, observations: [
+      { id: "campaign-a", kind: "behavioral", domain: "exchange_integrity", observedAt: "2026-12-01T10:00:00Z", sourceEventIds: ["campaign-a-event"], verifiedCorrelationGroupId: "campaign-a" },
+      { id: "campaign-b", kind: "behavioral", domain: "referral_integrity", observedAt: "2026-12-02T10:00:00Z", sourceEventIds: ["campaign-b-event"], verifiedCorrelationGroupId: "campaign-b" },
+    ] },
   ];
   const evaluated = cases.map(row => {
     const result = deriveIndependentRiskEvidence(row.observations);
@@ -210,7 +229,9 @@ export function runSignalProvenanceStudy(runId: string): SignalProvenanceStudy {
     safeguards: { ...safeguards, syntheticFixturesAreNotFraudEvidence: true, noProductionThresholdSelected: true },
     limitations: [
       "Domain grouping is intentionally conservative: features in one domain count as one evidence unit, even when sourced from different events.",
-      "Shared source events and declared derivation links merge evidence across domains to prevent double counting.",
+      "Shared source events, declared derivation links and trusted correlation groups merge evidence across domains to prevent double counting.",
+      "Verified correlation groups must refer to attributable underlying actions, not shared IP, device, household, geography or other proximity alone.",
+      "Aggregation is scoped to one evaluated subject/case; correlation must never transfer guilt or penalties automatically to linked accounts.",
       "Signal domains and source-event provenance must be assigned by trusted server-side ingestion; client-supplied labels are not authoritative.",
       "This deterministic synthetic study validates provenance bookkeeping, not fraud-detection accuracy or real-world false-positive rates.",
       "The output is not a fraud verdict, KYC trigger, reputation penalty or production threshold.",
