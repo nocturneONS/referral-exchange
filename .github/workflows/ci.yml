@@ -1,10 +1,46 @@
-name: Trust Laboratory CI
+name: Trust Laboratory CI & Simulation
 
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Unique experiment identifier"
+        required: true
+        default: "manual-baseline"
+        type: string
+      seed:
+        description: "Deterministic random seed"
+        required: true
+        default: "20261209"
+        type: string
+      users:
+        description: "Synthetic population size"
+        required: true
+        default: "500"
+        type: string
+      founding:
+        description: "Founding cohort size"
+        required: true
+        default: "25"
+        type: string
+      exchanges:
+        description: "Number of synthetic exchanges"
+        required: true
+        default: "1200"
+        type: string
+      as_of:
+        description: "Fixed ISO timestamp for deterministic experiment"
+        required: true
+        default: "2026-12-09T10:00:00.000Z"
+        type: string
+
+concurrency:
+  group: trust-lab-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   verify:
@@ -18,4 +54,21 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
-      - run: npm run simulate -- --seed=20261209 --users=500 --founding=25 --exchanges=1200 --run-id=ci-smoke
+      - name: Run synthetic simulation
+        run: >
+          npm run simulate --
+          --seed=${{ inputs.seed || '20261209' }}
+          --users=${{ inputs.users || '500' }}
+          --founding=${{ inputs.founding || '25' }}
+          --exchanges=${{ inputs.exchanges || '1200' }}
+          --run-id=${{ inputs.run_id || 'ci-smoke' }}
+          --as-of=${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}
+      - name: Upload simulation reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: trust-lab-${{ inputs.run_id || 'ci-smoke' }}
+          path: |
+            reports/${{ inputs.run_id || 'ci-smoke' }}.json
+            reports/${{ inputs.run_id || 'ci-smoke' }}.md
+          if-no-files-found: error
+          retention-days: 30
