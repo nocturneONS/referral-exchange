@@ -63,7 +63,8 @@ if (args.has("reputation-maturation")) {
   const report = measureReputationMaturation(accounts, exchanges, asOf, referrals);
   await writeFile(resolve(outputDir, `${runId}.reputation-maturation.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.reputation-maturation.md`), exportReputationMaturationMarkdown(report), "utf8");
-  const stageCounts = report.accounts.reduce<Record<string, number>>((acc, row) => { acc[row.stage] = (acc[row.stage] ?? 0) + 1; return acc; }, {});\n  process.stdout.write(JSON.stringify({ runId, totals: report.totals, stages: stageCounts, referralContext: report.referralContext }, null, 2) + "\n");
+  const stageCounts = report.accounts.reduce<Record<string, number>>((acc, row) => { acc[row.stage] = (acc[row.stage] ?? 0) + 1; return acc; }, {});
+  process.stdout.write(JSON.stringify({ runId, totals: report.totals, stages: stageCounts, referralContext: report.referralContext }, null, 2) + "\n");
 } else if (args.has("referral-graph")) {
   const report = runReferralGraphEvaluation({ runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number), asOf });
   await writeFile(resolve(outputDir, `${runId}.referral-graph.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
