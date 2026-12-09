@@ -28,7 +28,8 @@
 
 ## Milestone 3 — Red Team
 - [x] Initial attack scenario templates.
-- [x] Deterministic scenario-only parameter sweep across strict, baseline, permissive and time-window variants.\n- [ ] Automated adversarial parameter search.
+- [x] Deterministic scenario-only parameter sweep across strict, baseline, permissive and time-window variants.
+- [ ] Automated adversarial parameter search.
 - [ ] Exploit-to-regression-test workflow.
 - [ ] Security/fairness report generation.
 
@@ -40,7 +41,8 @@
 ## Milestone 5 — Cold-start experiments
 - [ ] Zero-reputation initial population.
 - [ ] Founding-member influence experiments.
-- [x] 90/180/365-day scenario-only simulations with 30/90/180/365-day rolling-window profiles.\n- [ ] Validate long-horizon results with expanded seeds and organic churn models.
+- [x] 90/180/365-day scenario-only simulations with 30/90/180/365-day rolling-window profiles.
+- [ ] Validate long-horizon results with expanded seeds and organic churn models.
 
 ## Milestone 6 — Production readiness
 - [ ] API and integration contracts.
