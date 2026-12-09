@@ -168,6 +168,51 @@ export function toModerationEvidenceCounts(evidence: IndependentRiskEvidence): P
   };
 }
 
+
+export interface SubjectEvidenceCase {
+  subjectId: string;
+  observations: SignalObservation[];
+}
+export interface CrossAccountCampaignContext {
+  correlationGroupId: string;
+  subjectIds: string[];
+  signalIds: string[];
+  riskSignalContribution: 0;
+  automaticEnforcement: false;
+}
+/**
+ * Reports cross-subject campaign context for human investigation only.
+ * It never adds risk signals to individual subjects and never transfers liability.
+ */
+export function deriveCrossAccountCampaignContext(cases: SubjectEvidenceCase[]): CrossAccountCampaignContext[] {
+  const subjects = new Map<string, Set<string>>();
+  const signals = new Map<string, Set<string>>();
+  for (const item of cases) {
+    if (!item.subjectId.trim()) throw new Error("subjectId is required");
+    for (const observation of item.observations) {
+      if (observation.kind !== "behavioral" || !observation.verifiedCorrelationGroupId) continue;
+      const group = observation.verifiedCorrelationGroupId;
+      if (!group.trim()) throw new Error(`Invalid correlation group for ${observation.id}`);
+      const groupSubjects = subjects.get(group) ?? new Set<string>();
+      groupSubjects.add(item.subjectId);
+      subjects.set(group, groupSubjects);
+      const groupSignals = signals.get(group) ?? new Set<string>();
+      groupSignals.add(observation.id);
+      signals.set(group, groupSignals);
+    }
+  }
+  return [...subjects.entries()]
+    .filter(([, subjectIds]) => subjectIds.size > 1)
+    .map(([correlationGroupId, subjectIds]) => ({
+      correlationGroupId,
+      subjectIds: [...subjectIds].sort(),
+      signalIds: [...(signals.get(correlationGroupId) ?? [])].sort(),
+      riskSignalContribution: 0 as const,
+      automaticEnforcement: false as const,
+    }))
+    .sort((a, b) => a.correlationGroupId.localeCompare(b.correlationGroupId));
+}
+
 export interface SignalProvenanceStudy {
   schemaVersion: typeof SIGNAL_PROVENANCE_VERSION;
   reportType: "signal_provenance_independence_study";
