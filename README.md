@@ -36,6 +36,13 @@ Synthetic-data laboratory for developing and red-teaming a reputation and trust 
 - KYC verifies identity, not honesty. Failed KYC alone is not proof of fraud.
 - Human decisions are auditable; bans require a written reason and an appeal path.
 
+### Milestone 1.10 — Admission pathway study
+- Compare open access with recommendation/referral admission paths.
+- Separate sender attestation from provider-verifiable referral attribution.
+- Keep evaluation labels out of admission decisions; no production gate selected.
+
+See [Admission Pathways](docs/ADMISSION_PATHWAYS.md).
+
 ## Requirements
 
 - Node.js 24+
