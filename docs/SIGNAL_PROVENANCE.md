@@ -30,7 +30,11 @@ The output has separate fields:
 
 Persistence over several days does not manufacture additional independent domains. It is measured separately by `signalDays`.
 
-## Cross-account campaign context\n\n`deriveCrossAccountCampaignContext` can surface a verified correlation group spanning multiple accounts for human investigation. This is a separate, non-punitive output: its risk-signal contribution is always zero and automatic enforcement is always false. A shared verified campaign marker is investigative context, not proof that every linked account knowingly participated. Each account requires its own attributable evidence and human review before any adverse decision. Network/device/household proximity is not sufficient to create a verified correlation group.\n\n## Context-only evidence
+## Cross-account campaign context\n\n`deriveCrossAccountCampaignContext` can surface a verified correlation group spanning multiple accounts for human investigation. This is a separate, non-punitive output: its risk-signal contribution is always zero and automatic enforcement is always false. A shared verified campaign marker is investigative context, not proof that every linked account knowingly participated. Each account requires its own attributable evidence and human review before any adverse decision. Network/device/household proximity is not sufficient to create a verified correlation group.\n\n## Cross-account campaign context
+
+`deriveCrossAccountCampaignContext` can surface a verified correlation group spanning multiple accounts for human investigation. This is a separate, non-punitive output: its risk-signal contribution is always zero and automatic enforcement is always false. A shared verified campaign marker is investigative context, not proof that every linked account knowingly participated. Each account requires its own attributable evidence and human review before any adverse decision. Network/device/household proximity is not sufficient to create a verified correlation group.
+
+## Context-only evidence
 
 Shared counterparties, network proximity, component membership, small-community structure and raw activity acceleration are contextual. They do not contribute to `distinctRiskSignals` and cannot independently trigger KYC, reputation caps or enforcement.
 
