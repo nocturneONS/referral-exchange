@@ -18,6 +18,13 @@ describe("combined signal-family evaluation", () => {
     expect(repeatPair.concentrationExactMatchRate).toBe(1);
     expect(repeatPair.reciprocityExactMatchRate).toBe(1);
     expect(repeatPair.combinedExactMatchRate).toBe(1);
+    expect(report.summaries).toHaveLength(6);
+    for (const row of report.summaries.slice(3)) {
+      expect(row.temporalExactMatchRate).toBe(1);
+      expect(row.concentrationExactMatchRate).toBe(1);
+      expect(row.reciprocityExactMatchRate).toBe(1);
+      expect(row.combinedExactMatchRate).toBe(1);
+    }
     expect(report.safeguards.evaluationLabelsNeverEnterFeatureExtraction).toBe(true);
     expect(report.safeguards.noClassifierOrThreshold).toBe(true);
   });
@@ -25,6 +32,9 @@ describe("combined signal-family evaluation", () => {
     const report = runCombinedSignalEvaluation({ runId: "families-test", asOf: "2026-12-09T12:00:00.000Z", seeds: [99] });
     expect(report.pairs[0]!.differingFeatures).toContain("topCounterpartyShare");
     expect(report.pairs[0]!.differingFeatures).toContain("reciprocalPartnerShare");
+    const honestControls = report.summaries.filter(row => row.pattern.startsWith("honest_"));
+    expect(honestControls).toHaveLength(3);
+    expect(honestControls.every(row => row.combinedExactMatchRate === 1)).toBe(true);
     expect(report.interpretationLimits[0]).toContain("can be correlated");
   });
 });

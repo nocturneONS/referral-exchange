@@ -22,11 +22,21 @@ Top-counterparty share and HHI are mathematically related; they must not be coun
 
 The report compares exact matching by family and for the complete selected feature vector, plus average absolute differences for selected concentration/direction fields. No threshold or classifier is fit.
 
+## Rich honest-user counterexamples
+
+Three additional matched controls extend beyond the deliberately broad-vs-concentrated comparisons:
+
+- `honest_small_community_repeat_pair`: both labelled sides repeatedly exchange with one counterparty and alternate initiation, representing a small recurring community.
+- `honest_seasonal_return_reciprocal`: both sides have an older account, a long quiet gap, then reciprocal repeated-pair activity.
+- `honest_launch_promotion_broad`: both sides have a fresh account and a short burst distributed across four counterparties, representing an ordinary launch or promotion cohort.
+
+Each comparison holds age, exchange timestamps, exchange count, account creation cohort size, partner topology and initiation direction constant. These are intentional exact-match counterexamples: the labels differ, but the observable feature vectors do not. This makes the limitation explicit rather than implying that a more elaborate combination of the same features establishes intent.
+
 ## Interpretation
 
 When timing matches but partner structure differs, concentration and reciprocity add descriptive information in these synthetic comparisons. That does not establish fraud: legitimate small communities, repeated partnerships and reciprocal exchanges can produce the same patterns.
 
-The exact repeat-pair control is essential. If honest and attack-labelled users have the same age, timestamps, partner allocation and directionality, the available features cannot distinguish intent.
+The exact repeat-pair and richer honest controls are essential. If honest and attack-labelled users have the same age, timestamps, partner allocation and directionality, the available features cannot distinguish intent.
 
 ## Safeguards
 

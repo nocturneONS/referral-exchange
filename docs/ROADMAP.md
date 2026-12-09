@@ -34,6 +34,7 @@
 - [x] Add temporal context features for personal-baseline acceleration, return after inactivity and account-creation cohorts.
 - [x] Test temporal-signal identifiability using exact matched attack/honest event histories; document the limits of temporal-only inference.
 - [x] Compare temporal, counterparty-concentration and reciprocity feature families in matched pairs; include an honest repeated-pair counterexample and document feature correlation.
+- [x] Extend combined-signal evaluation with matched honest small-community, seasonal-return and launch-promotion histories that exactly reproduce attack-labelled observable patterns.
 
 ## Milestone 2 — Trust Engine v0.x
 - [ ] Pure TypeScript reputation and reliability modules.

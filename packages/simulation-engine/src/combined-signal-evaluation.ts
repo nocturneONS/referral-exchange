@@ -8,7 +8,7 @@ export const SIGNAL_FAMILIES = {
   counterpartyConcentration: ["uniqueCounterpartyCount", "topCounterpartyShare", "counterpartyHhi"],
   reciprocity: ["directionalPartnerCount", "reciprocalPartnerCount", "reciprocalPartnerShare"],
 } as const satisfies Record<string, readonly (keyof AccountBehaviorFeatures)[]>;
-export const COMBINED_SIGNAL_PATTERNS = ["fresh_burst_concentrated_vs_broad", "dormant_return_concentrated_vs_broad", "repeat_pair_abuse_vs_honest"] as const;
+export const COMBINED_SIGNAL_PATTERNS = ["fresh_burst_concentrated_vs_broad", "dormant_return_concentrated_vs_broad", "repeat_pair_abuse_vs_honest", "honest_small_community_repeat_pair", "honest_seasonal_return_reciprocal", "honest_launch_promotion_broad"] as const;
 export type CombinedSignalPattern = typeof COMBINED_SIGNAL_PATTERNS[number];
 type Family = keyof typeof SIGNAL_FAMILIES;
 type Value = number | boolean | null;
@@ -61,6 +61,9 @@ function makeAccount(id: string, createdAt: number): SyntheticAccount {
 function schedule(pattern: CombinedSignalPattern, now: number): number[] {
   if (pattern === "fresh_burst_concentrated_vs_broad") return [-3, -2, -1, 0].map(d => now + d * DAY);
   if (pattern === "dormant_return_concentrated_vs_broad") return [-45, -2, -1, 0].map(d => now + d * DAY);
+  if (pattern === "honest_small_community_repeat_pair") return [-28, -14, -2, -1].map(d => now + d * DAY);
+  if (pattern === "honest_seasonal_return_reciprocal") return [-60, -45, -2, -1].map(d => now + d * DAY);
+  if (pattern === "honest_launch_promotion_broad") return [-3, -2, -1, 0].map(d => now + d * DAY);
   return [-30, -15, -2, -1].map(d => now + d * DAY);
 }
 function values(row: AccountBehaviorFeatures, keys: readonly (keyof AccountBehaviorFeatures)[]): Value[] {
@@ -86,7 +89,7 @@ export function runCombinedSignalEvaluation(config: { runId: string; asOf: strin
   if (!seeds.length || seeds.some(seed => !Number.isInteger(seed))) throw new Error("Integer seeds are required");
   const pairs: CombinedSignalPair[] = [];
   for (const seed of seeds) for (const pattern of COMBINED_SIGNAL_PATTERNS) {
-    const ageDays = pattern === "fresh_burst_concentrated_vs_broad" ? 5 : pattern === "dormant_return_concentrated_vs_broad" ? 60 : 120;
+    const ageDays = pattern === "fresh_burst_concentrated_vs_broad" ? 5 : pattern === "dormant_return_concentrated_vs_broad" ? 60 : pattern === "honest_small_community_repeat_pair" ? 45 : pattern === "honest_seasonal_return_reciprocal" ? 150 : pattern === "honest_launch_promotion_broad" ? 12 : 120;
     const createdAt = now - ageDays * DAY;
     const times = schedule(pattern, now);
     const buildSide = (side: "attack" | "honest", broad: boolean) => {
@@ -100,8 +103,10 @@ export function runCombinedSignalEvaluation(config: { runId: string; asOf: strin
       });
       return { accounts, exchanges, ownerId };
     };
-    const attackSide = buildSide("attack", false);
-    const honestSide = buildSide("honest", pattern !== "repeat_pair_abuse_vs_honest");
+    const matchedHonestTopology = pattern.startsWith("honest_");
+    const matchedBroadTopology = pattern === "honest_launch_promotion_broad";
+    const attackSide = buildSide("attack", matchedHonestTopology && matchedBroadTopology);
+    const honestSide = buildSide("honest", matchedHonestTopology ? matchedBroadTopology : pattern !== "repeat_pair_abuse_vs_honest");
     const dataset = extractBehaviorFeatures([...attackSide.accounts, ...honestSide.accounts], [...attackSide.exchanges, ...honestSide.exchanges], config.asOf);
     const byId = new Map(dataset.features.map(row => [row.accountId, row]));
     const attack = byId.get(attackSide.ownerId)!;
@@ -141,7 +146,8 @@ export function runCombinedSignalEvaluation(config: { runId: string; asOf: strin
     interpretationLimits: [
       "Temporal, concentration and reciprocity are separate feature families, but columns within a family can be correlated; do not count every column as independent evidence.",
       "The first two comparisons hold account age, exchange count, timestamps and creation-cohort size constant while varying partner concentration and initiation direction.",
-      "The repeat-pair comparison gives the honest account the same repeated-partner and reciprocal history as the attack-labelled account; exact overlap is expected.",
+      "The repeat-pair comparison and the three richer honest controls deliberately give both labels the same observable partner topology and directionality; exact overlap is expected.",
+      "The small-community control repeats one partner with reciprocal initiation, the seasonal control returns after a long quiet period with reciprocal activity, and the launch-promotion control spreads a fresh burst across four partners.",
       "Promotions, small communities and ordinary recurring partnerships can produce bursts, concentrated counterparties or reciprocal exchanges.",
       "This is a synthetic identifiability experiment, not a prevalence estimate, classifier benchmark, fraud probability or validated production rule.",
       "Evaluation labels are joined only after feature extraction; no IP, device, shared-network or private-relationship inference is used.",
@@ -161,7 +167,7 @@ export function exportCombinedSignalMarkdown(report: CombinedSignalReport): stri
     "", "## Interpretation",
     "- Timing and volume match by design. The experiment asks whether partner-structure families add descriptive information beyond timing alone.",
     "- Fresh-burst and dormant-return attack-labelled accounts repeat one partner and alternate initiation; honest controls distribute the same dated exchanges across four partners.",
-    "- In the repeat-pair comparison, both sides have identical repeated-counterparty and reciprocal histories. This honest counterexample is intentional.",
+    "- The repeat-pair, small-community, seasonal-return and launch-promotion controls deliberately match the attack-labelled account’s observable topology and directionality; they test whether richer honest patterns can still be separated.
     "- Concentration columns such as top share and HHI are related; none of these features proves intent.",
     "", "## Safeguards and limitations", ...report.interpretationLimits.map(item => `- ${item}`), "",
   ].join("\n");
