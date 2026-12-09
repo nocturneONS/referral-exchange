@@ -51,9 +51,6 @@ export function recommendEnforcement(signals: ModerationSignals): EnforcementRec
   if (repeated && signals.kycState === "pending") {
     return { action: "none", reputationInfluence: "temporarily_capped", reasonCodes: [...reasonCodes, "kyc_verification_pending"], automaticBan: false, requiresHumanDecision: false };
   }
-  if (repeated && signals.kycState === "failed") {
-    return { action: "manual_review", reputationInfluence: "temporarily_capped", reasonCodes: [...reasonCodes, "verification_not_completed_review_behavioral_evidence"], automaticBan: false, requiresHumanDecision: true };
-  }
   if (repeated && signals.kycState !== "verified") {
     return { action: "request_kyc", reputationInfluence: "temporarily_capped", reasonCodes, automaticBan: false, requiresHumanDecision: false };
   }
