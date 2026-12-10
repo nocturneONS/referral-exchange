@@ -18,6 +18,7 @@ CREATE INDEX IF NOT EXISTS evidence_delivery_nonces_expiry_idx
 
 ALTER TABLE event_outbox
   ADD COLUMN IF NOT EXISTS lease_token uuid,
+  ADD COLUMN IF NOT EXISTS locked_by text,
   ADD COLUMN IF NOT EXISTS dead_lettered_at timestamptz;
 CREATE INDEX IF NOT EXISTS event_outbox_lease_idx
   ON event_outbox (locked_at) WHERE delivered_at IS NULL AND dead_lettered_at IS NULL;
