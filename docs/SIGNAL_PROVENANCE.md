@@ -13,7 +13,7 @@ distinctRiskSignals counts independent behavioral clusters. signalDays separatel
 ## Cross-account campaign context
 A verified correlation group spanning multiple subjects may be surfaced for human investigation only. Its individual risk contribution is zero and automatic enforcement is false. A shared marker is not proof that every linked account knowingly participated. Each account needs its own attributable evidence and human review. Network/device/household proximity must never create a verified group.
 
-## Event Registry integration\n\nUse `createLedgerBackedBehavioralObservation` to build behavioral observations from existing ledger event IDs. The helper resolves event IDs and evidence domains from the registry, enforces subject ownership and rejects mixed-domain input. It deliberately does not accept caller-supplied event IDs, domains or verified correlation-group metadata.\n\n## Trusted provenance requirements
+## Event Registry integration\n\nUse `createLedgerBackedBehavioralObservation` to build behavioral observations from existing ledger event IDs. The helper resolves event IDs and evidence domains from the registry, enforces subject ownership and rejects mixed-domain input. It deliberately does not accept caller-supplied event IDs, domains or verified correlation-group metadata. Runtime validation also rejects malformed arrays and invalid evidence-domain/kind values before aggregation.\n\n## Trusted provenance requirements
 - Domain assignments, source-event IDs, lineage and correlation-group IDs must come from trusted server-side ingestion.
 - Event IDs identify immutable underlying events consistently across derived features.
 - Correlation groups require attributable underlying actions or campaign records, not proximity alone.
