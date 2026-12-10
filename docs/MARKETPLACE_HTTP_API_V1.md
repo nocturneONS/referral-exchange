@@ -31,22 +31,23 @@ claims. Production deployment must fail closed if no real verifier is configured
 
 ## Routes
 
-All routes use `POST`, bearer authentication, `Content-Type: application/json` and an
-`Idempotency-Key` header.
+Command routes use `POST`, bearer authentication, `Content-Type: application/json` and an
+`Idempotency-Key` header. Read routes use `GET`; public offer discovery needs no login, while
+exchange history is scoped to the verified account.
 
 | Route | Purpose | Body |
 |---|---|---|
 | `GET /v1/offers?programId=&limit=&offset=` | Browse active offers (public fields only) | Query parameters; default limit 20, maximum 50 |
 | `GET /v1/me/exchanges?limit=&offset=` | Read the authenticated account’s exchanges | Bearer authentication; default limit 20, maximum 50 |
 | `POST /v1/offers` | Create a draft offer | `programId`, `title`, optional `description`, `rewardSummary`, `referralUrlCiphertext`, `referralCodeCiphertext`, `encryptionKeyRef` |
-| `/v1/offers/:offerId/publish` | Publish an owned draft/paused offer | `{}` |
-| `/v1/offers/:offerId/pause` | Pause an owned active offer | `{}` |
-| `/v1/offers/:offerId/close` | Permanently close an owned draft/active/paused offer | `{}` |
-| `/v1/offers/:offerId/exchanges` | Request an exchange for an active offer | `{}` |
-| `/v1/exchanges/:exchangeId/accept` | Offer owner accepts request | `{}` |
-| `/v1/exchanges/:exchangeId/start` | Participant starts accepted exchange | `{}` |
-| `/v1/exchanges/:exchangeId/cancel` | Participant cancels an allowed open state | `{}` |
-| `/v1/exchanges/:exchangeId/dispute` | Participant disputes an in-progress/completed exchange | `{}` |
+| `POST /v1/offers/:offerId/publish` | Publish an owned draft/paused offer | `{}` |
+| `POST /v1/offers/:offerId/pause` | Pause an owned active offer | `{}` |
+| `POST /v1/offers/:offerId/close` | Permanently close an owned draft/active/paused offer | `{}` |
+| `POST /v1/offers/:offerId/exchanges` | Request an exchange for an active offer | `{}` |
+| `POST /v1/exchanges/:exchangeId/accept` | Offer owner accepts request | `{}` |
+| `POST /v1/exchanges/:exchangeId/start` | Participant starts accepted exchange | `{}` |
+| `POST /v1/exchanges/:exchangeId/cancel` | Participant cancels an allowed open state | `{}` |
+| `POST /v1/exchanges/:exchangeId/dispute` | Participant disputes an in-progress/completed exchange | `{}` |
 
 Ciphertext fields must contain canonical base64 encoding of non-empty ciphertext bytes.
 The application encryption layer and KMS/envelope-encryption integration remain outside this
@@ -69,8 +70,7 @@ authorization headers, request secrets or ciphertext.
    origin policy and structured redacted logs.
 3. Add application database roles and grants for marketplace tables; current least-privilege
    SQL tests cover ledger/nonce/outbox adapters, not the marketplace service role.
-4. Add offer edit/pause/close and encrypted-secret rotation commands.
+4. Add offer editing, encrypted-secret rotation and richer cursor pagination.
 5. Add provider callback ingress with source-specific signature verification, nonce/replay
    protection, secret-manager lookup and trusted event normalization.
-6. Add read/query endpoints with explicit public-field allow-lists and pagination.
-7. Add deployment, integration, abuse and privacy/retention reviews before public exposure.
+6. Add deployment, integration, abuse and privacy/retention reviews before public exposure.
