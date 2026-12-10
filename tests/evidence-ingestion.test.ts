@@ -13,7 +13,7 @@ function setup() {
       return { sourceRecordId: row.externalId, eventType: "exchange.completed", eventVersion: 1, occurredAt: row.occurredAt,
         subjectReference: row.accountRef, canonicalEvidence: { amount: row.amount, currency: "EUR" } };
     } }),
-    subjectResolver: { resolve: (sourceId, reference) => sourceId === "provider-a" && reference === "external-account-7" ? "account-7" : null },
+    subjectResolver: { resolve: (sourceId, reference) => ["provider-a", "provider-b"].includes(sourceId) && reference === "external-account-7" ? "account-7" : null },
   };
   return { registry, dependencies };
 }
