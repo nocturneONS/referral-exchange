@@ -44,13 +44,13 @@ The database stamps lifecycle timestamps when a transition is accepted. Invalid 
 ## Implementation status
 
 - `migrations/004_marketplace_commands.sql` adds per-actor command idempotency and tightens provider attribution evidence checks, including source-ID and event-type matching plus allowed attribution status transitions.
-- `PostgresMarketplaceService` implements transactional offer creation/publication and exchange request/accept/start/cancel/dispute actions. A provider verification event is required to complete an exchange; a self-reported completion is not enough.
+- `PostgresMarketplaceService` implements idempotent account provisioning from a verified provider subject, transactional offer creation/publication and exchange request/accept/start/cancel/dispute actions. A provider verification event is required to complete an exchange; a self-reported completion is not enough.
 - Each successful command writes its domain projection, append-only ledger event and outbox record in the same transaction. Failed commands roll back all three.
 - Referral URLs/codes are supplied to the service only as ciphertext (`Buffer`) plus a key reference. Encryption and key management remain the responsibility of an application-side KMS/envelope-encryption adapter.
 
 ## Remaining implementation steps
 
-1. Add server-side account provisioning from a verified authentication-provider subject and application authorization roles.
+1. Integrate the provisioning method with a real authentication provider and ensure only verified server-side claims can call it; add application authorization roles.
 2. Add offer edit/pause/close and encrypted-secret rotation services.
 3. Implement authenticated provider callback ingress, source secret management and replay-protected mapping to provider evidence events.
 4. Add outbox consumer, retry monitoring and dead-letter operations.
