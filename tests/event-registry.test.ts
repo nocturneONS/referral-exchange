@@ -28,6 +28,14 @@ describe("append-only event registry reference model", () => {
     const store = registry(); store.ingest(input());
     expect(() => store.ingest(input({ idempotencyKey: "new-key", payloadDigest: "sha256:other" }))).toThrow(/conflicting content/);
   });
+  it("scopes deduplication to authenticated source identity, not only source category", () => {
+    const store = registry();
+    const first = store.ingest(input({ sourceId: "provider-a" }));
+    const second = store.ingest(input({ sourceId: "provider-b" }));
+    expect(first.inserted).toBe(true);
+    expect(second.inserted).toBe(true);
+    expect(store.size).toBe(2);
+  });
   it("rejects unknown event versions and unknown lineage references", () => {
     const store = registry();
     expect(() => store.ingest(input({ eventType: "exchange.completed", eventVersion: 9 }))).toThrow(/Unknown event type/);
