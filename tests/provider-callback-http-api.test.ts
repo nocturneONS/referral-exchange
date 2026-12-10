@@ -51,7 +51,7 @@ function setup(maxBodyBytes?: number) {
 
 function request(body = rawBody, nonce = "nonce-0001", deliveryId = "delivery-0001", signedBody = body) {
   const signature = createHmac("sha256", secret)
-    .update(timestamp + "\n" + nonce + "\n" + deliveryId + "\n" + body).digest("hex");
+    .update(timestamp + "\n" + nonce + "\n" + deliveryId + "\n" + signedBody).digest("hex");
   return new Request("https://example.test/v1/provider-callbacks", {
     method: "POST",
     headers: {
