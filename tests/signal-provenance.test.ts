@@ -76,7 +76,7 @@ describe("provenance-aware independent risk evidence", () => {
       id: "bad", subjectId: "account-a", eventIds: "not-an-array" as unknown as string[], observedAt: "2026-12-01T00:00:00Z",
     })).toThrow(/valid ledger event ID/);
     expect(() => createLedgerBackedBehavioralObservation(registry, {
-      id: "bad", subjectId: "account-a", eventIds: [], observedAt: "2026-12-01T00:00:00Z", derivedFromSignalIds: "not-an-array" as unknown as string[],
+      id: "bad", subjectId: "account-a", eventIds: ["event-1"], observedAt: "2026-12-01T00:00:00Z", derivedFromSignalIds: "not-an-array" as unknown as string[],
     })).toThrow(/derivedFromSignalIds/);
   });
   it("exposes deduplicated counts for the moderation policy boundary", () => {
