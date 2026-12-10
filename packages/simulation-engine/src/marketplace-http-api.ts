@@ -1,6 +1,9 @@
 import type { PostgresMarketplaceService } from "./postgres-marketplace-service.js";
 
-import type { MarketplaceAuthenticator } from "./marketplace-authenticator.js";
+import type {
+  MarketplaceAuthenticator,
+  VerifiedMarketplaceIdentity,
+} from "./marketplace-authenticator.js";
 
 type MarketplaceCommands = Pick<
   PostgresMarketplaceService,
