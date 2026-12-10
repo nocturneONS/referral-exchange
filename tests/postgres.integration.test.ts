@@ -11,10 +11,13 @@ import type { PgPool } from "../packages/simulation-engine/src/postgres-event-st
 
 const connectionString = process.env.DATABASE_URL;
 const runtimeRoleName = `referral_exchange_runtime_test_${randomUUID().replaceAll('-', '')}`;
+const marketplaceRoleName = `referral_exchange_marketplace_test_${randomUUID().replaceAll('-', '')}`;
 const integration = Boolean(connectionString);
 const pool = integration ? new Pool({ connectionString, max: 12 }) : null;
 let limitedPool: Pool | null = null;
 let limitedPg: PgPool | undefined;
+let marketplacePool: Pool | null = null;
+let marketplacePg: PgPool | undefined;
 const pg = pool as unknown as PgPool;
 const describeIfDatabase = integration ? describe.sequential : describe.skip;
 
@@ -92,32 +95,34 @@ beforeAll(async () => {
   await pool.query(`GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO ${runtimeRoleName}`);
   await pool.query(`GRANT SELECT, INSERT, UPDATE (delivery_id, request_fingerprint, first_seen_at, expires_at) ON evidence_delivery_nonces TO ${runtimeRoleName}`);
 
-  // Marketplace API grants are column-scoped. Referral ciphertext is insert-only;
-  // the runtime principal can never read or rotate stored referral secrets.
+  // A second principal proves the Marketplace API contract without inheriting
+  // the broader ingestion/nonce/outbox-worker permissions of runtimeRoleName.
+  await pool.query(`CREATE ROLE ${marketplaceRoleName} LOGIN PASSWORD 'integration-marketplace-only-secret'`);
+  await pool.query(`GRANT USAGE ON SCHEMA public TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (account_id, account_status, auth_provider, auth_subject_id, handle_normalized),
-    INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${runtimeRoleName}`);
-  await pool.query(`GRANT SELECT (program_id, program_status, program_name, provider_key) ON referral_programs TO ${runtimeRoleName}`);
+    INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (program_id, program_status, program_name, provider_key) ON referral_programs TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (offer_id, owner_account_id, program_id, offer_status, title, description, reward_summary,
     created_at, published_at, has_referral_secret),
     INSERT (owner_account_id, program_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
     UPDATE (title, description, reward_summary, offer_status, published_at, closed_at, updated_at)
-    ON referral_offers TO ${runtimeRoleName}`);
+    ON referral_offers TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (exchange_id, offer_id, owner_account_id, requester_account_id, exchange_status, created_at, updated_at),
     INSERT (offer_id, owner_account_id, requester_account_id), UPDATE (exchange_status)
-    ON exchanges TO ${runtimeRoleName}`);
+    ON exchanges TO ${marketplaceRoleName}`);
   await pool.query(`GRANT INSERT (exchange_id, beneficiary_account_id, program_id, provider_key, provider_reference,
-    provider_source_id, evidence_event_id, attribution_status, verified_at) ON referral_attributions TO ${runtimeRoleName}`);
+    provider_source_id, evidence_event_id, attribution_status, verified_at) ON referral_attributions TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (actor_account_id, idempotency_key, request_fingerprint, command_type, result_entity_type, result_entity_id),
     INSERT (actor_account_id, idempotency_key, command_type, request_fingerprint, result_entity_type),
-    UPDATE (result_entity_id) ON marketplace_command_idempotency TO ${runtimeRoleName}`);
-  await pool.query(`GRANT SELECT (event_type, event_version, evidence_domain, active) ON event_type_registry TO ${runtimeRoleName}`);
-  await pool.query(`GRANT SELECT (source_id, source_type, active) ON evidence_source_registry TO ${runtimeRoleName}`);
-  await pool.query(`GRANT SELECT (source_id, event_type, event_version) ON evidence_source_event_permissions TO ${runtimeRoleName}`);
+    UPDATE (result_entity_id) ON marketplace_command_idempotency TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (event_type, event_version, evidence_domain, active) ON event_type_registry TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (source_id, source_type, active) ON evidence_source_registry TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (source_id, event_type, event_version) ON evidence_source_event_permissions TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (event_id, source_id, idempotency_key, source_record_id, content_fingerprint, subject_id, evidence_domain, event_type, source),
     INSERT (subject_id, actor_id, event_type, event_version, evidence_domain, source, source_id, source_record_id,
       idempotency_key, content_fingerprint, payload_digest, occurred_at, schema_version)
-    ON event_ledger TO ${runtimeRoleName}`);
-  await pool.query(`GRANT INSERT (event_id, topic, payload) ON event_outbox TO ${runtimeRoleName}`);
+    ON event_ledger TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT INSERT (event_id, topic, payload) ON event_outbox TO ${marketplaceRoleName}`);
   await pool.query(`GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO ${runtimeRoleName}`);
 
   const runtimeUrl = new URL(connectionString!);
@@ -125,6 +130,12 @@ beforeAll(async () => {
   runtimeUrl.password = "integration-only-secret";
   limitedPool = new Pool({ connectionString: runtimeUrl.toString(), max: 6 });
   limitedPg = limitedPool as unknown as PgPool;
+
+  const marketplaceUrl = new URL(connectionString!);
+  marketplaceUrl.username = marketplaceRoleName;
+  marketplaceUrl.password = "integration-marketplace-only-secret";
+  marketplacePool = new Pool({ connectionString: marketplaceUrl.toString(), max: 6 });
+  marketplacePg = marketplacePool as unknown as PgPool;
 }, 30_000);
 
 describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and outbox", () => {
@@ -447,7 +458,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       "account.created", "referral_offer.created", "referral_offer.published",
       "exchange.requested", "exchange.accepted", "exchange.started", "exchange.completed",
     ]);
-    const service = new PostgresMarketplaceService({ pool: limitedPg!, platformSourceId: platformSource });
+    const service = new PostgresMarketplaceService({ pool: marketplacePg!, platformSourceId: platformSource });
     const owner = await service.provisionAccount({
       authProvider: "limited-market-test", verifiedSubjectId: "owner-" + suffix,
       handle: "limited_owner_" + suffix, displayName: "Limited owner",
@@ -503,7 +514,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     expect(exchanges.find(exchange => exchange.exchangeId === exchangeId)?.exchangeStatus).toBe("completed");
 
     const assertDenied = async (sql: string, values: unknown[] = []) => {
-      const client = await limitedPool!.connect();
+      const client = await marketplacePool!.connect();
       try { await expect(client.query(sql, values)).rejects.toThrow(/permission denied/); }
       finally { client.release(); }
     };
@@ -516,15 +527,17 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
 });
 
 afterAll(async () => {
+  await marketplacePool?.end();
   await limitedPool?.end();
   if (pool) {
-    try {
-      await pool.query(`DROP OWNED BY ${runtimeRoleName}`);
-      await pool.query(`DROP ROLE ${runtimeRoleName}`);
-    } catch (error) {
-      // Hosted PostgreSQL may restrict cleanup of a role created by the project owner.
-      // A unique role name avoids collisions on the next disposable integration run.
-      console.warn("Could not remove temporary least-privilege test role:", error instanceof Error ? error.message : "unknown cleanup error");
+    for (const roleName of [runtimeRoleName, marketplaceRoleName]) {
+      try {
+        await pool.query(`DROP OWNED BY ${roleName}`);
+        await pool.query(`DROP ROLE ${roleName}`);
+      } catch (error) {
+        // Hosted PostgreSQL may restrict cleanup of a role created by the project owner.
+        console.warn("Could not remove temporary least-privilege test role:", error instanceof Error ? error.message : "unknown cleanup error");
+      }
     }
     await pool.end();
   }
