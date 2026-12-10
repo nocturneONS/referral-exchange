@@ -2,7 +2,7 @@
 
 ## Status
 
-The repository now contains a PostgreSQL migration and a driver-agnostic TypeScript store that accepts a pg-compatible pool. This is a persistence implementation and executable contract, but it has **not** been applied to a live database. No connection string, secrets, production account schema or database environment was supplied. HMAC-SHA256 authentication, PostgreSQL nonce claims and an Outbox worker now exist as reference implementations. They have not been connected to a live HTTP ingress, secret manager, PostgreSQL deployment or downstream consumer.
+The repository now contains a PostgreSQL migration and a driver-agnostic TypeScript store that accepts a pg-compatible pool. This is a persistence implementation and executable contract. CI now applies both migrations to an ephemeral PostgreSQL 17 service and runs real SQL/concurrency integration tests. It has **not** been applied to a live application database. No production connection string, provider secrets, production account schema or deployment database was supplied. HMAC-SHA256 authentication, PostgreSQL nonce claims and an Outbox worker now exist as reference implementations. The nonce store, event store and worker are exercised against PostgreSQL 17 in CI; they have not been connected to a live HTTP ingress, secret manager, production PostgreSQL deployment or downstream consumer.
 
 ## Components
 
@@ -38,7 +38,8 @@ The migration includes a source registry with source type, active state, authent
 
 ## Operational requirements before production
 
-- Apply migrations to a disposable PostgreSQL instance and run real integration tests for concurrent duplicate requests, nonce conflicts, transaction rollback, lineage ownership, competing outbox workers, lease expiry and retry.
+- [x] Apply migrations in CI to ephemeral PostgreSQL 17 and test concurrent duplicate ingestion, nonce conflicts, cross-subject lineage rollback, competing outbox workers, lease expiry, retry and dead-letter.
+- [ ] Repeat the integration suite against the selected deployment's PostgreSQL version and configuration.
 - Choose actual database roles and grant ingestion only SELECT/INSERT on ledger tables, with narrowly scoped registry access. Migration intentionally does not create role grants.
 - Wire the Outbox worker to a real idempotent consumer and monitor retry/dead-letter rates.
 - Add source registry administration and secret rotation.
