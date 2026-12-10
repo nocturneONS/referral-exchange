@@ -62,7 +62,9 @@ export function evaluateTrust(
   }
   const evaluatedAt = parseTimestamp(input.evaluatedAt, "evaluatedAt");
   if (!Array.isArray(input.behavioralSignals)) throw new Error("behavioralSignals must be an array");
+  if (!["not_requested", "pending", "verified", "failed", "unavailable"].includes(input.kycState)) throw new Error("Invalid KYC state");
   const behavioral = input.behavioralSignals.map(signal => {
+    if (!signal || typeof signal !== "object") throw new Error("Behavioral signal input must be an object");
     if (signal.subjectId !== input.subjectId) throw new Error("Behavioral signal subject does not match evaluated subject");
     const observation = createLedgerBackedBehavioralObservation(registry, signal);
     if (parseTimestamp(observation.observedAt, "signal observedAt") > evaluatedAt) {
