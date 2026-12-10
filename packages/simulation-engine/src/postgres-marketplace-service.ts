@@ -14,6 +14,10 @@ export interface CreateOfferInput {
   title: string;
   description?: string;
   rewardSummary?: string;
+  /** Ciphertext produced by the application encryption layer; plaintext is never accepted. */
+  referralUrlCiphertext?: Buffer;
+  referralCodeCiphertext?: Buffer;
+  encryptionKeyRef?: string;
 }
 
 export interface MarketplaceCommandInput {
@@ -153,6 +157,8 @@ export class PostgresMarketplaceService {
         inTransaction = false;
         return record.result_entity_id;
       }
+      const actor = await client.query("SELECT 1 FROM accounts WHERE account_id = $1::uuid AND account_status = 'active'", [actorAccountId]);
+      if (actor.rows.length !== 1) throw new Error("An active account is required to perform marketplace commands");
       if (inserted.rowCount === 0) throw new Error("Marketplace command is incomplete; manual integrity review required");
 
       const result = await operation(client);
@@ -185,23 +191,30 @@ export class PostgresMarketplaceService {
     if ((input.description?.length ?? 0) > 4000 || (input.rewardSummary?.length ?? 0) > 500) {
       throw new Error("Offer description or reward summary exceeds its maximum length");
     }
+    if ((input.referralUrlCiphertext || input.referralCodeCiphertext) && !input.encryptionKeyRef?.trim()) {
+      throw new Error("encryptionKeyRef is required when encrypted referral data is supplied");
+    }
+    if (input.encryptionKeyRef && !input.referralUrlCiphertext && !input.referralCodeCiphertext) {
+      throw new Error("encryptionKeyRef cannot be supplied without encrypted referral data");
+    }
     return this.command(input.actorAccountId, input.idempotencyKey, "create_offer", "offer", {
       programId: input.programId, title: input.title.trim(), description: input.description ?? "",
-      rewardSummary: input.rewardSummary ?? "",
+      rewardSummary: input.rewardSummary ?? "", referralUrlCiphertext: input.referralUrlCiphertext ?? null,
+      referralCodeCiphertext: input.referralCodeCiphertext ?? null, encryptionKeyRef: input.encryptionKeyRef ?? null,
     }, async client => {
       const result = await client.query<{ offer_id: string }>(
-        `INSERT INTO referral_offers (owner_account_id, program_id, title, description, reward_summary)
-         SELECT a.account_id, p.program_id, $3, $4, $5
+        `INSERT INTO referral_offers (owner_account_id, program_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref)
+         SELECT a.account_id, p.program_id, $3, $4, $5, $6, $7, $8
          FROM accounts a CROSS JOIN referral_programs p
          WHERE a.account_id = $1::uuid AND a.account_status = 'active'
            AND p.program_id = $2::uuid AND p.program_status = 'active'
          RETURNING offer_id`,
-        [input.actorAccountId, input.programId, input.title.trim(), input.description ?? "", input.rewardSummary ?? ""],
+        [input.actorAccountId, input.programId, input.title.trim(), input.description ?? "", input.rewardSummary ?? "", input.referralUrlCiphertext ?? null, input.referralCodeCiphertext ?? null, input.encryptionKeyRef ?? null],
       );
       if (!result.rows[0]) throw new Error("Active account and active referral program are required");
       return { id: result.rows[0].offer_id, event: {
         subjectId: input.actorAccountId, actorId: input.actorAccountId,
-        eventType: "referral_offer.created", details: { offerId: result.rows[0].offer_id, programId: input.programId },
+        eventType: "referral_offer.created", details: { offerId: result.rows[0].offer_id, programId: input.programId, hasEncryptedReferralSecret: Boolean(input.referralUrlCiphertext || input.referralCodeCiphertext) },
       } };
     });
   }
@@ -211,10 +224,13 @@ export class PostgresMarketplaceService {
     return this.command(input.actorAccountId, input.idempotencyKey, "publish_offer", "offer",
       { offerId: input.entityId }, async client => {
         const result = await client.query<{ owner_account_id: string }>(
-          `UPDATE referral_offers SET offer_status = 'active', published_at = COALESCE(published_at, clock_timestamp()),
+          `UPDATE referral_offers o SET offer_status = 'active', published_at = COALESCE(published_at, clock_timestamp()),
              updated_at = clock_timestamp()
-           WHERE offer_id = $1::uuid AND owner_account_id = $2::uuid
-             AND offer_status IN ('draft', 'paused')
+           FROM referral_programs p
+           WHERE o.offer_id = $1::uuid AND o.owner_account_id = $2::uuid
+             AND o.program_id = p.program_id AND p.program_status = 'active'
+             AND (o.referral_url_ciphertext IS NOT NULL OR o.referral_code_ciphertext IS NOT NULL)
+             AND o.offer_status IN ('draft', 'paused')
            RETURNING owner_account_id`,
           [input.entityId, input.actorAccountId],
         );
