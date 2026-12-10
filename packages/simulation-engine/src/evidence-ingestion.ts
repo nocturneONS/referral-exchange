@@ -8,6 +8,7 @@ export interface AuthenticatedEvidenceSource {
 }
 /** Must be implemented by trusted server code (HMAC/mTLS/platform identity); never read identity from payload. */
 export interface EvidenceSourceAuthenticator { authenticate(request: EvidenceDeliveryRequest): AuthenticatedEvidenceSource | null }
+export interface AsyncEvidenceSourceAuthenticator { authenticate(request: EvidenceDeliveryRequest): Promise<AuthenticatedEvidenceSource | null> }
 export interface NormalizedSourceEvidence {
   sourceRecordId: string; eventType: string; eventVersion: number; occurredAt: string;
   subjectReference: string; actorId?: string; derivedFromEventIds?: string[]; correctsEventId?: string;
@@ -45,7 +46,7 @@ function prepareAuthenticatedEvidence(
 ): { source: AuthenticatedEvidenceSource; input: EventIngestionInput; payloadDigest: string } {
   if (!dependencies || !request || typeof request !== "object") throw new Error("Ingestion dependencies and request are required");
   required(request.deliveryId, "deliveryId"); required(request.credential, "credential");
-  const source = dependencies.authenticator.authenticate(request);
+  const source = authenticatedSource ?? dependencies.authenticator.authenticate(request);
   if (!source || source.active !== true) throw new Error("Evidence source is not authenticated or active");
   required(source.sourceId, "authenticated sourceId");
   if (!["platform", "provider", "moderator", "migration"].includes(source.source)) throw new Error("Authenticated source has an invalid source type");
