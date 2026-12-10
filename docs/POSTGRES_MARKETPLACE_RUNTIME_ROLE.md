@@ -96,8 +96,8 @@ verification is insert-only in the current service contract.
 
 ## Integration proof
 
-The PostgreSQL integration suite creates a disposable non-owner login role with
-the same grants and exercises:
+The PostgreSQL integration suite creates a separate disposable non-owner login
+principal for the Marketplace API (without inheriting worker grants) and exercises:
 - account provisioning and platform event append;
 - offer create, metadata update and publish;
 - exchange request, accept and start;
