@@ -33,7 +33,7 @@ function requiredClaimString(payload: JWTPayload, key: "sub"): string {
 
 function safeText(value: unknown, fallback: string, maxLength: number): string {
   if (typeof value !== "string") return fallback;
-  const normalized = value.replace(/[\\u0000-\\u001f\\u007f]/g, "").trim();
+  const normalized = value.replace(/[\u0000-\u001f\u007f]/g, "").trim();
   return normalized ? normalized.slice(0, maxLength) : fallback;
 }
 
@@ -41,7 +41,7 @@ function createStableHandle(payload: JWTPayload, subjectId: string): string {
   const email = typeof payload.email === "string" ? payload.email : "";
   const emailLocalPart = email.includes("@") ? email.slice(0, email.indexOf("@")) : "";
   const preferred = safeText(
-    payload.preferred_username ?? payload.username ?? emailLocalPart ?? payload.name,
+    payload.preferred_username ?? payload.username ?? (emailLocalPart || payload.name),
     "member",
     80,
   );
@@ -91,7 +91,7 @@ export function createNeonBetterAuthAuthenticator(
 
   return {
     async verifyAuthorizationHeader(value: string): Promise<VerifiedMarketplaceIdentity> {
-      const match = /^Bearer ([A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+)$/i.exec(value.trim());
+      const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(value.trim());
       if (!match) throw new Error("Invalid bearer token");
 
       const { payload, protectedHeader } = await jwtVerify(match[1], jwks, {
