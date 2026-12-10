@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import type { EventIngestionInput, EventRegistry, EventSource, IngestResult } from "./event-registry.js";
-export const EVIDENCE_INGESTION_VERSION = "0.1.0" as const;
+export const EVIDENCE_INGESTION_VERSION = "0.2.0" as const;
 export interface EvidenceDeliveryRequest { credential: string; payload: unknown; deliveryId: string }
 export interface AuthenticatedEvidenceSource {
   sourceId: string; source: EventSource; active: boolean;
@@ -19,6 +19,9 @@ export interface EvidenceIngestionDependencies {
   registry: Pick<EventRegistry, "ingest">; authenticator: EvidenceSourceAuthenticator;
   normalizerFor(sourceId: string): EvidenceSourceNormalizer | null; subjectResolver: EvidenceSubjectResolver;
 }
+export interface AsyncEvidenceIngestionDependencies extends Omit<EvidenceIngestionDependencies, "registry"> {
+  registry: { ingest(input: EventIngestionInput): Promise<IngestResult> };
+}
 export interface EvidenceIngestionResult { sourceId: string; source: EventSource; result: IngestResult; payloadDigest: string }
 function required(value: unknown, field: string): asserts value is string {
   if (typeof value !== "string" || !value.trim()) throw new Error(field + " is required");
@@ -36,9 +39,10 @@ function validateCanonicalEvidence(value: unknown): asserts value is Record<stri
     if (!(item === null || typeof item === "string" || typeof item === "boolean" || (typeof item === "number" && Number.isFinite(item)))) throw new Error("canonicalEvidence contains an unsupported value");
   }
 }
-/** Authentication, normalization and identity mapping are injected trusted services.
- * Client payloads cannot choose source, subjectId or verification status. */
-export function ingestAuthenticatedEvidence(dependencies: EvidenceIngestionDependencies, request: EvidenceDeliveryRequest): EvidenceIngestionResult {
+function prepareAuthenticatedEvidence(
+  dependencies: Omit<EvidenceIngestionDependencies, "registry">,
+  request: EvidenceDeliveryRequest,
+): { source: AuthenticatedEvidenceSource; input: EventIngestionInput; payloadDigest: string } {
   if (!dependencies || !request || typeof request !== "object") throw new Error("Ingestion dependencies and request are required");
   required(request.deliveryId, "deliveryId"); required(request.credential, "credential");
   const source = dependencies.authenticator.authenticate(request);
@@ -55,13 +59,14 @@ export function ingestAuthenticatedEvidence(dependencies: EvidenceIngestionDepen
   if (!source.allowedEventTypes.some(item => item.eventType === normalized.eventType && item.eventVersion === normalized.eventVersion)) throw new Error("Authenticated source is not allowed to emit this event type/version");
   validateCanonicalEvidence(normalized.canonicalEvidence);
   if (normalized.derivedFromEventIds !== undefined && (!Array.isArray(normalized.derivedFromEventIds) || normalized.derivedFromEventIds.some(id => typeof id !== "string" || !id.trim()))) throw new Error("derivedFromEventIds must contain nonblank event IDs");
+  if (normalized.actorId !== undefined) required(normalized.actorId, "actorId");
+  if (normalized.correctsEventId !== undefined) required(normalized.correctsEventId, "correctsEventId");
   const subjectId = dependencies.subjectResolver.resolve(source.sourceId, normalized.subjectReference);
   required(subjectId, "resolved subjectId");
   const payloadDigest = "sha256:" + createHash("sha256").update(canonicalJson({
     eventType: normalized.eventType, eventVersion: normalized.eventVersion, occurredAt: normalized.occurredAt,
     subjectReference: normalized.subjectReference, canonicalEvidence: normalized.canonicalEvidence,
   })).digest("hex");
-  // EventRegistry uniqueness is currently scoped by EventSource, so namespace keys by authenticated sourceId.
   const input: EventIngestionInput = {
     subjectId, ...(normalized.actorId ? { actorId: normalized.actorId } : {}),
     eventType: normalized.eventType, eventVersion: normalized.eventVersion, occurredAt: normalized.occurredAt,
@@ -70,5 +75,16 @@ export function ingestAuthenticatedEvidence(dependencies: EvidenceIngestionDepen
     ...(normalized.derivedFromEventIds ? { derivedFromEventIds: [...normalized.derivedFromEventIds] } : {}),
     ...(normalized.correctsEventId ? { correctsEventId: normalized.correctsEventId } : {}),
   };
-  return { sourceId: source.sourceId, source: source.source, result: dependencies.registry.ingest(input), payloadDigest };
+  return { source, input, payloadDigest };
+}
+/** Synchronous variant for the in-memory EventRegistry reference model. */
+export function ingestAuthenticatedEvidence(dependencies: EvidenceIngestionDependencies, request: EvidenceDeliveryRequest): EvidenceIngestionResult {
+  const prepared = prepareAuthenticatedEvidence(dependencies, request);
+  return { sourceId: prepared.source.sourceId, source: prepared.source.source, result: dependencies.registry.ingest(prepared.input), payloadDigest: prepared.payloadDigest };
+}
+/** Durable variant; accepts PostgresEventStore or another asynchronous EventRegistry-compatible sink. */
+export async function ingestAuthenticatedEvidenceAsync(dependencies: AsyncEvidenceIngestionDependencies, request: EvidenceDeliveryRequest): Promise<EvidenceIngestionResult> {
+  const prepared = prepareAuthenticatedEvidence(dependencies, request);
+  const result = await dependencies.registry.ingest(prepared.input);
+  return { sourceId: prepared.source.sourceId, source: prepared.source.source, result, payloadDigest: prepared.payloadDigest };
 }
