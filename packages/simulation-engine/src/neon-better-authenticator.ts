@@ -17,7 +17,7 @@ export interface NeonBetterAuthOptions {
   /** Expected audience. Keep this equal to the configured API audience. */
   audience: string;
   /** Optional verifier injection for deterministic cryptographic tests. */
-  jwks?: ReturnType<typeof createRemoteJWKSet>;
+  jwks?: Parameters<typeof jwtVerify>[1];
 }
 
 const ALLOWED_ALGORITHMS = ["EdDSA", "ES256", "RS256"] as const;
