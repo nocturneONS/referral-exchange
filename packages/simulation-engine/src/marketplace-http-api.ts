@@ -22,6 +22,8 @@ type MarketplaceCommands = Pick<
   | "publishOffer"
   | "pauseOffer"
   | "closeOffer"
+  | "listActiveOffers"
+  | "listMyExchanges"
   | "requestExchange"
   | "acceptExchange"
   | "startExchange"
@@ -142,9 +144,52 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
 
   return async (request: Request): Promise<Response> => {
     try {
-      if (request.method !== "POST") return json(405, { error: "Method not allowed" });
       const url = new URL(request.url);
       const path = url.pathname.replace(/\/$/, "") || "/";
+      if (request.method === "GET" && path === "/v1/offers") {
+        const parsePage = (name: string, fallback: number, max: number): number => {
+          const raw = url.searchParams.get(name);
+          if (raw === null) return fallback;
+          if (!/^\\d+$/.test(raw)) throw new HttpError(400, `${name} must be a non-negative integer`);
+          const value = Number(raw);
+          if (!Number.isSafeInteger(value) || value > max) throw new HttpError(400, `${name} is outside the allowed range`);
+          return value;
+        };
+        const programId = url.searchParams.get("programId") ?? undefined;
+        const offers = await options.service.listActiveOffers({
+          ...(programId ? { programId } : {}),
+          limit: parsePage("limit", 20, 50),
+          offset: parsePage("offset", 0, 10_000),
+        });
+        return json(200, { data: { offers } });
+      }
+      if (request.method === "GET" && path === "/v1/me/exchanges") {
+        const authHeader = request.headers.get("authorization");
+        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        let identity: VerifiedMarketplaceIdentity;
+        try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
+        catch { throw new HttpError(401, "Authentication failed"); }
+        if (!identity || !identity.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
+          throw new HttpError(401, "Authentication did not provide a verified account identity");
+        }
+        const accountId = await options.service.provisionAccount({
+          authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
+          handle: identity.handle, displayName: identity.displayName,
+        });
+        const parsePage = (name: string, fallback: number, max: number): number => {
+          const raw = url.searchParams.get(name);
+          if (raw === null) return fallback;
+          if (!/^\\d+$/.test(raw)) throw new HttpError(400, `${name} must be a non-negative integer`);
+          const value = Number(raw);
+          if (!Number.isSafeInteger(value) || value > max) throw new HttpError(400, `${name} is outside the allowed range`);
+          return value;
+        };
+        const exchanges = await options.service.listMyExchanges({
+          accountId, limit: parsePage("limit", 20, 50), offset: parsePage("offset", 0, 10_000),
+        });
+        return json(200, { data: { exchanges } });
+      }
+      if (request.method !== "POST") return json(405, { error: "Method not allowed" });
       const authHeader = request.headers.get("authorization");
       if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
 
