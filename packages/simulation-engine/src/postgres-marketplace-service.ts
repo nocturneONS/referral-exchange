@@ -1,0 +1,344 @@
+import { createHash, randomUUID } from "node:crypto";
+import type { PgClient, PgPool } from "./postgres-event-store.js";
+
+export interface MarketplaceServiceOptions {
+  pool: PgPool;
+  /** Pre-provisioned platform source with explicit event-type permissions. */
+  platformSourceId: string;
+}
+
+export interface CreateOfferInput {
+  actorAccountId: string;
+  idempotencyKey: string;
+  programId: string;
+  title: string;
+  description?: string;
+  rewardSummary?: string;
+}
+
+export interface MarketplaceCommandInput {
+  actorAccountId: string;
+  idempotencyKey: string;
+  entityId: string;
+}
+
+export interface VerifyProviderAttributionInput extends MarketplaceCommandInput {
+  providerSourceId: string;
+  providerKey: string;
+  providerReference: string;
+  evidenceEventId: string;
+}
+
+interface IdempotencyRow {
+  request_fingerprint: Buffer;
+  command_type: string;
+  result_entity_type: "offer" | "exchange";
+  result_entity_id: string | null;
+}
+
+const sha256 = (value: string): Buffer => createHash("sha256").update(value).digest();
+const nonblank = (value: unknown, field: string): asserts value is string => {
+  if (typeof value !== "string" || !value.trim()) throw new Error(field + " is required");
+};
+const uuid = (value: string, field: string): void => {
+  nonblank(value, field);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
+    throw new Error(field + " must be a UUID");
+  }
+};
+
+async function appendPlatformEvent(
+  client: PgClient,
+  sourceId: string,
+  input: { subjectId: string; actorId?: string; eventType: string; idempotencyKey: string; details?: Record<string, unknown> },
+): Promise<void> {
+  const occurredAt = new Date().toISOString();
+  const sourceRecordId = "marketplace:" + input.eventType + ":" + input.idempotencyKey;
+  const payloadDigest = sha256(JSON.stringify(input.details ?? {})).toString("hex");
+  const canonical = JSON.stringify({
+    subjectId: input.subjectId,
+    actorId: input.actorId ?? null,
+    eventType: input.eventType,
+    eventVersion: 1,
+    occurredAt,
+    source: "platform",
+    sourceId,
+    sourceRecordId,
+    derivedFromEventIds: [],
+    correctsEventId: null,
+    payloadDigest,
+  });
+  const fingerprint = sha256(canonical);
+  const inserted = await client.query<{ event_id: string }>(
+    `INSERT INTO event_ledger
+      (subject_id, actor_id, event_type, event_version, evidence_domain, source, source_id,
+       source_record_id, idempotency_key, content_fingerprint, payload_digest, occurred_at, schema_version)
+     SELECT $1, $2, et.event_type, et.event_version, et.evidence_domain, 'platform', es.source_id,
+            $5, $6, $7, $8, $9::timestamptz, 1
+     FROM evidence_source_registry es
+     JOIN evidence_source_event_permissions perm ON perm.source_id = es.source_id
+     JOIN event_type_registry et ON et.event_type = perm.event_type AND et.event_version = perm.event_version
+     WHERE es.source_id = $3 AND es.source_type = 'platform' AND es.active = true
+       AND perm.event_type = $4 AND perm.event_version = 1 AND et.active = true
+     ON CONFLICT DO NOTHING
+     RETURNING event_id`,
+    [input.subjectId, input.actorId ?? null, sourceId, input.eventType, sourceRecordId,
+      input.idempotencyKey, fingerprint, payloadDigest, occurredAt],
+  );
+  let eventId = inserted.rows[0]?.event_id;
+  if (!eventId) {
+    const existing = await client.query<{ event_id: string; content_fingerprint: Buffer }>(
+      `SELECT event_id, content_fingerprint FROM event_ledger
+       WHERE source_id = $1 AND (idempotency_key = $2 OR source_record_id = $3)`,
+      [sourceId, input.idempotencyKey, sourceRecordId],
+    );
+    if (existing.rows.length !== 1 || !Buffer.from(existing.rows[0]!.content_fingerprint).equals(fingerprint)) {
+      throw new Error("Platform event source is not permitted or event idempotency conflict has different content");
+    }
+    eventId = existing.rows[0]!.event_id;
+  } else {
+    await client.query(
+      "INSERT INTO event_outbox (event_id, topic, payload) VALUES ($1::uuid, $2, $3::jsonb)",
+      [eventId, "trust.event.recorded", JSON.stringify({
+        eventId, subjectId: input.subjectId, sourceId, eventType: input.eventType, eventVersion: 1,
+      })],
+    );
+  }
+}
+
+export class PostgresMarketplaceService {
+  constructor(private readonly options: MarketplaceServiceOptions) {
+    nonblank(options.platformSourceId, "platformSourceId");
+  }
+
+  private async command(
+    actorAccountId: string,
+    idempotencyKey: string,
+    commandType: string,
+    resultType: "offer" | "exchange",
+    request: Record<string, unknown>,
+    operation: (client: PgClient) => Promise<{ id: string; event: { subjectId: string; actorId?: string; eventType: string; details?: Record<string, unknown> } }>,
+  ): Promise<string> {
+    uuid(actorAccountId, "actorAccountId");
+    nonblank(idempotencyKey, "idempotencyKey");
+    if (idempotencyKey.trim().length < 8 || idempotencyKey.length > 200) throw new Error("idempotencyKey must be 8–200 characters");
+    const fingerprint = sha256(JSON.stringify({ commandType, request }));
+    const client = await this.options.pool.connect();
+    let inTransaction = false;
+    try {
+      await client.query("BEGIN");
+      inTransaction = true;
+      const inserted = await client.query(
+        `INSERT INTO marketplace_command_idempotency
+          (actor_account_id, idempotency_key, command_type, request_fingerprint, result_entity_type)
+         VALUES ($1::uuid, $2, $3, $4, $5)
+         ON CONFLICT (actor_account_id, idempotency_key) DO NOTHING`,
+        [actorAccountId, idempotencyKey, commandType, fingerprint, resultType],
+      );
+      const prior = await client.query<IdempotencyRow>(
+        `SELECT request_fingerprint, command_type, result_entity_type, result_entity_id
+         FROM marketplace_command_idempotency
+         WHERE actor_account_id = $1::uuid AND idempotency_key = $2
+         FOR UPDATE`,
+        [actorAccountId, idempotencyKey],
+      );
+      const record = prior.rows[0];
+      if (!record) throw new Error("Could not establish command idempotency record");
+      if (record.command_type !== commandType || record.result_entity_type !== resultType ||
+          !Buffer.from(record.request_fingerprint).equals(fingerprint)) {
+        throw new Error("Idempotency key reused for a different marketplace command or payload");
+      }
+      if (record.result_entity_id) {
+        await client.query("COMMIT");
+        inTransaction = false;
+        return record.result_entity_id;
+      }
+      if (inserted.rowCount === 0) throw new Error("Marketplace command is incomplete; manual integrity review required");
+
+      const result = await operation(client);
+      await appendPlatformEvent(client, this.options.platformSourceId, {
+        ...result.event,
+        idempotencyKey: "marketplace-event:" + idempotencyKey,
+      });
+      await client.query(
+        `UPDATE marketplace_command_idempotency SET result_entity_id = $3::uuid
+         WHERE actor_account_id = $1::uuid AND idempotency_key = $2`,
+        [actorAccountId, idempotencyKey, result.id],
+      );
+      await client.query("COMMIT");
+      inTransaction = false;
+      return result.id;
+    } catch (error) {
+      if (inTransaction) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
+  async createOffer(input: CreateOfferInput): Promise<string> {
+    uuid(input.programId, "programId");
+    nonblank(input.title, "title");
+    if (input.title.trim().length < 3 || input.title.length > 120) throw new Error("title must be 3–120 characters");
+    if ((input.description?.length ?? 0) > 4000 || (input.rewardSummary?.length ?? 0) > 500) {
+      throw new Error("Offer description or reward summary exceeds its maximum length");
+    }
+    return this.command(input.actorAccountId, input.idempotencyKey, "create_offer", "offer", {
+      programId: input.programId, title: input.title.trim(), description: input.description ?? "",
+      rewardSummary: input.rewardSummary ?? "",
+    }, async client => {
+      const result = await client.query<{ offer_id: string }>(
+        `INSERT INTO referral_offers (owner_account_id, program_id, title, description, reward_summary)
+         SELECT a.account_id, p.program_id, $3, $4, $5
+         FROM accounts a CROSS JOIN referral_programs p
+         WHERE a.account_id = $1::uuid AND a.account_status = 'active'
+           AND p.program_id = $2::uuid AND p.program_status = 'active'
+         RETURNING offer_id`,
+        [input.actorAccountId, input.programId, input.title.trim(), input.description ?? "", input.rewardSummary ?? ""],
+      );
+      if (!result.rows[0]) throw new Error("Active account and active referral program are required");
+      return { id: result.rows[0].offer_id, event: {
+        subjectId: input.actorAccountId, actorId: input.actorAccountId,
+        eventType: "referral_offer.created", details: { offerId: result.rows[0].offer_id, programId: input.programId },
+      } };
+    });
+  }
+
+  async publishOffer(input: MarketplaceCommandInput): Promise<string> {
+    uuid(input.entityId, "offerId");
+    return this.command(input.actorAccountId, input.idempotencyKey, "publish_offer", "offer",
+      { offerId: input.entityId }, async client => {
+        const result = await client.query<{ owner_account_id: string }>(
+          `UPDATE referral_offers SET offer_status = 'active', published_at = COALESCE(published_at, clock_timestamp()),
+             updated_at = clock_timestamp()
+           WHERE offer_id = $1::uuid AND owner_account_id = $2::uuid
+             AND offer_status IN ('draft', 'paused')
+           RETURNING owner_account_id`,
+          [input.entityId, input.actorAccountId],
+        );
+        if (!result.rows[0]) throw new Error("Offer not found, not owned by actor, or cannot be published from its current status");
+        return { id: input.entityId, event: {
+          subjectId: input.actorAccountId, actorId: input.actorAccountId,
+          eventType: "referral_offer.published", details: { offerId: input.entityId },
+        } };
+      });
+  }
+
+  async requestExchange(input: MarketplaceCommandInput): Promise<string> {
+    uuid(input.entityId, "offerId");
+    return this.command(input.actorAccountId, input.idempotencyKey, "request_exchange", "exchange",
+      { offerId: input.entityId }, async client => {
+        const result = await client.query<{ exchange_id: string }>(
+          `INSERT INTO exchanges (offer_id, owner_account_id, requester_account_id)
+           SELECT o.offer_id, o.owner_account_id, requester.account_id
+           FROM referral_offers o
+           JOIN accounts owner ON owner.account_id = o.owner_account_id AND owner.account_status = 'active'
+           JOIN accounts requester ON requester.account_id = $2::uuid AND requester.account_status = 'active'
+           WHERE o.offer_id = $1::uuid AND o.offer_status = 'active'
+             AND o.owner_account_id <> requester.account_id
+           RETURNING exchange_id`,
+          [input.entityId, input.actorAccountId],
+        );
+        if (!result.rows[0]) throw new Error("Active offer and two distinct active accounts are required");
+        return { id: result.rows[0].exchange_id, event: {
+          subjectId: input.actorAccountId, actorId: input.actorAccountId,
+          eventType: "exchange.requested", details: { exchangeId: result.rows[0].exchange_id, offerId: input.entityId },
+        } };
+      });
+  }
+
+  async acceptExchange(input: MarketplaceCommandInput): Promise<string> {
+    return this.transition(input, "accept_exchange", "accepted", ["requested"], "exchange.accepted", "owner");
+  }
+
+  async startExchange(input: MarketplaceCommandInput): Promise<string> {
+    return this.transition(input, "start_exchange", "in_progress", ["accepted"], "exchange.started", "participant");
+  }
+
+  async cancelExchange(input: MarketplaceCommandInput): Promise<string> {
+    return this.transition(input, "cancel_exchange", "cancelled", ["requested", "accepted", "in_progress", "disputed"], "exchange.cancelled", "participant");
+  }
+
+  async disputeExchange(input: MarketplaceCommandInput): Promise<string> {
+    return this.transition(input, "dispute_exchange", "disputed", ["in_progress", "completed"], "exchange.disputed", "participant");
+  }
+
+  private async transition(
+    input: MarketplaceCommandInput,
+    commandType: string,
+    nextStatus: string,
+    fromStatuses: string[],
+    eventType: string,
+    permission: "owner" | "participant",
+  ): Promise<string> {
+    uuid(input.entityId, "exchangeId");
+    return this.command(input.actorAccountId, input.idempotencyKey, commandType, "exchange",
+      { exchangeId: input.entityId }, async client => {
+        const ownership = permission === "owner" ? "owner_account_id = $2::uuid" :
+          "(owner_account_id = $2::uuid OR requester_account_id = $2::uuid)";
+        const result = await client.query<{ owner_account_id: string; requester_account_id: string }>(
+          `UPDATE exchanges SET exchange_status = $3
+           WHERE exchange_id = $1::uuid AND ${ownership}
+             AND exchange_status = ANY($4::text[])
+           RETURNING owner_account_id, requester_account_id`,
+          [input.entityId, input.actorAccountId, nextStatus, fromStatuses],
+        );
+        if (!result.rows[0]) throw new Error("Exchange not found, actor lacks permission, or transition is not allowed");
+        return { id: input.entityId, event: {
+          subjectId: input.actorAccountId, actorId: input.actorAccountId,
+          eventType, details: { exchangeId: input.entityId, status: nextStatus },
+        } };
+      });
+  }
+
+  async verifyProviderAttribution(input: VerifyProviderAttributionInput): Promise<string> {
+    uuid(input.entityId, "exchangeId");
+    uuid(input.evidenceEventId, "evidenceEventId");
+    nonblank(input.providerSourceId, "providerSourceId");
+    nonblank(input.providerKey, "providerKey");
+    nonblank(input.providerReference, "providerReference");
+    return this.command(input.actorAccountId, input.idempotencyKey, "verify_provider_attribution", "exchange", {
+      exchangeId: input.entityId, providerSourceId: input.providerSourceId,
+      providerKey: input.providerKey, providerReference: input.providerReference,
+      evidenceEventId: input.evidenceEventId,
+    }, async client => {
+      const exchange = await client.query<{ requester_account_id: string; program_id: string; exchange_status: string }>(
+        `SELECT e.requester_account_id, o.program_id, e.exchange_status
+         FROM exchanges e JOIN referral_offers o ON o.offer_id = e.offer_id
+         WHERE e.exchange_id = $1::uuid FOR UPDATE OF e`,
+        [input.entityId],
+      );
+      const row = exchange.rows[0];
+      if (!row || row.requester_account_id !== input.actorAccountId ||
+          !["in_progress", "disputed"].includes(row.exchange_status)) {
+        throw new Error("Only the exchange requester can finalize an in-progress or disputed exchange");
+      }
+      const evidence = await client.query(
+        `SELECT 1 FROM event_ledger e
+         JOIN evidence_source_registry s ON s.source_id = e.source_id AND s.active = true
+         WHERE e.event_id = $1::uuid AND e.subject_id = $2::text
+           AND e.event_type = 'referral.attribution_verified'
+           AND e.evidence_domain = 'referral_integrity'
+           AND e.source = 'provider' AND e.source_id = $3 AND s.source_type = 'provider'`,
+        [input.evidenceEventId, input.actorAccountId, input.providerSourceId],
+      );
+      if (evidence.rows.length !== 1) throw new Error("A matching authenticated provider verification event is required");
+      await client.query(
+        `INSERT INTO referral_attributions
+          (exchange_id, beneficiary_account_id, program_id, provider_key, provider_reference,
+           provider_source_id, evidence_event_id, attribution_status, verified_at)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7::uuid, 'verified', clock_timestamp())`,
+        [input.entityId, input.actorAccountId, row.program_id, input.providerKey,
+          input.providerReference, input.providerSourceId, input.evidenceEventId],
+      );
+      await client.query("UPDATE exchanges SET exchange_status = 'completed' WHERE exchange_id = $1::uuid", [input.entityId]);
+      return { id: input.entityId, event: {
+        subjectId: input.actorAccountId, actorId: input.actorAccountId,
+        eventType: "exchange.completed",
+        details: { exchangeId: input.entityId, attributionEvidenceEventId: input.evidenceEventId },
+      } };
+    });
+  }
+}
