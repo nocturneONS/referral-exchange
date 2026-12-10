@@ -91,6 +91,20 @@ describe("Trust Engine v0.1", () => {
     expect(result.automaticBan).toBe(false);
   });
 
+  it("rejects malformed behavioral signal objects and unknown KYC states", () => {
+    const { registry } = fixture();
+    expect(() => evaluateTrust(registry, {
+      subjectId: "account-a", evaluatedAt: "2026-12-03T00:00:00Z",
+      behavioralSignals: [null as never], kycState: "not_requested", activityAccelerationRatio: 1,
+      previousKycRequests: 0, previousModerationCases: 0,
+    })).toThrow(/must be an object/);
+    expect(() => evaluateTrust(registry, {
+      subjectId: "account-a", evaluatedAt: "2026-12-03T00:00:00Z",
+      behavioralSignals: [], kycState: "approved" as never, activityAccelerationRatio: 1,
+      previousKycRequests: 0, previousModerationCases: 0,
+    })).toThrow(/Invalid KYC state/);
+  });
+
   it("rejects cross-subject and future-dated evidence", () => {
     const { registry, exchange1 } = fixture();
     expect(() => evaluateTrust(registry, {
