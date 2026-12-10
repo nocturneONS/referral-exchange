@@ -8,6 +8,7 @@ export type ReliabilityDisputeResolution = "resolved" | "unresolved";
 
 export interface ReliabilityEvidenceRecord {
   exchangeId: string;
+  subjectId: string;
   verification: ReliabilityVerification;
   sourceCompleteness: ReliabilitySourceCompleteness;
   confirmationConsistency: ConfirmationConsistency;
@@ -19,6 +20,7 @@ export interface ReliabilityEvidenceRecord {
 }
 
 export interface ReliabilityEvidenceProfile {
+  subjectId: string;
   schemaVersion: typeof RELIABILITY_EVIDENCE_VERSION;
   asOf: string;
   sampleSize: number;
@@ -43,7 +45,8 @@ function isOneOf<T extends string>(value: unknown, values: readonly T[]): value 
 }
 
 /** Describes evidence quality separately from user reputation; it is not a verdict. */
-export function deriveReliabilityEvidenceProfile(records: ReliabilityEvidenceRecord[], asOf: string): ReliabilityEvidenceProfile {
+export function deriveReliabilityEvidenceProfile(subjectId: string, records: ReliabilityEvidenceRecord[], asOf: string): ReliabilityEvidenceProfile {
+  if (typeof subjectId !== "string" || !subjectId.trim()) throw new Error("subjectId is required");
   if (!Array.isArray(records)) throw new Error("records must be an array");
   const now = parseTimestamp(asOf, "asOf");
   const ids = new Set<string>();
@@ -59,6 +62,8 @@ export function deriveReliabilityEvidenceProfile(records: ReliabilityEvidenceRec
     if (typeof row.exchangeId !== "string" || !row.exchangeId.trim()) throw new Error("exchangeId is required");
     if (ids.has(row.exchangeId)) throw new Error("Duplicate exchange evidence: " + row.exchangeId);
     ids.add(row.exchangeId);
+    if (typeof row.subjectId !== "string" || !row.subjectId.trim()) throw new Error("subjectId is required on each record");
+    if (row.subjectId !== subjectId) throw new Error("Reliability evidence belongs to another subject");
     if (!isOneOf(row.verification, ["provider_verified", "mutual_confirmation", "unilateral_claim"])) throw new Error("Unknown exchange verification");
     if (!isOneOf(row.sourceCompleteness, ["complete", "partial", "missing"])) throw new Error("Unknown source completeness");
     if (!isOneOf(row.confirmationConsistency, ["consistent", "conflicting", "incomplete", "not_applicable"])) throw new Error("Unknown confirmation consistency");
@@ -100,6 +105,7 @@ export function deriveReliabilityEvidenceProfile(records: ReliabilityEvidenceRec
   };
   const confirmationDenominator = consistent + conflicting + incomplete;
   return {
+    subjectId,
     schemaVersion: RELIABILITY_EVIDENCE_VERSION,
     asOf: new Date(now).toISOString(),
     sampleSize: records.length,
