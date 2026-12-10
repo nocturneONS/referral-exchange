@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EventRegistry } from "../packages/simulation-engine/src/event-registry.js";
-import { ingestAuthenticatedEvidence, type EvidenceIngestionDependencies, type EvidenceDeliveryRequest } from "../packages/simulation-engine/src/evidence-ingestion.js";
+import { ingestAuthenticatedEvidence, ingestAuthenticatedEvidenceAsync, type EvidenceIngestionDependencies, type EvidenceDeliveryRequest } from "../packages/simulation-engine/src/evidence-ingestion.js";
 const allowed = [{ eventType: "exchange.completed", eventVersion: 1 }];
 function setup() {
   let generatedId = 0;
@@ -50,6 +50,14 @@ describe("trusted server-side evidence ingestion", () => {
     expect(first.result.event.eventId).toBe(second.result.event.eventId);
     expect(second.result.inserted).toBe(false);
     expect(() => ingestAuthenticatedEvidence(dependencies, request(payload(99)))).toThrow(/different event content/);
+    expect(registry.size).toBe(1);
+  });
+  it("supports the durable asynchronous event store contract", async () => {
+    const { registry, dependencies } = setup();
+    const asyncDependencies = { ...dependencies, registry: { ingest: async (input: Parameters<typeof registry.ingest>[0]) => registry.ingest(input) } };
+    const result = await ingestAuthenticatedEvidenceAsync(asyncDependencies, request());
+    expect(result.result.inserted).toBe(true);
+    expect(result.result.event.subjectId).toBe("account-7");
     expect(registry.size).toBe(1);
   });
   it("namespaces source record IDs across provider identities", () => {
