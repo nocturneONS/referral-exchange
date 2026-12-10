@@ -96,6 +96,8 @@ See [Detection Baseline](docs/DETECTION_BASELINE.md) and [Enforcement & Moderati
 
 ## Authentication test environment
 
+A temporary React/Vite browser smoke test is available in `packages/auth-smoke-test`; see [Neon Managed Auth](docs/NEON_MANAGED_AUTH.md) for its scope and GitHub Pages deployment instructions.
+
 Neon Managed Better Auth is enabled on the dedicated `referral-exchange-test` project. Email/password sign-up requires email verification; the branch currently uses Neon's shared test email sender and shared Google OAuth credentials (development/pre-production only). The JWKS-backed verifier is implemented and cryptographically tested with Ed25519 test keys. A live end-to-end sign-in/token smoke test, frontend client, trusted production origins and hosting adapter remain pending. See [Neon Managed Auth](docs/NEON_MANAGED_AUTH.md).
 
 ## PostgreSQL integration test environment
