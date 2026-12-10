@@ -5,6 +5,7 @@ import { Pool } from "pg";
 import { PostgresEventStore } from "../packages/simulation-engine/src/postgres-event-store.js";
 import { PostgresEvidenceNonceStore } from "../packages/simulation-engine/src/postgres-evidence-nonce-store.js";
 import { PostgresOutboxWorker } from "../packages/simulation-engine/src/postgres-outbox-worker.js";
+import { PostgresMarketplaceService } from "../packages/simulation-engine/src/postgres-marketplace-service.js";
 import type { EventIngestionInput } from "../packages/simulation-engine/src/event-registry.js";
 import type { PgPool } from "../packages/simulation-engine/src/postgres-event-store.js";
 
@@ -29,6 +30,22 @@ async function provisionSource(sourceId: string, eventType = "exchange.completed
     [sourceId, eventType],
   );
 }
+
+async function provisionPlatformSource(sourceId: string, eventTypes: string[]): Promise<void> {
+  await pool!.query(
+    `INSERT INTO evidence_source_registry (source_id, source_type, auth_method, active)
+     VALUES ($1, 'platform', 'platform_internal', true)`,
+    [sourceId],
+  );
+  for (const eventType of eventTypes) {
+    await pool!.query(
+      `INSERT INTO evidence_source_event_permissions (source_id, event_type, event_version)
+       VALUES ($1, $2, 1)`,
+      [sourceId, eventType],
+    );
+  }
+}
+
 function eventInput(sourceId: string, subjectId = "account-integration-1", suffix = randomUUID()): EventIngestionInput {
   return {
     subjectId, eventType: "exchange.completed", eventVersion: 1,
@@ -52,10 +69,12 @@ beforeAll(async () => {
   const migration1 = await readFile(new URL("../migrations/001_event_ledger.sql", import.meta.url), "utf8");
   const migration2 = await readFile(new URL("../migrations/002_hmac_and_outbox_worker.sql", import.meta.url), "utf8");
   const migration3 = await readFile(new URL("../migrations/003_marketplace_domain.sql", import.meta.url), "utf8");
+  const migration4 = await readFile(new URL("../migrations/004_marketplace_commands.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
-  await pool.query(`TRUNCATE event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
+  await pool.query(migration4);
+  await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
 
   // Exercise application paths with a non-owner role. Administrative registries and
@@ -76,6 +95,83 @@ beforeAll(async () => {
 }, 30_000);
 
 describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and outbox", () => {
+
+
+  it("runs idempotent marketplace commands and provider-confirmed completion atomically with the event ledger", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const addAccount = async (prefix: string, handlePrefix: string) => {
+      const result = await pool!.query(
+        "INSERT INTO accounts (auth_provider, auth_subject_id, handle_normalized, display_name) VALUES ('market-test', $1, $2, $3) RETURNING account_id",
+        [prefix + suffix, handlePrefix + suffix, prefix],
+      );
+      return result.rows[0].account_id as string;
+    };
+    const owner = await addAccount("owner-", "market_owner_");
+    const requester = await addAccount("requester-", "market_req_");
+    const program = (await pool!.query(
+      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Service test program') RETURNING program_id",
+      ["market-provider-" + suffix, "market-program-" + suffix],
+    )).rows[0].program_id as string;
+    const platformSource = "market-platform-" + suffix;
+    await provisionPlatformSource(platformSource, [
+      "referral_offer.created", "referral_offer.published", "exchange.requested",
+      "exchange.accepted", "exchange.started", "exchange.cancelled", "exchange.disputed", "exchange.completed",
+    ]);
+    const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
+    const createKey = "create-offer-" + suffix;
+    const offerId = await service.createOffer({
+      actorAccountId: owner, idempotencyKey: createKey, programId: program,
+      title: "Marketplace service test", referralUrlCiphertext: Buffer.from("encrypted-test-payload"),
+      encryptionKeyRef: "kms://integration/test-key",
+    });
+    expect(await service.createOffer({
+      actorAccountId: owner, idempotencyKey: createKey, programId: program,
+      title: "Marketplace service test", referralUrlCiphertext: Buffer.from("encrypted-test-payload"),
+      encryptionKeyRef: "kms://integration/test-key",
+    })).toBe(offerId);
+    await expect(service.createOffer({
+      actorAccountId: owner, idempotencyKey: createKey, programId: program,
+      title: "Different payload", referralUrlCiphertext: Buffer.from("encrypted-test-payload"),
+      encryptionKeyRef: "kms://integration/test-key",
+    })).rejects.toThrow(/Idempotency key reused/);
+
+    await service.publishOffer({ actorAccountId: owner, idempotencyKey: "publish-offer-" + suffix, entityId: offerId });
+    const exchangeId = await service.requestExchange({
+      actorAccountId: requester, idempotencyKey: "request-exchange-" + suffix, entityId: offerId,
+    });
+    expect(await service.requestExchange({
+      actorAccountId: requester, idempotencyKey: "request-exchange-" + suffix, entityId: offerId,
+    })).toBe(exchangeId);
+    await service.acceptExchange({ actorAccountId: owner, idempotencyKey: "accept-exchange-" + suffix, entityId: exchangeId });
+    await service.startExchange({ actorAccountId: requester, idempotencyKey: "start-exchange-" + suffix, entityId: exchangeId });
+
+    const providerSource = "market-provider-source-" + suffix;
+    await provisionSource(providerSource, "referral.attribution_verified");
+    const evidence = await new PostgresEventStore(pg).ingest({
+      subjectId: requester, eventType: "referral.attribution_verified", eventVersion: 1,
+      occurredAt: new Date(Date.now() - 1000).toISOString(), source: "provider",
+      sourceId: providerSource, sourceRecordId: "provider-ref-" + suffix,
+      idempotencyKey: "provider-delivery-" + suffix, payloadDigest: "sha256-provider-" + suffix,
+    });
+    await service.verifyProviderAttribution({
+      actorAccountId: requester, idempotencyKey: "verify-attribution-" + suffix,
+      entityId: exchangeId, providerSourceId: providerSource,
+      providerKey: "market-provider-" + suffix, providerReference: "ref-" + suffix,
+      evidenceEventId: evidence.event.eventId,
+    });
+    const state = await pool!.query(
+      `SELECT e.exchange_status, a.attribution_status
+       FROM exchanges e JOIN referral_attributions a ON a.exchange_id = e.exchange_id
+       WHERE e.exchange_id = $1::uuid`,
+      [exchangeId],
+    );
+    expect(state.rows[0]).toEqual({ exchange_status: "completed", attribution_status: "verified" });
+    const audit = await pool!.query(
+      "SELECT count(*)::int AS count FROM event_ledger WHERE subject_id = $1 AND source_id = $2",
+      [requester, platformSource],
+    );
+    expect(audit.rows[0].count).toBe(4);
+  });
 
   it("enforces marketplace account, offer and exchange invariants in PostgreSQL", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
