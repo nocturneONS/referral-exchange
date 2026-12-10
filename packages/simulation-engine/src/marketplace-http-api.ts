@@ -22,6 +22,7 @@ type MarketplaceCommands = Pick<
   | "publishOffer"
   | "pauseOffer"
   | "closeOffer"
+  | "updateOffer"
   | "listActiveOffers"
   | "listMyExchanges"
   | "requestExchange"
@@ -189,7 +190,8 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         });
         return json(200, { data: { exchanges } });
       }
-      if (request.method !== "POST") return json(405, { error: "Method not allowed" });
+      const isOfferPatch = request.method === "PATCH" && /^\/v1\/offers\/[0-9a-f-]{36}$/i.test(path);
+      if (request.method !== "POST" && !isOfferPatch) return json(405, { error: "Method not allowed" });
       const authHeader = request.headers.get("authorization");
       if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
 
@@ -207,7 +209,10 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       const body = await readJson(request, maxBodyBytes);
       const match = path.match(/^\/v1\/(offers|exchanges)(?:\/([0-9a-f-]{36}))?(?:\/(publish|pause|close|exchanges|accept|start|cancel|dispute))?$/i);
       if (path !== "/v1/offers" && !match) throw new HttpError(404, "Route not found");
-      if (path === "/v1/offers") {
+      if (isOfferPatch && match?.[1] === "offers" && match?.[2] && !match?.[3]) {
+        assertOnlyKeys(body, ["title", "description", "rewardSummary"]);
+        if (Object.keys(body).length === 0) throw new HttpError(400, "At least one editable field is required");
+      } else if (path === "/v1/offers") {
         assertOnlyKeys(body, ["programId", "title", "description", "rewardSummary", "referralUrlCiphertext", "referralCodeCiphertext", "encryptionKeyRef"]);
       } else if (match?.[2] && match?.[3]) {
         assertOnlyKeys(body, []);
@@ -221,6 +226,17 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         handle: identity.handle,
         displayName: identity.displayName,
       });
+
+      if (isOfferPatch && match?.[1] === "offers" && match?.[2] && !match?.[3]) {
+        const update: { actorAccountId: string; idempotencyKey: string; entityId: string; title?: string; description?: string; rewardSummary?: string } = {
+          actorAccountId: accountId, idempotencyKey: key, entityId: match[2],
+        };
+        if (body.title !== undefined) update.title = requireString(body, "title", 120);
+        if (body.description !== undefined) update.description = requireString(body, "description", 4000);
+        if (body.rewardSummary !== undefined) update.rewardSummary = requireString(body, "rewardSummary", 500);
+        const offerId = await options.service.updateOffer(update);
+        return json(200, { data: { offerId } });
+      }
 
       if (path === "/v1/offers") {
         const ciphertextUrl = decodeCiphertext(body.referralUrlCiphertext, "referralUrlCiphertext");
