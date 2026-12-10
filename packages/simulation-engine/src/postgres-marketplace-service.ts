@@ -41,9 +41,9 @@ interface IdempotencyRow {
 }
 
 const sha256 = (value: string): Buffer => createHash("sha256").update(value).digest();
-const nonblank = (value: unknown, field: string): asserts value is string => {
+function nonblank(value: unknown, field: string): asserts value is string {
   if (typeof value !== "string" || !value.trim()) throw new Error(field + " is required");
-};
+}
 const uuid = (value: string, field: string): void => {
   nonblank(value, field);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
