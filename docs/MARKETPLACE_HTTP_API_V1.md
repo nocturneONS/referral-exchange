@@ -24,7 +24,7 @@ A caller-provided identity field is ignored.
   Plaintext referral secrets are never accepted by this API.
 - Provider secrets, SQL diagnostics and token-validation details are not returned to callers.
 - The API does not expose database tables or accept actor/account IDs from clients.
-- The API does not implement offer browsing, payments, settlement, KYC or provider callbacks.
+- Offer lifecycle commands include publish, pause and close. The API does not implement payments, settlement, KYC or provider callbacks.
 
 The authenticator is a security-critical adapter, not a placeholder that may accept unsigned
 claims. Production deployment must fail closed if no real verifier is configured.
@@ -38,6 +38,8 @@ All routes use `POST`, bearer authentication, `Content-Type: application/json` a
 |---|---|---|
 | `/v1/offers` | Create a draft offer | `programId`, `title`, optional `description`, `rewardSummary`, `referralUrlCiphertext`, `referralCodeCiphertext`, `encryptionKeyRef` |
 | `/v1/offers/:offerId/publish` | Publish an owned draft/paused offer | `{}` |
+| `/v1/offers/:offerId/pause` | Pause an owned active offer | `{}` |
+| `/v1/offers/:offerId/close` | Permanently close an owned draft/active/paused offer | `{}` |
 | `/v1/offers/:offerId/exchanges` | Request an exchange for an active offer | `{}` |
 | `/v1/exchanges/:exchangeId/accept` | Offer owner accepts request | `{}` |
 | `/v1/exchanges/:exchangeId/start` | Participant starts accepted exchange | `{}` |
