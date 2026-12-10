@@ -116,6 +116,13 @@ describe("marketplace HTTP command API", () => {
     }));
     expect(response.status).toBe(400);
     expect(service.createOffer).not.toHaveBeenCalled();
+    const plaintextOnly = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Plaintext must not be accepted",
+      referralUrl: "https://provider.example/ref/secret",
+    }));
+    expect(plaintextOnly.status).toBe(400);
+    expect(service.createOffer).not.toHaveBeenCalled();
   });
 
   it("routes offer publication and exchange lifecycle commands through the authenticated account", async () => {
