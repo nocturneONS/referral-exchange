@@ -1,19 +1,6 @@
 import type { PostgresMarketplaceService } from "./postgres-marketplace-service.js";
 
-export interface VerifiedMarketplaceIdentity {
-  /** Stable issuer identifier selected by the server-side identity adapter. */
-  authProvider: string;
-  /** Subject identifier extracted only from a successfully verified token/session. */
-  subjectId: string;
-  /** A validated public handle supplied by the trusted identity/profile adapter. */
-  handle: string;
-  /** A display name supplied by the trusted identity/profile adapter. */
-  displayName: string;
-}
-
-export interface MarketplaceAuthenticator {
-  verifyAuthorizationHeader(value: string): Promise<VerifiedMarketplaceIdentity>;
-}
+import type { MarketplaceAuthenticator } from "./marketplace-authenticator.js";
 
 type MarketplaceCommands = Pick<
   PostgresMarketplaceService,
