@@ -17,7 +17,12 @@ export class PostgresEvidenceNonceStore implements EvidenceNonceStore {
         `INSERT INTO evidence_delivery_nonces
           (source_id, nonce, delivery_id, request_fingerprint, expires_at)
          VALUES ($1, $2, $3, decode($4, 'hex'), $5)
-         ON CONFLICT (source_id, nonce) DO NOTHING
+         ON CONFLICT (source_id, nonce) DO UPDATE
+         SET delivery_id = EXCLUDED.delivery_id,
+             request_fingerprint = EXCLUDED.request_fingerprint,
+             first_seen_at = clock_timestamp(),
+             expires_at = EXCLUDED.expires_at
+         WHERE evidence_delivery_nonces.expires_at <= clock_timestamp()
          RETURNING source_id`,
         [input.sourceId, input.nonce, input.deliveryId, input.requestFingerprint, input.expiresAt],
       );
