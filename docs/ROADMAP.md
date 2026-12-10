@@ -71,6 +71,8 @@
 ## Milestone 2 — Trust Engine v0.x
 - [x] Initial deterministic evidence-routing engine with ledger-backed subject validation and explainable moderation states (v0.1; no score or automatic sanctions).
 - [x] Expose separate 24-hour, 72-hour and 7-day evidence windows; use only the 7-day window in the current policy router, with no production thresholds selected.
+- [x] Add a descriptive direct-exchange reputation evidence profile (verification source, disputes, reversals, recency and counterparty concentration); no score or sanctions.
+- [ ] Add independent reliability dimensions and policy audit records.
 - [ ] Pure TypeScript reputation and reliability modules.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
