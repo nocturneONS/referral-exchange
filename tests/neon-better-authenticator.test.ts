@@ -18,11 +18,12 @@ async function token(overrides: {
   typ?: string;
   subject?: string;
   expiration?: string;
+  withoutUsername?: boolean;
 } = {}) {
   return new SignJWT({
     name: "Test User",
     email: "test.user@example.com",
-    preferred_username: "Test.User",
+    ...(overrides.withoutUsername ? {} : { preferred_username: "Test.User" }),
   })
     .setProtectedHeader({ alg: "EdDSA", kid: "test-key", typ: overrides.typ ?? "JWT" })
     .setIssuer(overrides.issuer ?? issuer)
@@ -58,6 +59,11 @@ describe("Neon Managed Better Auth authenticator", () => {
       handle: expect.stringMatching(/^[a-z0-9][a-z0-9_-]{2,29}$/),
       displayName: "Test User",
     });
+  });
+
+  it("does not derive a public handle from the user's email address", async () => {
+    const identity = await authenticator.verifyAuthorizationHeader(`Bearer ${await token({ withoutUsername: true })}`);
+    expect(identity.handle).toMatch(/^member_[a-f0-9]{7}$/);
   });
 
   it("rejects a token signed for a different issuer", async () => {
