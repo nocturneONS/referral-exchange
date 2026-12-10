@@ -17,6 +17,8 @@ function setup() {
     provisionAccount: vi.fn().mockResolvedValue(accountId),
     createOffer: vi.fn().mockResolvedValue(offerId),
     publishOffer: vi.fn().mockResolvedValue(offerId),
+    pauseOffer: vi.fn().mockResolvedValue(offerId),
+    closeOffer: vi.fn().mockResolvedValue(offerId),
     requestExchange: vi.fn().mockResolvedValue(exchangeId),
     acceptExchange: vi.fn().mockResolvedValue(exchangeId),
     startExchange: vi.fn().mockResolvedValue(exchangeId),
@@ -141,6 +143,14 @@ describe("marketplace HTTP command API", () => {
     expect((await handler(request(`/v1/exchanges/${exchangeId}/dispute`))).status).toBe(200);
     expect(service.publishOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
     expect(service.acceptExchange).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: exchangeId });
+  });
+
+  it("routes owner pause and close commands through the authenticated account", async () => {
+    const { handler, service } = setup();
+    expect((await handler(request(`/v1/offers/${offerId}/pause`))).status).toBe(200);
+    expect((await handler(request(`/v1/offers/${offerId}/close`))).status).toBe(200);
+    expect(service.pauseOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
+    expect(service.closeOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
   });
 
   it("does not provision an account for unknown routes and hides internal service errors", async () => {
