@@ -55,7 +55,7 @@ See [Admission Pathways](docs/ADMISSION_PATHWAYS.md).
 
 ### Marketplace domain foundation
 
-Migrations `003_marketplace_domain.sql` and `004_marketplace_commands.sql` add the marketplace schema and transactional command service: offer creation/publication, exchange request/accept/start/cancel/dispute and provider-confirmed completion. Commands use database idempotency records and append Event Ledger events plus outbox messages in the same transaction. Referral secrets are accepted only as ciphertext with a key reference. This is a backend reference service, not a deployed public API or production marketplace. See [Marketplace Domain](docs/MARKETPLACE_DOMAIN.md).
+Migrations `003_marketplace_domain.sql` and `004_marketplace_commands.sql` add the marketplace schema and transactional command service: offer creation/publication, exchange request/accept/start/cancel/dispute and provider-confirmed completion. Commands use database idempotency records and append Event Ledger events plus outbox messages in the same transaction. Referral secrets are accepted only as ciphertext with a key reference. This is a backend reference service, not a deployed public API or production marketplace. See [Marketplace Domain](docs/MARKETPLACE_DOMAIN.md) and [Marketplace HTTP API v1](docs/MARKETPLACE_HTTP_API_V1.md). A framework-neutral authenticated command handler and route tests exist; a real identity-provider verifier, hosting adapter and marketplace-specific DB roles remain pending.
 
 ## Requirements
 
