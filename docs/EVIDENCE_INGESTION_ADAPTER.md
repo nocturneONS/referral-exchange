@@ -19,7 +19,7 @@ A positive answer to the first two does not establish the third. A valid provide
 - `EvidenceSubjectResolver` maps a source-scoped external subject reference to an internal account ID. The sender cannot choose `subjectId` directly.
 - Event type/version is checked against the authenticated source allow-list before Event Registry ingestion.
 - The payload digest is calculated server-side from canonical normalized evidence using SHA-256. Caller-supplied digest, verification flags, source labels and subject IDs are ignored.
-- Delivery and source-record keys are namespaced by authenticated `sourceId`, because the current in-memory registry's uniqueness scope is the broad `EventSource` category rather than an individual provider.
+- Authenticated `sourceId` is carried as a first-class field. The in-memory reference model and PostgreSQL constraints scope idempotency and source-record uniqueness to that source identity, not merely the broad `EventSource` category.
 - Raw credentials and arbitrary raw payload fields are not written to the ledger.
 
 ## API
