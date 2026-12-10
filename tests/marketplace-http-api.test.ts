@@ -74,6 +74,16 @@ describe("marketplace HTTP command API", () => {
     expect(service.provisionAccount).toHaveBeenCalledTimes(1);
   });
 
+  it("rejects invalid private-history pagination before provisioning an account", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/me/exchanges?limit=51", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(400);
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+    expect(service.listMyExchanges).not.toHaveBeenCalled();
+  });
+
   it("provisions from verified server-side identity and creates an offer using ciphertext only", async () => {
     const { handler, service } = setup();
     const response = await handler(request("/v1/offers", {
