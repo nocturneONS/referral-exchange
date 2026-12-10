@@ -86,6 +86,7 @@ export function deriveReputationEvidenceProfile(
     }
     if (row.status === "completed" && (row.completedAt === null || row.disputeResolution !== null)) throw new Error("Completed evidence requires completedAt and no dispute resolution");
     if (row.status === "disputed" && !["unresolved", "resolved_in_favor", "resolved_against"].includes(row.disputeResolution ?? "")) throw new Error("Disputed evidence requires a valid resolution state");
+    if (row.status === "disputed" && row.disputeResolution === "resolved_in_favor" && row.completedAt === null) throw new Error("A dispute resolved in favor requires a completedAt timestamp");
     if (row.status === "reversed" && row.disputeResolution !== null) throw new Error("Reversed evidence cannot also carry dispute resolution");
 
     if (row.verification === "unilateral_claim") unilateralClaims++;
