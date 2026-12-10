@@ -55,7 +55,7 @@ See [Admission Pathways](docs/ADMISSION_PATHWAYS.md).
 
 ### Marketplace domain foundation
 
-Migration `003_marketplace_domain.sql` adds accounts, referral programs, user-owned offers, exchange lifecycle records, provider attribution records and event links. Database constraints protect offer ownership, participant separation, duplicate open requests, exchange transitions and provider-attribution ownership. This is a persistence schema only: no public API, login integration, payment flow or production marketplace is deployed. See [Marketplace Domain](docs/MARKETPLACE_DOMAIN.md).
+Migrations `003_marketplace_domain.sql` and `004_marketplace_commands.sql` add the marketplace schema and transactional command service: offer creation/publication, exchange request/accept/start/cancel/dispute and provider-confirmed completion. Commands use database idempotency records and append Event Ledger events plus outbox messages in the same transaction. Referral secrets are accepted only as ciphertext with a key reference. This is a backend reference service, not a deployed public API or production marketplace. See [Marketplace Domain](docs/MARKETPLACE_DOMAIN.md).
 
 ## Requirements
 
@@ -98,4 +98,4 @@ See [Detection Baseline](docs/DETECTION_BASELINE.md) and [Enforcement & Moderati
 
 The CI workflow keeps its fast, isolated PostgreSQL 17 service tests and also has a separate Neon integration job for pushes and manual runs (pull-request runs do not receive repository secrets). Configure the repository Actions secret `DATABASE_URL` with the connection string for the dedicated `referral-exchange-test` Neon project. The job validates that the host is Neon and that TLS is required before connecting.
 
-**Important:** this integration suite applies migrations and truncates the ledger/outbox/source tables before testing. The Neon project/branch referenced by `DATABASE_URL` must remain a disposable test environment with no data to preserve. Never use a production connection string. The first Neon integration run has passed, including migrations 001–003 and nine PostgreSQL integration tests. This validates the current test-project connection and schema behavior, not a production deployment.
+**Important:** this integration suite applies migrations and truncates the ledger/outbox/source tables before testing. The Neon project/branch referenced by `DATABASE_URL` must remain a disposable test environment with no data to preserve. Never use a production connection string. The first Neon integration run passed migrations 001–003 and nine integration tests. A subsequent run is validating migration 004 and the transactional marketplace service. This validates the current test-project connection and schema behavior, not a production deployment.
