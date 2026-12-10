@@ -87,7 +87,7 @@
 - [x] Define and test the server-side authenticated evidence adapter contract (reference only).
 - [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
 - [x] Add an auth-provider-neutral account provisioning method that accepts only a verified external subject (actual authentication-provider integration remains pending).
-- [x] Add a framework-neutral authenticated marketplace HTTP command API with account identity resolved only from an injected verified identity (provider verifier and deployment remain pending).\n- [ ] Integrate a real authentication provider, mount the API in a hosting runtime, and provision marketplace application DB roles.\n- [x] Add owner-authorized offer pause/close commands with transactional event-ledger records.\n- [x] Add public active-offer discovery and authenticated account-scoped exchange reads with bounded pagination.\n- [x] Add owner-authorized offer metadata editing with idempotent commands and event-ledger records.
+- [x] Add a framework-neutral authenticated marketplace HTTP command API with account identity resolved only from an injected verified identity (provider verifier and deployment remain pending).\n- [ ] Integrate a real authentication provider, mount the API in a hosting runtime, and provision the tested marketplace runtime role in the selected database.\n- [x] Add owner-authorized offer pause/close commands with transactional event-ledger records.\n- [x] Add public active-offer discovery and authenticated account-scoped exchange reads with bounded pagination.\n- [x] Add owner-authorized offer metadata editing with idempotent commands and event-ledger records.
 - [x] Add framework-neutral provider callback HTTP ingress with exact raw-body HMAC verification, replay protection, provider allow-lists and idempotent event ingestion.
 - [ ] Add richer cursor pagination.
 - [ ] Identity and network feature extraction.
@@ -117,5 +117,6 @@
 - [ ] Privacy, security, and abuse-operation review.
 - [ ] KYC provider due diligence and data-retention design.
 - [ ] Human moderation workflow, evidence log and appeal process.
+- [x] Derive and test a column-scoped Marketplace API runtime grant matrix with a non-owner PostgreSQL role, including denial of referral ciphertext reads/updates and administrative/ledger mutations.
 - [ ] Migration and rollout plan.
 - [ ] Documented limitations and residual risks.
