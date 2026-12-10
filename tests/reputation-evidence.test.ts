@@ -51,8 +51,8 @@ describe("descriptive reputation evidence profile", () => {
   it("calculates rolling recency windows and age from first eligible completion", () => {
     const result = deriveReputationEvidenceProfile("account-a", [
       row("recent", { completedAt: "2026-12-09T10:00:00.000Z" }),
-      row("mid", { completedAt: "2026-10-01T10:00:00.000Z", counterpartyId: "account-c" }),
-      row("old", { completedAt: "2026-08-01T10:00:00.000Z", counterpartyId: "account-d" }),
+      row("mid", { startedAt: "2026-10-01T09:00:00.000Z", completedAt: "2026-10-01T10:00:00.000Z", counterpartyId: "account-c" }),
+      row("old", { startedAt: "2026-08-01T09:00:00.000Z", completedAt: "2026-08-01T10:00:00.000Z", counterpartyId: "account-d" }),
     ], asOf);
     expect(result.completedLast30Days).toBe(1);
     expect(result.completedLast90Days).toBe(2);
