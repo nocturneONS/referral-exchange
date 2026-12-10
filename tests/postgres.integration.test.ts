@@ -89,6 +89,35 @@ beforeAll(async () => {
   await pool.query(`GRANT UPDATE (available_at, attempts, locked_at, locked_by, lease_token, delivered_at, last_error, dead_lettered_at) ON event_outbox TO ${runtimeRoleName}`);
   await pool.query(`GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO ${runtimeRoleName}`);
   await pool.query(`GRANT SELECT, INSERT, UPDATE (delivery_id, request_fingerprint, first_seen_at, expires_at) ON evidence_delivery_nonces TO ${runtimeRoleName}`);
+
+  // Marketplace API grants are column-scoped. Referral ciphertext is insert-only;
+  // the runtime principal can never read or rotate stored referral secrets.
+  await pool.query(`GRANT SELECT (account_id, account_status, auth_provider, auth_subject_id, handle_normalized),
+    INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${runtimeRoleName}`);
+  await pool.query(`GRANT SELECT (program_id, program_status, program_name, provider_key) ON referral_programs TO ${runtimeRoleName}`);
+  await pool.query(`GRANT SELECT (offer_id, owner_account_id, program_id, offer_status, title, description, reward_summary,
+    created_at, published_at, referral_url_ciphertext, referral_code_ciphertext),
+    INSERT (owner_account_id, program_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
+    UPDATE (title, description, reward_summary, offer_status, published_at, closed_at, updated_at)
+    ON referral_offers TO ${runtimeRoleName}`);
+  await pool.query(`GRANT SELECT (exchange_id, offer_id, owner_account_id, requester_account_id, exchange_status, created_at, updated_at),
+    INSERT (offer_id, owner_account_id, requester_account_id), UPDATE (exchange_status)
+    ON exchanges TO ${runtimeRoleName}`);
+  await pool.query(`GRANT INSERT (exchange_id, beneficiary_account_id, program_id, provider_key, provider_reference,
+    provider_source_id, evidence_event_id, attribution_status, verified_at) ON referral_attributions TO ${runtimeRoleName}`);
+  await pool.query(`GRANT SELECT (actor_account_id, idempotency_key, request_fingerprint, command_type, result_entity_type, result_entity_id),
+    INSERT (actor_account_id, idempotency_key, command_type, request_fingerprint, result_entity_type),
+    UPDATE (result_entity_id) ON marketplace_command_idempotency TO ${runtimeRoleName}`);
+  await pool.query(`GRANT SELECT (event_type, event_version, evidence_domain, active) ON event_type_registry TO ${runtimeRoleName}`);
+  await pool.query(`GRANT SELECT (source_id, source_type, active) ON evidence_source_registry TO ${runtimeRoleName}`);
+  await pool.query(`GRANT SELECT (source_id, event_type, event_version) ON evidence_source_event_permissions TO ${runtimeRoleName}`);
+  await pool.query(`GRANT SELECT (event_id, source_id, idempotency_key, source_record_id, content_fingerprint, subject_id, evidence_domain, event_type, source),
+    INSERT (subject_id, actor_id, event_type, event_version, evidence_domain, source, source_id, source_record_id,
+      idempotency_key, content_fingerprint, payload_digest, occurred_at, schema_version)
+    ON event_ledger TO ${runtimeRoleName}`);
+  await pool.query(`GRANT INSERT (event_id, topic, payload) ON event_outbox TO ${runtimeRoleName}`);
+  await pool.query(`GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO ${runtimeRoleName}`);
+
   const runtimeUrl = new URL(connectionString!);
   runtimeUrl.username = runtimeRoleName;
   runtimeUrl.password = "integration-only-secret";
@@ -409,6 +438,80 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     expect(state.rows[0].delivered_at).toBeNull();
   });
 });
+
+
+  it("runs the complete marketplace lifecycle with column-scoped non-owner grants", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const platformSource = "limited-market-" + suffix;
+    await provisionPlatformSource(platformSource, [
+      "account.created", "referral_offer.created", "referral_offer.published",
+      "exchange.requested", "exchange.accepted", "exchange.started", "exchange.completed",
+    ]);
+    const service = new PostgresMarketplaceService({ pool: limitedPg!, platformSourceId: platformSource });
+    const owner = await service.provisionAccount({
+      authProvider: "limited-market-test", verifiedSubjectId: "owner-" + suffix,
+      handle: "limited_owner_" + suffix, displayName: "Limited owner",
+    });
+    const requester = await service.provisionAccount({
+      authProvider: "limited-market-test", verifiedSubjectId: "requester-" + suffix,
+      handle: "limited_req_" + suffix, displayName: "Limited requester",
+    });
+    const program = (await pool!.query(
+      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Limited role program') RETURNING program_id",
+      ["limited-provider-" + suffix, "limited-program-" + suffix],
+    )).rows[0].program_id as string;
+    const offerId = await service.createOffer({
+      actorAccountId: owner, idempotencyKey: "limited-create-" + suffix, programId: program,
+      title: "Limited role offer", referralUrlCiphertext: Buffer.from("ciphertext"),
+      encryptionKeyRef: "kms://integration/limited-key",
+    });
+    await service.updateOffer({
+      actorAccountId: owner, idempotencyKey: "limited-update-" + suffix,
+      entityId: offerId, description: "Updated through the restricted role",
+    });
+    await service.publishOffer({
+      actorAccountId: owner, idempotencyKey: "limited-publish-" + suffix, entityId: offerId,
+    });
+    const exchangeId = await service.requestExchange({
+      actorAccountId: requester, idempotencyKey: "limited-request-" + suffix, entityId: offerId,
+    });
+    await service.acceptExchange({
+      actorAccountId: owner, idempotencyKey: "limited-accept-" + suffix, entityId: exchangeId,
+    });
+    await service.startExchange({
+      actorAccountId: requester, idempotencyKey: "limited-start-" + suffix, entityId: exchangeId,
+    });
+
+    const providerSource = "limited-provider-source-" + suffix;
+    await provisionSource(providerSource, "referral.attribution_verified");
+    const evidence = await new PostgresEventStore(pg).ingest({
+      subjectId: requester, eventType: "referral.attribution_verified", eventVersion: 1,
+      occurredAt: new Date().toISOString(), source: "provider", sourceId: providerSource,
+      sourceRecordId: "verified-" + suffix, idempotencyKey: "verified-" + suffix,
+      payloadDigest: "sha256:verified-" + suffix,
+    });
+    await service.verifyProviderAttribution({
+      actorAccountId: requester, idempotencyKey: "limited-verify-" + suffix,
+      entityId: exchangeId, providerSourceId: providerSource,
+      providerKey: "limited-provider-" + suffix, providerReference: "external-" + suffix,
+      evidenceEventId: evidence.event.eventId,
+    });
+
+    const offers = await service.listActiveOffers({ programId: program });
+    expect(offers.some(offer => offer.offerId === offerId)).toBe(true);
+    const exchanges = await service.listMyExchanges({ accountId: requester });
+    expect(exchanges.find(exchange => exchange.exchangeId === exchangeId)?.exchangeStatus).toBe("completed");
+
+    const assertDenied = async (sql: string, values: unknown[] = []) => {
+      const client = await limitedPool!.connect();
+      try { await expect(client.query(sql, values)).rejects.toThrow(/permission denied/); }
+      finally { client.release(); }
+    };
+    await assertDenied("UPDATE referral_offers SET referral_url_ciphertext = $2 WHERE offer_id = $1::uuid", [offerId, Buffer.from("replacement")]);
+    await assertDenied("UPDATE evidence_source_registry SET active = false WHERE source_id = $1", [providerSource]);
+    await assertDenied("UPDATE event_ledger SET payload_digest = 'tampered' WHERE event_id = $1::uuid", [evidence.event.eventId]);
+    await assertDenied("DELETE FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
+  });
 
 afterAll(async () => {
   await limitedPool?.end();
