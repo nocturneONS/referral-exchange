@@ -439,8 +439,6 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     expect(state.rows[0].dead_lettered_at).not.toBeNull();
     expect(state.rows[0].delivered_at).toBeNull();
   });
-});
-
 
   it("runs the complete marketplace lifecycle with column-scoped non-owner grants", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -515,6 +513,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     await assertDenied("UPDATE event_ledger SET payload_digest = 'tampered' WHERE event_id = $1::uuid", [evidence.event.eventId]);
     await assertDenied("DELETE FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
   });
+});
 
 afterAll(async () => {
   await limitedPool?.end();
