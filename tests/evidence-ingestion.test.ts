@@ -3,7 +3,8 @@ import { EventRegistry } from "../packages/simulation-engine/src/event-registry.
 import { ingestAuthenticatedEvidence, type EvidenceIngestionDependencies, type EvidenceDeliveryRequest } from "../packages/simulation-engine/src/evidence-ingestion.js";
 const allowed = [{ eventType: "exchange.completed", eventVersion: 1 }];
 function setup() {
-  const registry = new EventRegistry({ idFactory: () => "event-1", clock: () => "2026-12-02T10:00:00.000Z" });
+  let generatedId = 0;
+  const registry = new EventRegistry({ idFactory: () => "event-" + (++generatedId), clock: () => "2026-12-02T10:00:00.000Z" });
   const dependencies: EvidenceIngestionDependencies = {
     registry,
     authenticator: { authenticate: request => request.credential === "valid-secret" ? { sourceId: "provider-a", source: "provider", active: true, allowedEventTypes: allowed } : null },
