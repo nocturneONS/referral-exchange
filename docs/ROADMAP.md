@@ -72,8 +72,8 @@
 - [x] Initial deterministic evidence-routing engine with ledger-backed subject validation and explainable moderation states (v0.1; no score or automatic sanctions).
 - [x] Expose separate 24-hour, 72-hour and 7-day evidence windows; use only the 7-day window in the current policy router, with no production thresholds selected.
 - [x] Add a descriptive direct-exchange reputation evidence profile (verification source, disputes, reversals, recency and counterparty concentration); no score or sanctions.
-- [ ] Add independent reliability dimensions and policy audit records.
-- [ ] Pure TypeScript reputation and reliability modules.
+- [x] Add an independent reliability evidence profile for provenance, confirmation consistency, source completeness, dispute outcomes, reversals, ingestion delay and corrections; rates expose denominators and no reliability score is produced.
+- [ ] Add versioned policy audit records and evaluate a future trust report that keeps reputation and reliability as separate axes.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
