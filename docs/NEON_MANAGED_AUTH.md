@@ -12,7 +12,7 @@ project's branch name, not a production environment).
 - Email/password: enabled; sign-up requires email verification using OTP.
 - Password reset revokes existing sessions.
 - Localhost origins: allowed for development.
-- Trusted redirect origins: none configured yet.
+- Trusted redirect origin: `https://nocturneons.github.io` (temporary public auth smoke-test page).
 - Email sender: Neon's shared test sender.
 - Google OAuth: Neon's shared development/pre-production credentials.
 
@@ -38,6 +38,22 @@ The verifier currently derives the expected issuer and audience from
 `new URL(NEON_AUTH_BASE_URL).origin`, matching Neon's Managed Auth function
 verification guidance. Confirm the exact `iss`, `aud` and `typ` claims from a
 real token before enabling any hosted API route.
+
+## Provider-neutral authentication boundary
+
+The Marketplace API depends only on the provider-neutral
+`MarketplaceAuthenticator` contract in
+`packages/simulation-engine/src/marketplace-authenticator.ts`. The Neon
+implementation is an adapter in `neon-better-authenticator.ts`; it is wired
+into the API by dependency injection. No Neon SDK, JWT claim, or Neon URL is
+referenced by the API handler itself.
+
+A future Supabase Auth, Clerk, Auth0 or self-hosted OIDC adapter must implement
+the same contract and return a provider-namespaced verified subject. Provider
+switching therefore does not require changing Marketplace routes or command
+logic. Account linking/migration between different identity providers is a
+separate, explicit user-verification workflow; changing the adapter alone must
+not silently merge accounts.
 
 ## API wiring
 
@@ -92,12 +108,13 @@ npm run build --workspace @referral-exchange/auth-smoke-test
 ```
 
 The GitHub Actions workflow `.github/workflows/deploy-auth-smoke-test.yml`
-builds the site and attempts to deploy it to GitHub Pages on updates to this
-branch. The build has passed. The first deployment was rejected because GitHub
-Pages is not enabled for this repository. In repository Settings → Pages,
-select **GitHub Actions** as the build and deployment source, then rerun the
-workflow. The Neon Auth trusted-domain allow-list already includes
+builds and deploys the page to GitHub Pages on updates to this branch. The
+deployment is currently successful. Repository Pages source is **GitHub
+Actions**, and the Neon Auth trusted-domain allow-list includes
 `https://nocturneons.github.io`.
+
+Open the temporary test page at
+`https://nocturneons.github.io/referral-exchange/`.
 
 The test page is public when deployed, but authentication is handled by the
 Neon test project. Do not enter a password reused elsewhere. This page does
