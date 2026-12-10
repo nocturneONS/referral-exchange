@@ -43,6 +43,11 @@ describe("HMAC evidence source authentication", () => {
     await expect(authenticator.authenticate({ ...valid, timestamp: String(Number(valid.timestamp) - 1000) })).resolves.toBeNull();
     expect(calls).toHaveLength(0);
   });
+  it("rejects oversized request bodies before parsing", async () => {
+    const { authenticator } = setup();
+    const oversized = request({ rawBody: " ".repeat(1_048_577), payload: {} });
+    await expect(authenticator.authenticate(oversized)).resolves.toBeNull();
+  });
   it("rejects invalid signatures, unknown sources and weak/missing secrets", async () => {
     const { authenticator } = setup();
     const valid = request();
