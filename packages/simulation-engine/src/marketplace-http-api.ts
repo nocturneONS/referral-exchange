@@ -165,6 +165,9 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
           return value;
         };
         const programId = url.searchParams.get("programId") ?? undefined;
+        if (programId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(programId)) {
+          throw new HttpError(400, "programId must be a UUID");
+        }
         const offers = await options.service.listActiveOffers({
           ...(programId ? { programId } : {}),
           limit: parsePage("limit", 20, 50),
@@ -181,10 +184,6 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         if (!identity || !identity.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
           throw new HttpError(401, "Authentication did not provide a verified account identity");
         }
-        const accountId = await options.service.provisionAccount({
-          authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
-          handle: identity.handle, displayName: identity.displayName,
-        });
         const parsePage = (name: string, fallback: number, max: number): number => {
           const raw = url.searchParams.get(name);
           if (raw === null) return fallback;
@@ -193,6 +192,10 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
           if (!Number.isSafeInteger(value) || value > max) throw new HttpError(400, `${name} is outside the allowed range`);
           return value;
         };
+        const accountId = await options.service.provisionAccount({
+          authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
+          handle: identity.handle, displayName: identity.displayName,
+        });
         const exchanges = await options.service.listMyExchanges({
           accountId, limit: parsePage("limit", 20, 50), offset: parsePage("offset", 0, 10_000),
         });
