@@ -1,111 +1,53 @@
-# PostgreSQL event ledger — proposed production schema
+# PostgreSQL event ledger and durable ingestion
 
 ## Status
 
-Design proposal only. The current `EventRegistry` is an in-memory reference model. This SQL is not applied to any database and must be reviewed against the eventual account model, provider contracts, privacy policy and operational workload before migration.
+The repository now contains a PostgreSQL migration and a driver-agnostic TypeScript store that accepts a pg-compatible pool. This is a persistence implementation and executable contract, but it has **not** been applied to a live database. No connection string, secrets, production account schema or database environment was supplied. The HMAC/mTLS authenticator and outbox worker are still deployment tasks.
 
-## Design goals
+## Components
 
-- Durable append-only event history with server-generated UUIDs.
-- Unique idempotency and source-record constraints enforced by PostgreSQL, not only application code.
-- Versioned allow-list for event types and registry-assigned evidence domains.
-- Explicit lineage and correction links without rewriting historical rows.
-- Minimal event data: identifiers, timestamps, source references and digests rather than unnecessary personal payloads.
+- `migrations/001_event_ledger.sql`: event type registry, append-only event ledger, lineage, outbox, trusted source registry and per-source event permissions.
+- `PostgresEventStore`: transactionally inserts an event, validates and writes same-subject lineage, and creates one outbox row in the same transaction.
+- `ingestAuthenticatedEvidenceAsync`: uses the same server-authenticated source/normalizer/subject-resolution boundary as the in-memory adapter, but awaits an asynchronous durable store.
+- `docs/EVIDENCE_INGESTION_ADAPTER.md`: source authenticity and normalization contract.
 
-## Proposed DDL
+## Transaction behavior
 
-```sql
-CREATE TABLE event_type_registry (
-  event_type text NOT NULL,
-  event_version integer NOT NULL CHECK (event_version > 0),
-  evidence_domain text NOT NULL CHECK (evidence_domain IN (
-    'exchange_behavior', 'exchange_integrity', 'referral_integrity',
-    'account_lifecycle', 'account_integrity'
-  )),
-  correction_allowed boolean NOT NULL DEFAULT true,
-  active boolean NOT NULL DEFAULT true,
-  PRIMARY KEY (event_type, event_version),
-  UNIQUE (event_type, event_version, evidence_domain)
-);
+1. Validate basic input before acquiring a connection.
+2. Begin a database transaction.
+3. Insert only if the event type/version exists and is active in the database registry.
+4. Let PostgreSQL unique constraints arbitrate concurrent deliveries.
+5. On conflict, load the row matching the source-scoped idempotency key and/or source-record key under row lock. Return the original event only when its server-computed SHA-256 fingerprint matches. Conflicting reuse is rejected.
+6. Verify all upstream event IDs exist and belong to the same subject; insert lineage edges.
+7. Insert the `trust.event.recorded` outbox row in the same transaction.
+8. Commit. Any failure rolls back the event, lineage and outbox together.
 
-CREATE TABLE event_ledger (
-  event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  subject_id text NOT NULL,
-  actor_id text,
-  event_type text NOT NULL,
-  event_version integer NOT NULL,
-  evidence_domain text NOT NULL,
-  source text NOT NULL CHECK (source IN ('platform', 'provider', 'moderator', 'migration')),
-  source_record_id text NOT NULL,
-  idempotency_key text NOT NULL,
-  content_fingerprint bytea NOT NULL,
-  payload_digest text NOT NULL,
-  payload_ref text,
-  occurred_at timestamptz NOT NULL,
-  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  corrects_event_id uuid REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
-  schema_version integer NOT NULL DEFAULT 1 CHECK (schema_version > 0),
-  FOREIGN KEY (event_type, event_version, evidence_domain)
-    REFERENCES event_type_registry(event_type, event_version, evidence_domain),
-  UNIQUE (source, idempotency_key),
-  UNIQUE (source, source_record_id),
-  CHECK (corrects_event_id IS NULL OR corrects_event_id <> event_id)
-);
+A replay through the source-record key may have a new delivery ID; it resolves to the original event if the canonical content is identical. A reused idempotency key with changed content is rejected. If the two unique keys resolve to different existing events, ingestion fails closed.
 
-CREATE INDEX event_ledger_subject_time_idx
-  ON event_ledger (subject_id, occurred_at DESC, event_id);
-CREATE INDEX event_ledger_type_time_idx
-  ON event_ledger (event_type, occurred_at DESC);
+## Outbox contract
 
-CREATE TABLE event_lineage (
-  event_id uuid NOT NULL REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
-  upstream_event_id uuid NOT NULL REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
-  PRIMARY KEY (event_id, upstream_event_id),
-  CHECK (event_id <> upstream_event_id)
-);
-CREATE INDEX event_lineage_upstream_idx ON event_lineage (upstream_event_id);
-```
+The migration creates one outbox row per event. A separate worker still needs to claim pending rows with `FOR UPDATE SKIP LOCKED`, deliver idempotently, record attempts and mark successful delivery. Consumers should deduplicate by event ID. The worker must not hold a database transaction open while waiting on a remote service.
 
-The registry table should be seeded through reviewed migrations. Runtime ingestion roles should have read access to active definitions but no permission to change registry rows. Historical definitions must remain available after deactivation.
+## Source registry and authentication
 
-## Required transactional ingestion algorithm
+The migration includes a source registry with source type, active state, authentication method and a secret-manager reference, plus an event-type permission table. It intentionally stores no HMAC secret. The current adapter still receives an injected authenticator; the production implementation must:
+- resolve source identity and permissions from this registry;
+- verify HMAC-SHA256 over exact raw request bytes, with timestamp tolerance, nonce/replay protection and constant-time comparison, or use mTLS service identity;
+- support key rotation/revocation and rate limiting;
+- never accept source ID, subject ID, event domain or verification status from the caller payload.
 
-1. Authenticate the source adapter and validate its event type/version against the registry.
-2. Canonicalize the accepted envelope server-side and compute a cryptographic content fingerprint. Do not trust a caller-provided fingerprint.
-3. Begin a transaction. Attempt the insert with the source-scoped idempotency key.
-4. On unique conflict, fetch the existing row under the relevant unique key. If the canonical fingerprint matches, return that existing event. If not, reject and emit an operational integrity alert.
-5. Apply the same compare-and-return rule for `(source, source_record_id)`; the source record cannot silently be rebound to a different subject or content.
-6. Insert lineage rows only after verifying that all upstream events exist and belong to the same evaluated subject unless a separately reviewed cross-subject event type explicitly permits otherwise.
-7. Commit the event and lineage rows together. Publish downstream work through a transactional outbox written in the same transaction.
+## Operational requirements before production
 
-Concurrent deliveries must rely on database unique constraints and transaction retry/lookup logic; an in-memory pre-check is not sufficient.
+- Apply migration to a disposable PostgreSQL instance and run real integration tests for concurrent duplicate requests, conflicting replays, transaction rollback, lineage ownership and outbox retry.
+- Choose actual database roles and grant ingestion only SELECT/INSERT on ledger tables, with narrowly scoped registry access. Migration intentionally does not create role grants.
+- Implement outbox worker and dead-letter/retry monitoring.
+- Add source registry administration and secret rotation.
+- Confirm subject ID type and tenancy isolation against the real account model.
+- Define retention, erasure/anonymization, backup expiry and access audit policy. Append-only evidence must not become indefinite retention of unnecessary personal data.
 
-## Append-only enforcement
+## Abuse and fairness boundaries
 
-Use a database trigger to reject UPDATE and DELETE on `event_ledger`, `event_lineage` and historical registry definitions. Grant the application ingestion role INSERT and SELECT only on ledger tables. A narrowly scoped migration/retention role may have separately audited privileges.
+Persistence makes evidence durable; it does not make the evidence truthful or the user dishonest. Provider authenticity, payload integrity and user integrity remain separate. This layer does not score, classify, KYC, restrict or ban accounts. Short early-account abuse windows can later consume trusted event timestamps, but account age, velocity and network context alone must not trigger adverse action.
 
-Corrections, reversals and provider retractions are new events linked to the prior record. A correction does not erase or mutate the original evidence. Enforce correction eligibility in the trusted ingestion service and add a database-side validation trigger if the threat model requires defense in depth.
 
-## Trust boundaries and privacy
-
-- The client cannot choose `event_id`, `recorded_at`, `evidence_domain`, `content_fingerprint` or verified campaign correlation IDs.
-- Provider adapters must validate signatures or authenticated API responses where supported and record source identity.
-- Do not use shared IP, device, household or geography as proof of campaign membership.
-- Keep sensitive referral/account details outside the ledger where possible; use opaque references and digests.
-- Define retention and deletion workflows before production. Append-only does not mean retaining personal data forever: minimize, segregate, expire or irreversibly anonymize personal payloads under an approved policy while preserving only legally justified audit metadata.
-- Restrict raw ledger access, encrypt backups, audit reads of sensitive references and test restore/replay.
-
-## Operational risks to test
-
-- Concurrent duplicate deliveries and unique-conflict retries.
-- Provider replays with changed payloads.
-- Source record IDs reused across provider tenants or event types.
-- Out-of-order events and late corrections.
-- Missing upstream events, lineage cycles and cross-subject dependencies.
-- Registry version deactivation and historical replay.
-- Retention, subject erasure/anonymization and backup expiry.
-- Outbox retry without duplicate downstream feature generation.
-
-## Relationship to early-account abuse controls
-
-This ledger supplies reliable facts and event timing; it does not itself classify abuse or impose penalties. The first operational cohort to evaluate should cover the short period after account creation, because a fast abuse loop can realize value before long-term reputation signals mature. Account age and raw activity volume must not independently trigger adverse action.
+See the migration at [migrations/001_event_ledger.sql](../migrations/001_event_ledger.sql) for the current executable DDL.
