@@ -57,7 +57,7 @@ async function appendPlatformEvent(
   input: { subjectId: string; actorId?: string; eventType: string; idempotencyKey: string; details?: Record<string, unknown> },
 ): Promise<void> {
   const occurredAt = new Date().toISOString();
-  const sourceRecordId = "marketplace:" + input.eventType + ":" + input.idempotencyKey;
+  const sourceRecordId = "marketplace:" + input.subjectId + ":" + input.eventType + ":" + input.idempotencyKey;
   const payloadDigest = sha256(JSON.stringify(input.details ?? {})).toString("hex");
   const canonical = JSON.stringify({
     subjectId: input.subjectId,
@@ -164,7 +164,7 @@ export class PostgresMarketplaceService {
       const result = await operation(client);
       await appendPlatformEvent(client, this.options.platformSourceId, {
         ...result.event,
-        idempotencyKey: "marketplace-event:" + idempotencyKey,
+        idempotencyKey: "marketplace-event:" + result.event.subjectId + ":" + idempotencyKey,
       });
       await client.query(
         `UPDATE marketplace_command_idempotency SET result_entity_id = $3::uuid
