@@ -366,6 +366,21 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     await expect(nonceStore.claim(nonceInput)).resolves.toBe("claimed");
     await expect(nonceStore.claim(nonceInput)).resolves.toBe("same_delivery");
 
+    // The runtime principal may append evidence and operate outbox/nonce state,
+    // but cannot administer source permissions or rewrite immutable ledger records.
+    await expect(limitedPg!.connect().then(async client => {
+      try { await client.query("UPDATE event_ledger SET payload_digest = 'tampered' WHERE event_id = $1::uuid", [inserted.event.eventId]); }
+      finally { client.release(); }
+    })).rejects.toThrow(/permission denied/);
+    await expect(limitedPg!.connect().then(async client => {
+      try { await client.query("UPDATE evidence_source_registry SET active = false WHERE source_id = $1", [sourceId]); }
+      finally { client.release(); }
+    })).rejects.toThrow(/permission denied/);
+    await expect(limitedPg!.connect().then(async client => {
+      try { await client.query("UPDATE event_outbox SET topic = 'attacker.topic' WHERE event_id = $1::uuid", [inserted.event.eventId]); }
+      finally { client.release(); }
+    })).rejects.toThrow(/permission denied/);
+
     const worker = new PostgresOutboxWorker(limitedPg!, { deliver: async () => undefined }, { workerId: "limited-worker", batchSize: 1 });
     const [message] = await worker.claimBatch();
     expect(message?.eventId).toBe(inserted.event.eventId);
