@@ -18,8 +18,9 @@ This is the first executable Trust Engine policy router. It is a deterministic T
 2. Resolve ledger-backed behavioral evidence for that subject.
 3. Aggregate evidence conservatively: same-domain observations, shared event IDs and declared dependencies merge into one cluster.
 4. Keep network and velocity context outside the risk-signal count.
-5. Pass deduplicated counts into the existing graduated moderation policy.
-6. Return a versioned, explainable state: normal, enhanced monitoring, verification requested or human review.
+5. Produce separate rolling 24-hour, 72-hour and 7-day evidence summaries. The current policy uses only the 7-day window; shorter windows are exposed for evaluation, not independent enforcement thresholds.
+6. Pass deduplicated 7-day counts into the existing graduated moderation policy.
+7. Return a versioned, explainable state: normal, enhanced monitoring, verification requested or human review.
 
 ## Safeguards
 
