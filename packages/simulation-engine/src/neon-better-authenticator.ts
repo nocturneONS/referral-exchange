@@ -1,0 +1,111 @@
+import { createHash } from "node:crypto";
+import {
+  createRemoteJWKSet,
+  jwtVerify,
+  type JWTPayload,
+} from "jose";
+import type {
+  MarketplaceAuthenticator,
+  VerifiedMarketplaceIdentity,
+} from "./marketplace-http-api.js";
+
+export interface NeonBetterAuthOptions {
+  /** Neon Managed Better Auth JWKS endpoint from Neon Auth configuration. */
+  jwksUrl: string;
+  /** Expected issuer. For Neon Managed Better Auth, use the auth URL origin. */
+  issuer: string;
+  /** Expected audience. Keep this equal to the configured API audience. */
+  audience: string;
+  /** Optional verifier injection for deterministic cryptographic tests. */
+  jwks?: ReturnType<typeof createRemoteJWKSet>;
+}
+
+const ALLOWED_ALGORITHMS = ["EdDSA", "ES256", "RS256"] as const;
+const TOKEN_TYPE = "JWT";
+
+function requiredClaimString(payload: JWTPayload, key: "sub"): string {
+  const value = payload[key];
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > 255) {
+    throw new Error("Invalid identity token");
+  }
+  return value;
+}
+
+function safeText(value: unknown, fallback: string, maxLength: number): string {
+  if (typeof value !== "string") return fallback;
+  const normalized = value.replace(/[\\u0000-\\u001f\\u007f]/g, "").trim();
+  return normalized ? normalized.slice(0, maxLength) : fallback;
+}
+
+function createStableHandle(payload: JWTPayload, subjectId: string): string {
+  const email = typeof payload.email === "string" ? payload.email : "";
+  const emailLocalPart = email.includes("@") ? email.slice(0, email.indexOf("@")) : "";
+  const preferred = safeText(
+    payload.preferred_username ?? payload.username ?? emailLocalPart ?? payload.name,
+    "member",
+    80,
+  );
+  let base = preferred.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^[_-]+|[_-]+$/g, "");
+  if (!base || !/^[a-z0-9]/.test(base)) base = "member";
+  const suffix = createHash("sha256").update(subjectId).digest("hex").slice(0, 7);
+  return `${base.slice(0, 22)}_${suffix}`.slice(0, 30);
+}
+
+function mapIdentity(payload: JWTPayload, issuer: string): VerifiedMarketplaceIdentity {
+  const subjectId = requiredClaimString(payload, "sub");
+  const email = typeof payload.email === "string" ? payload.email : "";
+  const fallbackName = email.includes("@") ? email.slice(0, email.indexOf("@")) : "Referral Exchange member";
+  const displayName = safeText(payload.name ?? payload.preferred_username, fallbackName, 80);
+  return {
+    authProvider: `neon-managed-better-auth:${issuer}`,
+    subjectId,
+    handle: createStableHandle(payload, subjectId),
+    displayName,
+  };
+}
+
+/**
+ * Verifies Neon Managed Better Auth JWTs with the branch-scoped JWKS.
+ *
+ * This deliberately accepts JWT bearer tokens only. Better Auth session cookies
+ * and opaque tokens are not accepted by this API. The client must obtain a JWT
+ * from the Managed Better Auth JWT endpoint and send it as Authorization: Bearer.
+ */
+export function createNeonBetterAuthAuthenticator(
+  options: NeonBetterAuthOptions,
+): MarketplaceAuthenticator {
+  const issuerUrl = new URL(options.issuer);
+  const audienceUrl = new URL(options.audience);
+  const jwksUrl = new URL(options.jwksUrl);
+  if (issuerUrl.protocol !== "https:" || audienceUrl.protocol !== "https:" || jwksUrl.protocol !== "https:") {
+    throw new Error("Neon Auth issuer, audience and JWKS URL must use HTTPS");
+  }
+  if (issuerUrl.username || issuerUrl.password || audienceUrl.username || audienceUrl.password ||
+      jwksUrl.username || jwksUrl.password) {
+    throw new Error("Neon Auth URLs must not contain credentials");
+  }
+
+  const jwks = options.jwks ?? createRemoteJWKSet(jwksUrl);
+  const normalizedIssuer = issuerUrl.origin;
+  const normalizedAudience = audienceUrl.origin;
+
+  return {
+    async verifyAuthorizationHeader(value: string): Promise<VerifiedMarketplaceIdentity> {
+      const match = /^Bearer ([A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+)$/i.exec(value.trim());
+      if (!match) throw new Error("Invalid bearer token");
+
+      const { payload, protectedHeader } = await jwtVerify(match[1], jwks, {
+        issuer: normalizedIssuer,
+        audience: normalizedAudience,
+        algorithms: [...ALLOWED_ALGORITHMS],
+        requiredClaims: ["sub", "iss", "aud", "exp"],
+        clockTolerance: 5,
+      });
+
+      if (protectedHeader.typ !== TOKEN_TYPE) {
+        throw new Error("Invalid token purpose");
+      }
+      return mapIdentity(payload, normalizedIssuer);
+    },
+  };
+}
