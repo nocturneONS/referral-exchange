@@ -74,7 +74,8 @@
 - [ ] Complete production key rotation/revocation operations and validate deployment-specific roles later.
 - [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries.
 - [x] Add versioned migrations for ledger, source registry, event permissions, lineage validation and outbox.
-- [x] Add marketplace domain migration for accounts, referral programs, offers, exchange lifecycle, provider attribution and event links; validate it in Neon CI.
+- [x] Add marketplace domain migrations for accounts, referral programs, offers, exchange lifecycle, provider attribution, command idempotency and event links.
+- [x] Add transactional marketplace service for offer publication, exchange request/accept/start/cancel/dispute and provider-confirmed completion; integration validation in progress.
 - [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
 
 ## Milestone 2 — Trust Engine v0.x
@@ -85,6 +86,7 @@
 - [x] Add a versioned descriptive Trust Evidence Report that combines reputation and reliability side by side while preserving separate axes, denominators and no-score/no-decision safeguards.
 - [x] Define and test the server-side authenticated evidence adapter contract (reference only).
 - [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
+- [ ] Add public API/auth integration, account provisioning, offer edit/pause/close, provider callback ingress and application DB roles.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
