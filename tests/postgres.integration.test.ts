@@ -123,7 +123,7 @@ beforeAll(async () => {
       idempotency_key, content_fingerprint, payload_digest, occurred_at, schema_version)
     ON event_ledger TO ${marketplaceRoleName}`);
   await pool.query(`GRANT INSERT (event_id, topic, payload) ON event_outbox TO ${marketplaceRoleName}`);
-  await pool.query(`GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO ${runtimeRoleName}`);
+  await pool.query(`GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO ${marketplaceRoleName}`);
 
   const runtimeUrl = new URL(connectionString!);
   runtimeUrl.username = runtimeRoleName;
@@ -523,6 +523,8 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     await assertDenied("UPDATE evidence_source_registry SET active = false WHERE source_id = $1", [providerSource]);
     await assertDenied("UPDATE event_ledger SET payload_digest = 'tampered' WHERE event_id = $1::uuid", [evidence.event.eventId]);
     await assertDenied("DELETE FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
+    await assertDenied("SELECT * FROM event_outbox WHERE event_id = $1::uuid", [evidence.event.eventId]);
+    await assertDenied("UPDATE event_outbox SET topic = 'changed' WHERE event_id = $1::uuid", [evidence.event.eventId]);
   });
 });
 
