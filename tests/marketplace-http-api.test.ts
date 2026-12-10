@@ -116,6 +116,48 @@ describe("marketplace HTTP command API", () => {
     expect(service.provisionAccount).toHaveBeenCalledTimes(1);
   });
 
+  it("accepts a different provider adapter without changing Marketplace API code", async () => {
+    const service = {
+      provisionAccount: vi.fn().mockResolvedValue(accountId),
+      createOffer: vi.fn().mockResolvedValue(offerId),
+      publishOffer: vi.fn().mockResolvedValue(offerId),
+      pauseOffer: vi.fn().mockResolvedValue(offerId),
+      closeOffer: vi.fn().mockResolvedValue(offerId),
+      updateOffer: vi.fn().mockResolvedValue(offerId),
+      listActiveOffers: vi.fn().mockResolvedValue([]),
+      listMyExchanges: vi.fn().mockResolvedValue([]),
+      requestExchange: vi.fn().mockResolvedValue(exchangeId),
+      acceptExchange: vi.fn().mockResolvedValue(exchangeId),
+      startExchange: vi.fn().mockResolvedValue(exchangeId),
+      cancelExchange: vi.fn().mockResolvedValue(exchangeId),
+      disputeExchange: vi.fn().mockResolvedValue(exchangeId),
+    };
+    const externalIdentity = {
+      authProvider: "example-oidc:https://identity.example",
+      subjectId: "provider-subject-987",
+      handle: "external_member",
+      displayName: "External Member",
+    };
+    const authenticator = {
+      verifyAuthorizationHeader: vi.fn().mockResolvedValue(externalIdentity),
+    };
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator,
+    });
+    const response = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Provider-neutral test",
+    }));
+    expect(response.status).toBe(201);
+    expect(service.provisionAccount).toHaveBeenCalledWith({
+      authProvider: externalIdentity.authProvider,
+      verifiedSubjectId: externalIdentity.subjectId,
+      handle: externalIdentity.handle,
+      displayName: externalIdentity.displayName,
+    });
+  });
+
   it("rejects requests without bearer authentication and does not provision an account", async () => {
     const { handler, service } = setup();
     const response = await handler(new Request("https://marketplace.test/v1/offers", {
