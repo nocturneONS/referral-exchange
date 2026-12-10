@@ -1,0 +1,215 @@
+import type { PostgresMarketplaceService } from "./postgres-marketplace-service.js";
+
+export interface VerifiedMarketplaceIdentity {
+  /** Stable issuer identifier selected by the server-side identity adapter. */
+  authProvider: string;
+  /** Subject identifier extracted only from a successfully verified token/session. */
+  subjectId: string;
+  /** A validated public handle supplied by the trusted identity/profile adapter. */
+  handle: string;
+  /** A display name supplied by the trusted identity/profile adapter. */
+  displayName: string;
+}
+
+export interface MarketplaceAuthenticator {
+  verifyAuthorizationHeader(value: string): Promise<VerifiedMarketplaceIdentity>;
+}
+
+type MarketplaceCommands = Pick<
+  PostgresMarketplaceService,
+  | "provisionAccount"
+  | "createOffer"
+  | "publishOffer"
+  | "requestExchange"
+  | "acceptExchange"
+  | "startExchange"
+  | "cancelExchange"
+  | "disputeExchange"
+>;
+
+export interface MarketplaceApiOptions {
+  service: MarketplaceCommands;
+  authenticator: MarketplaceAuthenticator;
+  maxBodyBytes?: number;
+}
+
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
+const json = (status: number, body: Record<string, unknown>): Response =>
+  Response.json(body, { status, headers: { "cache-control": "no-store" } });
+
+function objectBody(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new HttpError(400, "Request body must be a JSON object");
+  }
+  return value as Record<string, unknown>;
+}
+
+function requireString(body: Record<string, unknown>, key: string, max = 500): string {
+  const value = body[key];
+  if (typeof value !== "string" || !value.trim() || value.length > max) {
+    throw new HttpError(400, `${key} is required and must be at most ${max} characters`);
+  }
+  return value;
+}
+
+function optionalString(body: Record<string, unknown>, key: string, max: number): string | undefined {
+  const value = body[key];
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || value.length > max) throw new HttpError(400, `${key} must be a string of at most ${max} characters`);
+  return value;
+}
+
+function decodeCiphertext(value: unknown, key: string): Buffer | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "string" || value.length > 16_384 || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+    throw new HttpError(400, `${key} must be base64-encoded ciphertext`);
+  }
+  const decoded = Buffer.from(value, "base64");
+  if (decoded.length === 0 || decoded.toString("base64") !== value) throw new HttpError(400, `${key} must contain canonical non-empty base64 ciphertext`);
+  return decoded;
+}
+
+async function readJson(request: Request, maxBytes: number): Promise<Record<string, unknown>> {
+  if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
+    throw new HttpError(415, "Content-Type must be application/json");
+  }
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (declaredLength > maxBytes) throw new HttpError(413, "Request body is too large");
+  if (!request.body) throw new HttpError(400, "Request body is required");
+
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        throw new HttpError(413, "Request body is too large");
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks)));
+  } catch {
+    throw new HttpError(400, "Request body must contain valid UTF-8 JSON");
+  }
+  return objectBody(parsed);
+}
+
+function idempotencyKey(request: Request): string {
+  const key = request.headers.get("idempotency-key");
+  if (!key || key.trim().length < 8 || key.length > 200) {
+    throw new HttpError(400, "A valid Idempotency-Key header (8–200 characters) is required");
+  }
+  return key;
+}
+
+function errorResponse(error: unknown): Response {
+  if (error instanceof HttpError) return json(error.status, { error: error.message });
+  // Do not leak SQL errors, provider details, tokens, or internal identifiers.
+  return json(409, { error: "The marketplace command could not be completed" });
+}
+
+/**
+ * Framework-neutral HTTP API handler. The injected authenticator MUST verify signature,
+ * issuer, audience, expiry and token purpose before returning a subject. No caller-supplied
+ * account ID or provider name is trusted.
+ */
+export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (request: Request) => Promise<Response> {
+  const maxBodyBytes = options.maxBodyBytes ?? 32 * 1024;
+  if (!Number.isInteger(maxBodyBytes) || maxBodyBytes < 1024 || maxBodyBytes > 256 * 1024) {
+    throw new Error("maxBodyBytes must be between 1024 and 262144");
+  }
+
+  return async (request: Request): Promise<Response> => {
+    try {
+      if (request.method !== "POST") return json(405, { error: "Method not allowed" });
+      const url = new URL(request.url);
+      const path = url.pathname.replace(/\/$/, "") || "/";
+      const authHeader = request.headers.get("authorization");
+      if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+
+      let identity: VerifiedMarketplaceIdentity;
+      try {
+        identity = await options.authenticator.verifyAuthorizationHeader(authHeader);
+      } catch {
+        throw new HttpError(401, "Authentication failed");
+      }
+      if (!identity || !identity.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
+        throw new HttpError(401, "Authentication did not provide a verified account identity");
+      }
+
+      const accountId = await options.service.provisionAccount({
+        authProvider: identity.authProvider,
+        verifiedSubjectId: identity.subjectId,
+        handle: identity.handle,
+        displayName: identity.displayName,
+      });
+
+      const key = idempotencyKey(request);
+      const body = await readJson(request, maxBodyBytes);
+      const match = path.match(/^\/v1\/(offers|exchanges)(?:\/([0-9a-f-]{36}))?(?:\/(publish|exchanges|accept|start|cancel|dispute))?$/i);
+
+      if (path === "/v1/offers") {
+        const ciphertextUrl = decodeCiphertext(body.referralUrlCiphertext, "referralUrlCiphertext");
+        const ciphertextCode = decodeCiphertext(body.referralCodeCiphertext, "referralCodeCiphertext");
+        const offerId = await options.service.createOffer({
+          actorAccountId: accountId,
+          idempotencyKey: key,
+          programId: requireString(body, "programId", 36),
+          title: requireString(body, "title", 120),
+          description: optionalString(body, "description", 4000),
+          rewardSummary: optionalString(body, "rewardSummary", 500),
+          referralUrlCiphertext: ciphertextUrl,
+          referralCodeCiphertext: ciphertextCode,
+          encryptionKeyRef: optionalString(body, "encryptionKeyRef", 500),
+        });
+        return json(201, { data: { offerId } });
+      }
+
+      if (!match) throw new HttpError(404, "Route not found");
+      const [, resource, entityId, action] = match;
+      if (!entityId || !action) throw new HttpError(404, "Route not found");
+      if (resource === "offers" && action === "publish") {
+        const offerId = await options.service.publishOffer({ actorAccountId: accountId, idempotencyKey: key, entityId });
+        return json(200, { data: { offerId } });
+      }
+      if (resource === "offers" && action === "exchanges") {
+        const exchangeId = await options.service.requestExchange({ actorAccountId: accountId, idempotencyKey: key, entityId });
+        return json(201, { data: { exchangeId } });
+      }
+      if (resource === "exchanges") {
+        const command = {
+          actorAccountId: accountId,
+          idempotencyKey: key,
+          entityId,
+        };
+        const handlers = {
+          accept: options.service.acceptExchange,
+          start: options.service.startExchange,
+          cancel: options.service.cancelExchange,
+          dispute: options.service.disputeExchange,
+        } as const;
+        const handler = action && action in handlers ? handlers[action as keyof typeof handlers] : undefined;
+        if (!handler) throw new HttpError(404, "Route not found");
+        const exchangeId = await handler.call(options.service, command);
+        return json(200, { data: { exchangeId } });
+      }
+      throw new HttpError(404, "Route not found");
+    } catch (error) {
+      return errorResponse(error);
+    }
+  };
+}
