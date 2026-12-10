@@ -32,6 +32,11 @@ describe("Trust Engine v0.1", () => {
     expect(result.state).toBe("verification_requested");
     expect(result.evidence.distinctRiskSignals).toBe(2);
     expect(result.evidence.signalDays).toBe(2);
+    expect(result.evidenceWindows).toEqual([
+      { windowDays: 1, distinctRiskSignals: 1, signalDays: 1, networkContextObservations: 0, activityVelocityObservations: 0 },
+      { windowDays: 3, distinctRiskSignals: 2, signalDays: 2, networkContextObservations: 0, activityVelocityObservations: 0 },
+      { windowDays: 7, distinctRiskSignals: 2, signalDays: 2, networkContextObservations: 0, activityVelocityObservations: 0 },
+    ]);
     expect(result.automaticBan).toBe(false);
     expect(result.enforcement.automaticBan).toBe(false);
   });
@@ -48,6 +53,21 @@ describe("Trust Engine v0.1", () => {
     });
     expect(result.evidence.distinctRiskSignals).toBe(1);
     expect(result.state).toBe("normal");
+  });
+
+  it("does not let stale evidence outside the 7-day window trigger escalation", () => {
+    const { registry, exchange1, referral } = fixture();
+    const result = evaluateTrust(registry, {
+      subjectId: "account-a", evaluatedAt: "2026-12-20T00:00:00Z",
+      behavioralSignals: [
+        signal("old-exchange", exchange1.eventId, "2026-12-01T12:00:00Z"),
+        signal("old-referral", referral.eventId, "2026-12-02T12:00:00Z"),
+      ],
+      kycState: "not_requested", activityAccelerationRatio: 1, previousKycRequests: 0, previousModerationCases: 0,
+    });
+    expect(result.state).toBe("normal");
+    expect(result.evidence.distinctRiskSignals).toBe(0);
+    expect(result.evidenceWindows.map(row => row.distinctRiskSignals)).toEqual([0, 0, 0]);
   });
 
   it("does not escalate for acceleration or network context alone", () => {
