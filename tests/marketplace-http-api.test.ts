@@ -19,6 +19,7 @@ function setup() {
     publishOffer: vi.fn().mockResolvedValue(offerId),
     pauseOffer: vi.fn().mockResolvedValue(offerId),
     closeOffer: vi.fn().mockResolvedValue(offerId),
+    updateOffer: vi.fn().mockResolvedValue(offerId),
     listActiveOffers: vi.fn().mockResolvedValue([{ offerId, title: "Hosting referral" }]),
     listMyExchanges: vi.fn().mockResolvedValue([{ exchangeId, exchangeStatus: "requested" }]),
     requestExchange: vi.fn().mockResolvedValue(exchangeId),
@@ -167,6 +168,24 @@ describe("marketplace HTTP command API", () => {
     expect((await handler(request(`/v1/exchanges/${exchangeId}/dispute`))).status).toBe(200);
     expect(service.publishOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
     expect(service.acceptExchange).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: exchangeId });
+  });
+
+  it("allows an owner-scoped metadata PATCH with an idempotency key", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request(`https://marketplace.test/v1/offers/${offerId}`, {
+      method: "PATCH",
+      headers: {
+        authorization: "Bearer signed-token",
+        "content-type": "application/json",
+        "idempotency-key": "offer-edit-0001",
+      },
+      body: JSON.stringify({ title: "Updated referral", description: "" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(service.updateOffer).toHaveBeenCalledWith({
+      actorAccountId: accountId, idempotencyKey: "offer-edit-0001",
+      entityId: offerId, title: "Updated referral", description: "",
+    });
   });
 
   it("routes owner pause and close commands through the authenticated account", async () => {
