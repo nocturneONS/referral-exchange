@@ -73,6 +73,8 @@ jobs:
           node-version: 24
       - run: npm install
       - run: npm test
+      - name: Run reliability evidence profile regression tests
+        run: npx vitest run tests/reliability-evidence.test.ts
       - run: npm run typecheck
       - run: npm run build
       - name: Run admission pathway study on push
