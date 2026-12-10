@@ -70,10 +70,12 @@ beforeAll(async () => {
   const migration2 = await readFile(new URL("../migrations/002_hmac_and_outbox_worker.sql", import.meta.url), "utf8");
   const migration3 = await readFile(new URL("../migrations/003_marketplace_domain.sql", import.meta.url), "utf8");
   const migration4 = await readFile(new URL("../migrations/004_marketplace_commands.sql", import.meta.url), "utf8");
+  const migration5 = await readFile(new URL("../migrations/005_marketplace_offer_events.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
   await pool.query(migration4);
+  await pool.query(migration5);
   await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
 
@@ -102,7 +104,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     const platformSource = "market-platform-" + suffix;
     await provisionPlatformSource(platformSource, [
       "account.created", "referral_offer.created", "referral_offer.published", "exchange.requested",
-      "exchange.accepted", "exchange.started", "exchange.cancelled", "exchange.disputed", "exchange.completed",
+      "exchange.accepted", "exchange.started", "exchange.cancelled", "exchange.disputed", "exchange.completed", "referral_offer.updated",
     ]);
     const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
     const owner = await service.provisionAccount({
@@ -137,6 +139,20 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       title: "Different payload", referralUrlCiphertext: Buffer.from("encrypted-test-payload"),
       encryptionKeyRef: "kms://integration/test-key",
     })).rejects.toThrow(/Idempotency key reused/);
+
+    await expect(service.updateOffer({
+      actorAccountId: requester, idempotencyKey: "unauthorized-edit-" + suffix,
+      entityId: offerId, title: "Unauthorized edit",
+    })).rejects.toThrow();
+    await service.updateOffer({
+      actorAccountId: owner, idempotencyKey: "edit-offer-" + suffix,
+      entityId: offerId, title: "Updated marketplace offer", description: "",
+    });
+    const editedOffer = await pool!.query(
+      "SELECT title, description FROM referral_offers WHERE offer_id = $1::uuid",
+      [offerId],
+    );
+    expect(editedOffer.rows[0]).toEqual({ title: "Updated marketplace offer", description: "" });
 
     await service.publishOffer({ actorAccountId: owner, idempotencyKey: "publish-offer-" + suffix, entityId: offerId });
     const exchangeId = await service.requestExchange({
