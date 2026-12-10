@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import type { PgClient, PgPool } from "./postgres-event-store.js";
 
 export interface MarketplaceServiceOptions {
