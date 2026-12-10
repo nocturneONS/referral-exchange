@@ -63,6 +63,7 @@
 - [x] Add trusted correlation-group deduplication for split event IDs, without treating network proximity as proof or transferring liability across accounts.
 - [x] Surface verified cross-account campaign context for human review with zero individual risk contribution and no automatic enforcement.
 - [x] Add an in-memory Event Registry reference model with generated IDs, idempotent ingestion, source-record deduplication, event lineage and append-only corrections.
+- [x] Adversarially enforce same-subject event lineage/corrections and reject malformed runtime provenance and duplicate lineage references.
 - [ ] Implement durable transactional ingestion constraints and trusted source adapters before production use.
 - [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries (design only).
 - [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
