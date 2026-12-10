@@ -49,7 +49,9 @@ Before production use, replace the injected reference callbacks with concrete, a
 - transactional outbox, retry policy, rate limits, monitoring and integrity alerts;
 - secret storage/rotation, audit access controls, retention and deletion/anonymization workflows.
 
-Do not claim HMAC/mTLS is implemented by this module. The authenticator is an explicit trust boundary that production infrastructure must supply.
+The repository now includes an HMAC-SHA256 authenticator reference implementation in `hmac-authenticator.ts`. It signs the exact raw body together with timestamp, nonce and delivery ID; binds the parsed payload to those raw bytes; enforces timestamp tolerance; compares MACs with `timingSafeEqual`; and delegates nonce claims to a durable store. `PostgresEvidenceNonceStore` allows only an identical retry (same source, nonce, delivery ID and body fingerprint) to pass through to downstream idempotency; reusing a nonce with different content is rejected.
+
+This is still not a turnkey production deployment: the HTTP adapter must preserve exact raw request bytes, source configuration and secrets must be provisioned, the secret resolver must use a real secret manager, and migration `002_hmac_and_outbox_worker.sql` must be applied and integration-tested. Do not log signatures, secrets or raw payloads.
 
 ## Abuse and fairness safeguards
 
