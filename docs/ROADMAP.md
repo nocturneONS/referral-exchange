@@ -68,6 +68,7 @@
 - [x] Add a PostgreSQL EventStore adapter with transaction, unique-conflict replay checks, same-subject lineage and transactional outbox (driver-agnostic contract; no live database attached).
 - [x] Add HMAC-SHA256 request authentication over exact raw body bytes, timestamp/nonce/delivery binding, constant-time signature comparison and PostgreSQL-backed replay claims (reference implementation; secret manager and live DB still required).
 - [x] Add a PostgreSQL Outbox worker with SKIP LOCKED leases, at-least-once delivery, exponential retry and dead-letter state (reference implementation; live DB and consumer still required).\n- [x] Run SQL/concurrency integration tests against ephemeral PostgreSQL 17 in CI (concurrent event replay, nonce claims, rollback, SKIP LOCKED, lease expiry, retries and dead-letter).
+- [x] Verify event ingestion, idempotent replay, nonce claims and Outbox delivery under a non-owner PostgreSQL role with restricted column-level UPDATE grants.
 - [ ] Run the same suite against the selected PostgreSQL deployment and complete production key rotation/revocation operations.
 - [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries.
 - [x] Add versioned migration for ledger, source registry, event permissions, lineage validation and outbox.
