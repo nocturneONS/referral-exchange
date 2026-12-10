@@ -18,10 +18,10 @@ function row(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
-function fakePool(handler: (sql: string, values?: unknown[]) => PgQueryResult<any> | Promise<PgQueryResult<any>>) {
+function fakePool(handler: (sql: string, values?: unknown[]) => PgQueryResult<any> | Promise<PgQueryResult<any>>, allowSource = true) {
   const calls: string[] = [];
   const client: PgClient = {
-    query: vi.fn(async (sql: string, values?: unknown[]) => { calls.push(sql.trim()); if (sql.includes("SELECT true AS allowed")) return { rows: [{ allowed: true }], rowCount: 1 }; return handler(sql, values); }),
+    query: vi.fn(async (sql: string, values?: unknown[]) => { calls.push(sql.trim()); if (sql.includes("SELECT true AS allowed") && allowSource) return { rows: [{ allowed: true }], rowCount: 1 }; return handler(sql, values); }),
     release: vi.fn(),
   };
   const pool: PgPool = { connect: async () => client };
@@ -29,7 +29,7 @@ function fakePool(handler: (sql: string, values?: unknown[]) => PgQueryResult<an
 }
 describe("PostgresEventStore", () => {
   it("fails closed when source registry permission is missing", async () => {
-    const fake = fakePool(sql => ({ rows: [], rowCount: 0 }));
+    const fake = fakePool(sql => ({ rows: [], rowCount: 0 }), false);
     await expect(new PostgresEventStore(fake.pool).ingest(input)).rejects.toThrow(/not permitted/);
     expect(fake.calls).toContain("ROLLBACK");
     expect(fake.calls.some(sql => sql.includes("INSERT INTO event_ledger"))).toBe(false);
