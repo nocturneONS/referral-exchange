@@ -39,7 +39,7 @@ describe("trusted server-side evidence ingestion", () => {
   it("rejects unresolved subjects and malformed normalized evidence", () => {
     const { dependencies } = setup();
     expect(() => ingestAuthenticatedEvidence(dependencies, request({ ...payload(), accountRef: "unknown" }))).toThrow(/resolved subjectId/);
-    const malformed = { ...dependencies, normalizerFor: () => ({ normalize: () => ({ sourceRecordId: "x", eventType: "exchange.completed", eventVersion: 1, occurredAt: "2026-12-01T10:00:00.000Z", subjectReference: "external-account-7", canonicalEvidence: { raw: {} } }) }) };
+    const malformed = { ...dependencies, normalizerFor: () => ({ normalize: () => ({ sourceRecordId: "x", eventType: "exchange.completed", eventVersion: 1, occurredAt: "2026-12-01T10:00:00.000Z", subjectReference: "external-account-7", canonicalEvidence: { raw: {} } as unknown as Record<string, string | number | boolean | null> }) }) };
     expect(() => ingestAuthenticatedEvidence(malformed, request())).toThrow(/unsupported value/);
   });
   it("is idempotent and rejects changed content for the same delivery", () => {
