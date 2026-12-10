@@ -8,6 +8,7 @@ The repository now contains a PostgreSQL migration and a driver-agnostic TypeScr
 
 - `migrations/001_event_ledger.sql`: event type registry, append-only event ledger, lineage, outbox, trusted source registry and per-source event permissions.
 - `migrations/003_marketplace_domain.sql`: account, referral program, offer, exchange lifecycle, provider attribution and exchange-event link tables with relational integrity triggers. See [Marketplace Domain](MARKETPLACE_DOMAIN.md).
+- `migrations/006_marketplace_runtime_support.sql`: additive generated flag that lets the marketplace runtime check referral-secret presence without SELECT access to ciphertext.
 - `PostgresEventStore`: transactionally inserts an event, validates and writes same-subject lineage, and creates one outbox row in the same transaction.
 - `ingestAuthenticatedEvidenceAsync`: uses the same server-authenticated source/normalizer/subject-resolution boundary as the in-memory adapter, but awaits an asynchronous durable store.
 - `docs/EVIDENCE_INGESTION_ADAPTER.md`: source authenticity and normalization contract.
@@ -73,4 +74,4 @@ The event-store adapter deliberately avoids row-locking immutable ledger rows or
 Persistence makes evidence durable; it does not make the evidence truthful or the user dishonest. Provider authenticity, payload integrity and user integrity remain separate. This layer does not score, classify, KYC, restrict or ban accounts. Short early-account abuse windows can later consume trusted event timestamps, but account age, velocity and network context alone must not trigger adverse action.
 
 
-See [migrations/001_event_ledger.sql](../migrations/001_event_ledger.sql), [migrations/002_hmac_and_outbox_worker.sql](../migrations/002_hmac_and_outbox_worker.sql), and [migrations/003_marketplace_domain.sql](../migrations/003_marketplace_domain.sql) for the current executable DDL.
+See [migrations/001_event_ledger.sql](../migrations/001_event_ledger.sql), [migrations/002_hmac_and_outbox_worker.sql](../migrations/002_hmac_and_outbox_worker.sql), [migrations/003_marketplace_domain.sql](../migrations/003_marketplace_domain.sql), and [migrations/006_marketplace_runtime_support.sql](../migrations/006_marketplace_runtime_support.sql) for the current executable DDL.
