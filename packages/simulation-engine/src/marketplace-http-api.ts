@@ -67,6 +67,14 @@ function requireString(body: Record<string, unknown>, key: string, max = 500): s
   return value;
 }
 
+function editableString(body: Record<string, unknown>, key: string, max: number, min = 0): string {
+  const value = body[key];
+  if (typeof value !== "string" || value.length > max || value.trim().length < min) {
+    throw new HttpError(400, `${key} must be a string between ${min} and ${max} characters`);
+  }
+  return value;
+}
+
 function optionalString(body: Record<string, unknown>, key: string, max: number): string | undefined {
   const value = body[key];
   if (value === undefined || value === null) return undefined;
@@ -231,9 +239,9 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         const update: { actorAccountId: string; idempotencyKey: string; entityId: string; title?: string; description?: string; rewardSummary?: string } = {
           actorAccountId: accountId, idempotencyKey: key, entityId: match[2],
         };
-        if (body.title !== undefined) update.title = requireString(body, "title", 120);
-        if (body.description !== undefined) update.description = requireString(body, "description", 4000);
-        if (body.rewardSummary !== undefined) update.rewardSummary = requireString(body, "rewardSummary", 500);
+        if (body.title !== undefined) update.title = editableString(body, "title", 120, 3);
+        if (body.description !== undefined) update.description = editableString(body, "description", 4000);
+        if (body.rewardSummary !== undefined) update.rewardSummary = editableString(body, "rewardSummary", 500);
         const offerId = await options.service.updateOffer(update);
         return json(200, { data: { offerId } });
       }
