@@ -86,7 +86,8 @@
 - [x] Add a versioned descriptive Trust Evidence Report that combines reputation and reliability side by side while preserving separate axes, denominators and no-score/no-decision safeguards.
 - [x] Define and test the server-side authenticated evidence adapter contract (reference only).
 - [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
-- [ ] Add public API/auth integration, account provisioning, offer edit/pause/close, provider callback ingress and application DB roles.
+- [x] Add an auth-provider-neutral account provisioning method that accepts only a verified external subject (actual authentication-provider integration remains pending).
+- [ ] Add public API/auth integration, offer edit/pause/close, provider callback ingress and application DB roles.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
