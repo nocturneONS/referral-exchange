@@ -1,0 +1,144 @@
+import { describe, expect, it, vi } from "vitest";
+import { createMarketplaceApiHandler } from "../packages/simulation-engine/src/marketplace-http-api.js";
+import type { PostgresMarketplaceService } from "../packages/simulation-engine/src/postgres-marketplace-service.js";
+
+const accountId = "11111111-1111-4111-8111-111111111111";
+const offerId = "22222222-2222-4222-8222-222222222222";
+const exchangeId = "33333333-3333-4333-8333-333333333333";
+const identity = {
+  authProvider: "test-issuer",
+  subjectId: "verified-subject-123",
+  handle: "trusted_handle",
+  displayName: "Verified Profile",
+};
+
+function setup() {
+  const service = {
+    provisionAccount: vi.fn().mockResolvedValue(accountId),
+    createOffer: vi.fn().mockResolvedValue(offerId),
+    publishOffer: vi.fn().mockResolvedValue(offerId),
+    requestExchange: vi.fn().mockResolvedValue(exchangeId),
+    acceptExchange: vi.fn().mockResolvedValue(exchangeId),
+    startExchange: vi.fn().mockResolvedValue(exchangeId),
+    cancelExchange: vi.fn().mockResolvedValue(exchangeId),
+    disputeExchange: vi.fn().mockResolvedValue(exchangeId),
+  };
+  const authenticator = {
+    verifyAuthorizationHeader: vi.fn().mockResolvedValue(identity),
+  };
+  const handler = createMarketplaceApiHandler({
+    service: service as unknown as PostgresMarketplaceService,
+    authenticator,
+  });
+  return { handler, service, authenticator };
+}
+
+function request(path: string, body: unknown = {}, headers: Record<string, string> = {}) {
+  return new Request("https://marketplace.test" + path, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer signed-token",
+      "content-type": "application/json",
+      "idempotency-key": "test-command-0001",
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("marketplace HTTP command API", () => {
+  it("provisions from verified server-side identity and creates an offer using ciphertext only", async () => {
+    const { handler, service } = setup();
+    const response = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Hosting referral",
+      referralUrlCiphertext: Buffer.from("encrypted-secret").toString("base64"),
+      encryptionKeyRef: "kms://test/key-v1",
+      authProvider: "attacker-controlled",
+      accountId: "99999999-9999-4999-8999-999999999999",
+    }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ data: { offerId } });
+    expect(service.provisionAccount).toHaveBeenCalledWith({
+      authProvider: identity.authProvider,
+      verifiedSubjectId: identity.subjectId,
+      handle: identity.handle,
+      displayName: identity.displayName,
+    });
+    expect(service.createOffer).toHaveBeenCalledWith(expect.objectContaining({
+      actorAccountId: accountId,
+      idempotencyKey: "test-command-0001",
+      referralUrlCiphertext: Buffer.from("encrypted-secret"),
+      encryptionKeyRef: "kms://test/key-v1",
+    }));
+  });
+
+  it("rejects requests without bearer authentication and does not provision an account", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/offers", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": "test-command-0001" },
+      body: "{}",
+    }));
+    expect(response.status).toBe(401);
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid provider token without exposing provider details", async () => {
+    const { handler, service, authenticator } = setup();
+    authenticator.verifyAuthorizationHeader.mockRejectedValue(new Error("sensitive provider diagnostic"));
+    const response = await handler(request("/v1/offers", {}));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "Authentication failed" });
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+  });
+
+  it("requires an idempotency key and valid JSON content type", async () => {
+    const { handler, service } = setup();
+    const noKey = await handler(request("/v1/offers", {}, { "idempotency-key": "" }));
+    expect(noKey.status).toBe(400);
+    const wrongType = await handler(new Request("https://marketplace.test/v1/offers", {
+      method: "POST",
+      headers: { authorization: "Bearer signed-token", "idempotency-key": "test-command-0002", "content-type": "text/plain" },
+      body: "{}",
+    }));
+    expect(wrongType.status).toBe(415);
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+  });
+
+  it("rejects plaintext referral secrets and malformed base64", async () => {
+    const { handler, service } = setup();
+    const response = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Unsafe plaintext",
+      referralUrl: "https://provider.example/ref/secret",
+      referralUrlCiphertext: "not-base64!",
+    }));
+    expect(response.status).toBe(400);
+    expect(service.createOffer).not.toHaveBeenCalled();
+  });
+
+  it("routes offer publication and exchange lifecycle commands through the authenticated account", async () => {
+    const { handler, service } = setup();
+    expect((await handler(request(`/v1/offers/${offerId}/publish`))).status).toBe(200);
+    expect((await handler(request(`/v1/offers/${offerId}/exchanges`))).status).toBe(201);
+    expect((await handler(request(`/v1/exchanges/${exchangeId}/accept`))).status).toBe(200);
+    expect((await handler(request(`/v1/exchanges/${exchangeId}/start`))).status).toBe(200);
+    expect((await handler(request(`/v1/exchanges/${exchangeId}/cancel`))).status).toBe(200);
+    expect((await handler(request(`/v1/exchanges/${exchangeId}/dispute`))).status).toBe(200);
+    expect(service.publishOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
+    expect(service.acceptExchange).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: exchangeId });
+  });
+
+  it("does not provision an account for unknown routes and hides internal service errors", async () => {
+    const { handler, service } = setup();
+    const missing = await handler(request("/v1/admin/anything"));
+    expect(missing.status).toBe(404);
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+
+    service.publishOffer.mockRejectedValue(new Error("postgres://secret-host/private-database"));
+    const failed = await handler(request(`/v1/offers/${offerId}/publish`));
+    expect(failed.status).toBe(409);
+    expect(await failed.text()).not.toContain("secret-host");
+  });
+});
