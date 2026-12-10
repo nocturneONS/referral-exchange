@@ -88,7 +88,8 @@
 - [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
 - [x] Add an auth-provider-neutral account provisioning method that accepts only a verified external subject (actual authentication-provider integration remains pending).
 - [x] Add a framework-neutral authenticated marketplace HTTP command API with account identity resolved only from an injected verified identity (provider verifier and deployment remain pending).\n- [ ] Integrate a real authentication provider, mount the API in a hosting runtime, and provision marketplace application DB roles.\n- [x] Add owner-authorized offer pause/close commands with transactional event-ledger records.\n- [x] Add public active-offer discovery and authenticated account-scoped exchange reads with bounded pagination.\n- [x] Add owner-authorized offer metadata editing with idempotent commands and event-ledger records.
-- [ ] Add provider callback ingress and richer cursor pagination.
+- [x] Add framework-neutral provider callback HTTP ingress with exact raw-body HMAC verification, replay protection, provider allow-lists and idempotent event ingestion.
+- [ ] Add richer cursor pagination.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
