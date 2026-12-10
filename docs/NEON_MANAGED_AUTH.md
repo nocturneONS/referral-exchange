@@ -55,9 +55,9 @@ const handler = createMarketplaceApiHandler({ service, authenticator });
 ```
 
 The authenticator accepts signed JWT bearer tokens only. It checks the signature
-against the remote JWKS, restricts algorithms to EdDSA/ES256/RS256, validates
-issuer, audience, expiry and required claims, and requires protected-header
-`typ: JWT`. Better Auth session cookies and opaque tokens are intentionally not
+against the remote JWKS, restricts algorithms to EdDSA, validates issuer,
+audience, issued-at time (maximum token age 15 minutes), expiry and required
+claims, and requires protected-header `typ: JWT`. Better Auth session cookies and opaque tokens are intentionally not
 accepted. The API derives the internal account identity from the signed
 `sub` claim; the client cannot supply an account ID, provider ID or subject ID.
 
@@ -67,8 +67,9 @@ subject-derived suffix. The handle is not an authorization credential.
 ## Remaining verification
 
 1. Use a test mailbox to complete a real sign-up, OTP verification and sign-in.
-2. Obtain a JWT using the Managed Better Auth JWT endpoint (not the session
-   cookie); verify the real issuer, audience, protected-header type and subject.
+2. Obtain a short-lived JWT using the Managed Better Auth SDK's
+   `authClient.token()` method (not the session cookie); verify the real issuer,
+   audience, protected-header type and subject.
 3. Exercise an authenticated Marketplace API request with that token.
 4. Test expired token, wrong audience, invalid signature and rotated JWKS key.
 5. Configure exact local/hosted trusted origins and production email/OAuth
