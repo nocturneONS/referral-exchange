@@ -74,7 +74,7 @@ describe("provenance-aware independent risk evidence", () => {
     const registry = new EventRegistry();
     expect(() => createLedgerBackedBehavioralObservation(registry, {
       id: "bad", subjectId: "account-a", eventIds: "not-an-array" as unknown as string[], observedAt: "2026-12-01T00:00:00Z",
-    })).toThrow(/valid ledger event IDs/);
+    })).toThrow(/valid ledger event ID/);
     expect(() => createLedgerBackedBehavioralObservation(registry, {
       id: "bad", subjectId: "account-a", eventIds: [], observedAt: "2026-12-01T00:00:00Z", derivedFromSignalIds: "not-an-array" as unknown as string[],
     })).toThrow(/derivedFromSignalIds/);
