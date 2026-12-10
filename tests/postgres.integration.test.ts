@@ -76,6 +76,88 @@ beforeAll(async () => {
 }, 30_000);
 
 describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and outbox", () => {
+
+  it("enforces marketplace account, offer and exchange invariants in PostgreSQL", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const addAccount = async (prefix: string, handlePrefix: string, name: string) => {
+      const result = await pool!.query(
+        "INSERT INTO accounts (auth_provider, auth_subject_id, handle_normalized, display_name) VALUES ('test-idp', $1, $2, $3) RETURNING account_id",
+        [prefix + suffix, handlePrefix + suffix, name],
+      );
+      return result.rows[0].account_id as string;
+    };
+    const owner = await addAccount("owner-", "owner_", "Offer owner");
+    const requester = await addAccount("requester-", "requester_", "Requester");
+    const program = (await pool!.query(
+      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Test program') RETURNING program_id",
+      ["provider-" + suffix, "program-" + suffix],
+    )).rows[0].program_id as string;
+    const offer = (await pool!.query(
+      "INSERT INTO referral_offers (owner_account_id, program_id, title, offer_status, published_at, referral_url_ciphertext, encryption_key_ref) VALUES ($1, $2, 'Test offer', 'active', clock_timestamp(), decode('aabbcc', 'hex'), 'kms://test/key') RETURNING offer_id",
+      [owner, program],
+    )).rows[0].offer_id as string;
+    const exchange = (await pool!.query(
+      "INSERT INTO exchanges (offer_id, owner_account_id, requester_account_id) VALUES ($1, $2, $3) RETURNING exchange_id",
+      [offer, owner, requester],
+    )).rows[0].exchange_id as string;
+    await expect(pool!.query(
+      "INSERT INTO exchanges (offer_id, owner_account_id, requester_account_id) VALUES ($1, $2, $3)",
+      [offer, owner, requester],
+    )).rejects.toThrow();
+    await pool!.query("UPDATE exchanges SET exchange_status = 'accepted' WHERE exchange_id = $1", [exchange]);
+    await pool!.query("UPDATE exchanges SET exchange_status = 'in_progress' WHERE exchange_id = $1", [exchange]);
+    await pool!.query("UPDATE exchanges SET exchange_status = 'completed' WHERE exchange_id = $1", [exchange]);
+    const timestamps = await pool!.query("SELECT accepted_at, started_at, completed_at FROM exchanges WHERE exchange_id = $1", [exchange]);
+    expect(timestamps.rows[0].accepted_at).not.toBeNull();
+    expect(timestamps.rows[0].started_at).not.toBeNull();
+    expect(timestamps.rows[0].completed_at).not.toBeNull();
+    await expect(pool!.query("UPDATE exchanges SET exchange_status = 'accepted' WHERE exchange_id = $1", [exchange]))
+      .rejects.toThrow(/invalid exchange status transition/);
+    await expect(pool!.query(
+      "INSERT INTO exchanges (offer_id, owner_account_id, requester_account_id) VALUES ($1, $2, $3)",
+      [offer, requester, owner],
+    )).rejects.toThrow(/exchange owner must match/);
+  });
+
+  it("accepts only provider-sourced attribution evidence for the matching exchange beneficiary", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const addAccount = async (prefix: string, handlePrefix: string, name: string) => {
+      const result = await pool!.query(
+        "INSERT INTO accounts (auth_provider, auth_subject_id, handle_normalized, display_name) VALUES ('test-idp', $1, $2, $3) RETURNING account_id",
+        [prefix + suffix, handlePrefix + suffix, name],
+      );
+      return result.rows[0].account_id as string;
+    };
+    const owner = await addAccount("attr-owner-", "attr_owner_", "Attribution owner");
+    const requester = await addAccount("attr-requester-", "attr_requester_", "Attribution requester");
+    const program = (await pool!.query(
+      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Attribution program') RETURNING program_id",
+      ["attr-provider-" + suffix, "attr-program-" + suffix],
+    )).rows[0].program_id as string;
+    const offer = (await pool!.query(
+      "INSERT INTO referral_offers (owner_account_id, program_id, title, offer_status, published_at) VALUES ($1, $2, 'Attribution offer', 'active', clock_timestamp()) RETURNING offer_id",
+      [owner, program],
+    )).rows[0].offer_id as string;
+    const exchange = (await pool!.query(
+      "INSERT INTO exchanges (offer_id, owner_account_id, requester_account_id) VALUES ($1, $2, $3) RETURNING exchange_id",
+      [offer, owner, requester],
+    )).rows[0].exchange_id as string;
+    const sourceId = "it-attribution-" + suffix;
+    await provisionSource(sourceId, "referral.attribution_received");
+    const evidence = await new PostgresEventStore(pg).ingest({
+      ...eventInput(sourceId, requester),
+      eventType: "referral.attribution_received",
+    });
+    const insertAttribution = (beneficiary: string) => pool!.query(
+      "INSERT INTO referral_attributions (exchange_id, beneficiary_account_id, program_id, provider_key, provider_reference, provider_source_id, evidence_event_id) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+      [exchange, beneficiary, program, "attr-provider-" + suffix, "external-" + suffix, sourceId, evidence.event.eventId],
+    );
+    await expect(insertAttribution(owner)).rejects.toThrow(/beneficiary and program must match/);
+    await insertAttribution(requester);
+    const row = await pool!.query("SELECT attribution_status FROM referral_attributions WHERE exchange_id = $1", [exchange]);
+    expect(row.rows[0].attribution_status).toBe("received");
+  });
+
   it("arbitrates concurrent duplicate event ingestion and creates exactly one event/outbox row", async () => {
     const sourceId = "it-concurrent-" + randomUUID();
     await provisionSource(sourceId);
