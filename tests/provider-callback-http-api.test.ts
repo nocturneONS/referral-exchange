@@ -49,7 +49,7 @@ function setup(maxBodyBytes?: number) {
   return { handler: createProviderCallbackHandler({ ingestion, maxBodyBytes }), registry, getNonceClaims: () => nonceClaims };
 }
 
-function request(body = rawBody, nonce = "nonce-0001", deliveryId = "delivery-0001") {
+function request(body = rawBody, nonce = "nonce-0001", deliveryId = "delivery-0001", signedBody = body) {
   const signature = createHmac("sha256", secret)
     .update(timestamp + "\n" + nonce + "\n" + deliveryId + "\n" + body).digest("hex");
   return new Request("https://example.test/v1/provider-callbacks", {
@@ -97,7 +97,7 @@ describe("provider callback HTTP ingress", () => {
 
   it("rejects altered body before ingestion", async () => {
     const { handler, registry, getNonceClaims } = setup();
-    const response = await handler(request(rawBody + " "));
+    const response = await handler(request(rawBody + " ", "nonce-0001", "delivery-0001", rawBody));
     expect(response.status).toBe(401);
     expect(registry.size).toBe(0);
     expect(getNonceClaims()).toBe(0);
@@ -117,7 +117,8 @@ describe("provider callback HTTP ingress", () => {
   it("does not disclose signature or internal authentication details", async () => {
     const { handler } = setup();
     const response = await handler(request());
-    expect(await response.text()).not.toContain(secret);
-    expect(await response.text()).not.toContain("sha256=");
+    const body = await response.text();
+    expect(body).not.toContain(secret);
+    expect(body).not.toContain("sha256=");
   });
 });
