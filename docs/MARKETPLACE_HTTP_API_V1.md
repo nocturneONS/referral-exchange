@@ -3,13 +3,15 @@
 ## Scope and status
 
 The repository includes a framework-neutral HTTP command handler in
-`packages/simulation-engine/src/marketplace-http-api.ts`. It can be mounted behind
-a Node HTTP server, serverless function or framework adapter. It is not yet a deployed
-public endpoint, and it deliberately does not choose an identity provider.
+`packages/simulation-engine/src/marketplace-http-api.ts` and a Neon Managed Better Auth
+JWT verifier in `packages/simulation-engine/src/neon-better-authenticator.ts`. The verifier
+uses the branch-scoped JWKS and validates signature, issuer, audience, expiry, required
+claims and JWT purpose. The API is not yet mounted or deployed as a public endpoint.
 
-The API requires an injected `MarketplaceAuthenticator`. Its implementation must verify
-the token/session signature, issuer, audience, expiry and intended token purpose, then
-return a stable provider identifier, verified subject and trusted public profile fields.
+The API requires an injected `MarketplaceAuthenticator`. The Neon adapter accepts JWT
+bearer tokens only; Better Auth session cookies and opaque tokens are not accepted. The
+client must obtain a JWT from the Managed Better Auth JWT endpoint and send it as a bearer
+token. See [Neon Managed Auth](NEON_MANAGED_AUTH.md) for branch configuration and wiring.
 The handler never accepts an account ID, provider name or subject ID from request JSON.
 A caller-provided identity field is ignored.
 
@@ -80,8 +82,8 @@ The handler is framework-neutral and is not mounted or publicly deployed. Produc
 
 ## Remaining integration work
 
-1. Select and implement the real identity-provider verifier and its issuer/audience/key-rotation
-   configuration.
+1. Complete a live Neon Auth sign-in/token smoke test and verify the actual token issuer,
+   audience, protected-header type and JWKS key rotation against the test branch.
 2. Mount the handler in the chosen hosting runtime with TLS, request timeouts, rate limits,
    origin policy and structured redacted logs.
 3. Create a dedicated application LOGIN principal, grant it membership in
