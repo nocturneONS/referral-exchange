@@ -35,6 +35,10 @@ function eventInput(sourceId: string, subjectId = "account-integration-1", suffi
   };
 }
 async function createOutboxEvent(sourceId: string) {
+  // Keep each worker test isolated: only its newly-created event may be pending.
+  await pool!.query(`UPDATE event_outbox
+    SET delivered_at = clock_timestamp(), locked_at = NULL, locked_by = NULL, lease_token = NULL
+    WHERE delivered_at IS NULL AND dead_lettered_at IS NULL`);
   const input = eventInput(sourceId);
   const result = await new PostgresEventStore(pg).ingest(input);
   return result.event.eventId;
