@@ -36,3 +36,4 @@ export * from "./reliability-evidence.js";
 export * from "./trust-evidence-report.js";
 export * from "./evidence-ingestion.js";
 export * from "./postgres-event-store.js";
+\nexport * from "./hmac-authenticator.js";\nexport * from "./postgres-evidence-nonce-store.js";\nexport * from "./postgres-outbox-worker.js";\n
