@@ -64,6 +64,45 @@ accepted. The API derives the internal account identity from the signed
 A stable public handle is generated from trusted profile claims plus a
 subject-derived suffix. The handle is not an authorization credential.
 
+## Temporary browser smoke test
+
+A standalone React/Vite test UI lives in `packages/auth-smoke-test`. It uses
+the official `@neon/auth` client and supports:
+
+1. Email/password registration.
+2. Email verification with the OTP delivered by Neon.
+3. Email/password sign-in and session display.
+4. JWT retrieval through `authClient.token()`.
+5. Browser-side cryptographic verification against the branch JWKS using
+   EdDSA, issuer, audience, required claims, 15-minute maximum age and
+   `typ: JWT` checks.
+
+The raw bearer token is never rendered or stored by the UI. Only selected
+verified claims are displayed. This is a client-side smoke test of the actual
+Neon-issued JWT; it does not replace a live request through the Marketplace
+server-side authenticator.
+
+Build locally:
+
+```sh
+npm install
+VITE_NEON_AUTH_URL="https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth" \
+VITE_NEON_AUTH_JWKS_URL="https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json" \
+npm run build --workspace @referral-exchange/auth-smoke-test
+```
+
+The GitHub Actions workflow `.github/workflows/deploy-auth-smoke-test.yml`
+builds the site and attempts to deploy it to GitHub Pages on updates to this
+branch. The build has passed. The first deployment was rejected because GitHub
+Pages is not enabled for this repository. In repository Settings → Pages,
+select **GitHub Actions** as the build and deployment source, then rerun the
+workflow. The Neon Auth trusted-domain allow-list already includes
+`https://nocturneons.github.io`.
+
+The test page is public when deployed, but authentication is handled by the
+Neon test project. Do not enter a password reused elsewhere. This page does
+not expose database credentials or the Marketplace API.
+
 ## Remaining verification
 
 1. Use a test mailbox to complete a real sign-up, OTP verification and sign-in.
