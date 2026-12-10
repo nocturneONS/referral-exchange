@@ -1,0 +1,80 @@
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  createLocalJWKSet,
+  exportJWK,
+  generateKeyPair,
+  SignJWT,
+} from "jose";
+import { createNeonBetterAuthAuthenticator } from "../packages/simulation-engine/src/neon-better-authenticator.js";
+
+const issuer = "https://referral-test.neonauth.example";
+const audience = issuer;
+let privateKey: CryptoKey;
+let authenticator: ReturnType<typeof createNeonBetterAuthAuthenticator>;
+
+async function token(overrides: {
+  issuer?: string;
+  audience?: string;
+  typ?: string;
+  subject?: string;
+  expiration?: string;
+} = {}) {
+  return new SignJWT({
+    name: "Test User",
+    email: "test.user@example.com",
+    preferred_username: "Test.User",
+  })
+    .setProtectedHeader({ alg: "EdDSA", kid: "test-key", typ: overrides.typ ?? "JWT" })
+    .setIssuer(overrides.issuer ?? issuer)
+    .setAudience(overrides.audience ?? audience)
+    .setSubject(overrides.subject ?? "user-subject-123456")
+    .setIssuedAt()
+    .setExpirationTime(overrides.expiration ?? "5m")
+    .sign(privateKey);
+}
+
+beforeAll(async () => {
+  const keys = await generateKeyPair("EdDSA");
+  privateKey = keys.privateKey;
+  const publicJwk = await exportJWK(keys.publicKey);
+  const jwks = createLocalJWKSet({
+    keys: [{ ...publicJwk, kid: "test-key", alg: "EdDSA", use: "sig" }],
+  });
+  authenticator = createNeonBetterAuthAuthenticator({
+    jwksUrl: "https://referral-test.neonauth.example/.well-known/jwks.json",
+    issuer,
+    audience,
+    jwks,
+  });
+});
+
+describe("Neon Managed Better Auth authenticator", () => {
+  it("verifies the signature and maps only signed identity claims", async () => {
+    const jwt = await token();
+    const identity = await authenticator.verifyAuthorizationHeader(`Bearer ${jwt}`);
+    expect(identity).toEqual({
+      authProvider: `neon-managed-better-auth:${issuer}`,
+      subjectId: "user-subject-123456",
+      handle: expect.stringMatching(/^[a-z0-9][a-z0-9_-]{2,29}$/),
+      displayName: "Test User",
+    });
+  });
+
+  it("rejects a token signed for a different issuer", async () => {
+    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ issuer: "https://attacker.example" })}`)).rejects.toThrow();
+  });
+
+  it("rejects a token intended for a different audience", async () => {
+    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ audience: "https://other-api.example" })}`)).rejects.toThrow();
+  });
+
+  it("rejects a token with a non-session-JWT purpose", async () => {
+    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ typ: "at+jwt" })}`)).rejects.toThrow("Invalid token purpose");
+  });
+
+  it("rejects expired, malformed and non-bearer credentials", async () => {
+    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ expiration: "0s" })}`)).rejects.toThrow();
+    await expect(authenticator.verifyAuthorizationHeader("Bearer not.a.jwt")).rejects.toThrow();
+    await expect(authenticator.verifyAuthorizationHeader("Basic abc")).rejects.toThrow("Invalid bearer token");
+  });
+});
