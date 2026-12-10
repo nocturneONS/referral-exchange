@@ -4,15 +4,15 @@ import type { EventIngestionInput } from "../packages/simulation-engine/src/even
 
 const input: EventIngestionInput = {
   subjectId: "account-1", eventType: "exchange.completed", eventVersion: 1,
-  occurredAt: "2026-12-01T10:00:00.000Z", source: "provider",
-  sourceRecordId: "provider-a:row-1", idempotencyKey: "provider-a:delivery-1",
+  occurredAt: "2026-12-01T10:00:00.000Z", source: "provider", sourceId: "provider-a",
+  sourceRecordId: "row-1", idempotencyKey: "delivery-1",
   payloadDigest: "sha256:abc",
 };
 function row(overrides: Record<string, unknown> = {}) {
   return {
     event_id: "00000000-0000-4000-8000-000000000001", subject_id: "account-1", actor_id: null,
     event_type: "exchange.completed", event_version: 1, evidence_domain: "exchange_integrity",
-    source: "provider", source_record_id: input.sourceRecordId, idempotency_key: input.idempotencyKey,
+    source: "provider", source_id: "provider-a", source_record_id: input.sourceRecordId, idempotency_key: input.idempotencyKey,
     payload_digest: input.payloadDigest, occurred_at: new Date(input.occurredAt),
     recorded_at: new Date("2026-12-01T10:00:01.000Z"), corrects_event_id: null, schema_version: 1,
     ...overrides,
@@ -39,6 +39,7 @@ describe("PostgresEventStore", () => {
     expect(result.event.subjectId).toBe("account-1");
     expect(fake.calls[0]).toBe("BEGIN");
     expect(fake.calls.some(sql => sql.includes("INSERT INTO event_outbox"))).toBe(true);
+    expect(fake.calls.some(sql => sql.includes("evidence_source_event_permissions"))).toBe(true);
     expect(fake.calls.at(-1)).toBe("COMMIT");
     expect(fake.client.release).toHaveBeenCalledOnce();
   });
@@ -88,7 +89,7 @@ function createFingerprint(value: EventIngestionInput): Buffer {
   const canonical = JSON.stringify({
     subjectId: value.subjectId, actorId: null, eventType: value.eventType,
     eventVersion: value.eventVersion, occurredAt: new Date(value.occurredAt).toISOString(),
-    source: value.source, sourceRecordId: value.sourceRecordId,
+    source: value.source, sourceId: value.sourceId, sourceRecordId: value.sourceRecordId,
     derivedFromEventIds: [], correctsEventId: null, payloadDigest: value.payloadDigest,
   });
   return requireHash(canonical);
