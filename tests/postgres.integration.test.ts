@@ -17,7 +17,7 @@ let limitedPg: PgPool | undefined;
 const pg = pool as unknown as PgPool;
 const describeIfDatabase = integration ? describe.sequential : describe.skip;
 
-async function provisionSource(sourceId: string): Promise<void> {
+async function provisionSource(sourceId: string, eventType = "exchange.completed"): Promise<void> {
   await pool!.query(
     `INSERT INTO evidence_source_registry (source_id, source_type, auth_method, active)
      VALUES ($1, 'provider', 'platform_internal', true)`,
@@ -25,8 +25,8 @@ async function provisionSource(sourceId: string): Promise<void> {
   );
   await pool!.query(
     `INSERT INTO evidence_source_event_permissions (source_id, event_type, event_version)
-     VALUES ($1, 'exchange.completed', 1)`,
-    [sourceId],
+     VALUES ($1, $2, 1)`,
+    [sourceId, eventType],
   );
 }
 function eventInput(sourceId: string, subjectId = "account-integration-1", suffix = randomUUID()): EventIngestionInput {
@@ -51,8 +51,10 @@ beforeAll(async () => {
   if (!pool) return;
   const migration1 = await readFile(new URL("../migrations/001_event_ledger.sql", import.meta.url), "utf8");
   const migration2 = await readFile(new URL("../migrations/002_hmac_and_outbox_worker.sql", import.meta.url), "utf8");
+  const migration3 = await readFile(new URL("../migrations/003_marketplace_domain.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
+  await pool.query(migration3);
   await pool.query(`TRUNCATE event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
 
