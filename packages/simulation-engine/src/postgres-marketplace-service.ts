@@ -20,6 +20,16 @@ export interface CreateOfferInput {
   encryptionKeyRef?: string;
 }
 
+
+export interface UpdateOfferInput {
+  actorAccountId: string;
+  idempotencyKey: string;
+  entityId: string;
+  title?: string;
+  description?: string;
+  rewardSummary?: string;
+}
+
 export interface MarketplaceCommandInput {
   actorAccountId: string;
   idempotencyKey: string;
@@ -282,6 +292,51 @@ export class PostgresMarketplaceService {
       return { id: result.rows[0].offer_id, event: {
         subjectId: input.actorAccountId, actorId: input.actorAccountId,
         eventType: "referral_offer.created", details: { offerId: result.rows[0].offer_id, programId: input.programId, hasEncryptedReferralSecret: Boolean(input.referralUrlCiphertext || input.referralCodeCiphertext) },
+      } };
+    });
+  }
+
+
+  async updateOffer(input: UpdateOfferInput): Promise<string> {
+    uuid(input.entityId, "offerId");
+    const hasChanges = input.title !== undefined || input.description !== undefined || input.rewardSummary !== undefined;
+    if (!hasChanges) throw new Error("At least one editable offer field is required");
+    if (input.title !== undefined && (input.title.trim().length < 3 || input.title.length > 120)) {
+      throw new Error("title must be 3–120 characters");
+    }
+    if (input.description !== undefined && input.description.length > 4000) {
+      throw new Error("description must be at most 4000 characters");
+    }
+    if (input.rewardSummary !== undefined && input.rewardSummary.length > 500) {
+      throw new Error("rewardSummary must be at most 500 characters");
+    }
+    return this.command(input.actorAccountId, input.idempotencyKey, "update_offer", "offer", {
+      offerId: input.entityId, title: input.title ?? null,
+      description: input.description ?? null, rewardSummary: input.rewardSummary ?? null,
+    }, async client => {
+      const result = await client.query<{ offer_id: string }>(
+        `UPDATE referral_offers
+         SET title = COALESCE($3, title),
+             description = COALESCE($4, description),
+             reward_summary = COALESCE($5, reward_summary),
+             updated_at = clock_timestamp()
+         WHERE offer_id = $1::uuid AND owner_account_id = $2::uuid
+           AND offer_status IN ('draft', 'active', 'paused')
+         RETURNING offer_id`,
+        [input.entityId, input.actorAccountId, input.title?.trim() ?? null,
+          input.description ?? null, input.rewardSummary ?? null],
+      );
+      if (!result.rows[0]) throw new Error("Offer not found, not owned by actor, or closed");
+      return { id: input.entityId, event: {
+        subjectId: input.actorAccountId, actorId: input.actorAccountId,
+        eventType: "referral_offer.updated", details: {
+          offerId: input.entityId,
+          changedFields: [
+            ...(input.title !== undefined ? ["title"] : []),
+            ...(input.description !== undefined ? ["description"] : []),
+            ...(input.rewardSummary !== undefined ? ["rewardSummary"] : []),
+          ],
+        },
       } };
     });
   }
