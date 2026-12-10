@@ -271,7 +271,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
       - name: Validate dedicated Neon test connection
         run: |
           test -n "$DATABASE_URL" || { echo "Missing repository secret DATABASE_URL"; exit 1; }
