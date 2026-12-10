@@ -7,7 +7,7 @@ import {
 import type {
   MarketplaceAuthenticator,
   VerifiedMarketplaceIdentity,
-} from "./marketplace-http-api.js";
+} from "./marketplace-authenticator.js";
 
 export interface NeonBetterAuthOptions {
   /** Neon Managed Better Auth JWKS endpoint from Neon Auth configuration. */
