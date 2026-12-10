@@ -15,7 +15,7 @@ const message: OutboxMessage = { outboxId: "7", eventId: "event-7", topic: row.t
 
 describe("PostgresOutboxWorker", () => {
   it("claims with SKIP LOCKED, commits the lease before delivery and acknowledges by lease token", async () => {
-    const fake = fakePool(sql => sql.includes("RETURNING o.outbox_id") ? { rows: [row], rowCount: 1 } : { rows: [], rowCount: 0 });
+    const fake = fakePool(sql => sql.includes("RETURNING o.outbox_id") ? { rows: [row], rowCount: 1 } : sql.includes("SET delivered_at") ? { rows: [{ outbox_id: "7" }], rowCount: 1 } : { rows: [], rowCount: 0 });
     let delivered = false;
     const worker = new PostgresOutboxWorker(fake.pool, { deliver: async item => { delivered = true; expect(item.eventId).toBe("event-7"); } });
     const result = await worker.runOnce();
