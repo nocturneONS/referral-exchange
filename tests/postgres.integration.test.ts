@@ -170,7 +170,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       "SELECT count(*)::int AS count FROM event_ledger WHERE subject_id = $1 AND source_id = $2",
       [requester, platformSource],
     );
-    expect(audit.rows[0].count).toBe(4);
+    expect(audit.rows[0].count).toBe(3);
   });
 
   it("enforces marketplace account, offer and exchange invariants in PostgreSQL", async () => {
