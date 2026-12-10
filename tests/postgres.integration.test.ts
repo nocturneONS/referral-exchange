@@ -11,6 +11,8 @@ import type { PgPool } from "../packages/simulation-engine/src/postgres-event-st
 const connectionString = process.env.DATABASE_URL;
 const integration = Boolean(connectionString);
 const pool = integration ? new Pool({ connectionString, max: 12 }) : null;
+let limitedPool: Pool | null = null;
+let limitedPg: PgPool | undefined;
 const pg = pool as unknown as PgPool;
 const describeIfDatabase = integration ? describe.sequential : describe.skip;
 
@@ -52,6 +54,22 @@ beforeAll(async () => {
   await pool.query(migration2);
   await pool.query(`TRUNCATE event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
+
+  // Exercise application paths with a non-owner role. Administrative registries and
+  // immutable ledger rows are read-only; only outbox/nonce operational columns are mutable.
+  await pool.query("CREATE ROLE referral_exchange_runtime_test LOGIN PASSWORD 'integration-only-secret'");
+  await pool.query("GRANT USAGE ON SCHEMA public TO referral_exchange_runtime_test");
+  await pool.query("GRANT SELECT ON event_type_registry, evidence_source_registry, evidence_source_event_permissions TO referral_exchange_runtime_test");
+  await pool.query("GRANT SELECT, INSERT ON event_ledger, event_lineage TO referral_exchange_runtime_test");
+  await pool.query("GRANT SELECT, INSERT ON event_outbox TO referral_exchange_runtime_test");
+  await pool.query("GRANT UPDATE (available_at, attempts, locked_at, locked_by, lease_token, delivered_at, last_error, dead_lettered_at) ON event_outbox TO referral_exchange_runtime_test");
+  await pool.query("GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO referral_exchange_runtime_test");
+  await pool.query("GRANT SELECT, INSERT, UPDATE (delivery_id, request_fingerprint, first_seen_at, expires_at) ON evidence_delivery_nonces TO referral_exchange_runtime_test");
+  const runtimeUrl = new URL(connectionString);
+  runtimeUrl.username = "referral_exchange_runtime_test";
+  runtimeUrl.password = "integration-only-secret";
+  limitedPool = new Pool({ connectionString: runtimeUrl.toString(), max: 6 });
+  limitedPg = limitedPool as unknown as PgPool;
 }, 30_000);
 
 describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and outbox", () => {
@@ -127,6 +145,33 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     expect(await worker.acknowledge(second!)).toBe(true);
   });
 
+  it("runs ingestion, nonce replay checks and outbox delivery with least-privilege SQL grants", async () => {
+    const sourceId = "it-limited-role-" + randomUUID();
+    await provisionSource(sourceId);
+    await pool!.query(`UPDATE event_outbox SET delivered_at = clock_timestamp(), locked_at = NULL,
+      locked_by = NULL, lease_token = NULL WHERE delivered_at IS NULL AND dead_lettered_at IS NULL`);
+    const limitedStore = new PostgresEventStore(limitedPg!);
+    const input = eventInput(sourceId);
+    const inserted = await limitedStore.ingest(input);
+    expect(inserted.inserted).toBe(true);
+    const replay = await limitedStore.ingest(input);
+    expect(replay.inserted).toBe(false);
+    expect(replay.event.eventId).toBe(inserted.event.eventId);
+
+    const nonceStore = new PostgresEvidenceNonceStore(limitedPg!);
+    const nonceInput = {
+      sourceId, nonce: "limited-" + randomUUID(), deliveryId: "limited-delivery",
+      requestFingerprint: "c".repeat(64), expiresAt: new Date(Date.now() + 600_000),
+    };
+    await expect(nonceStore.claim(nonceInput)).resolves.toBe("claimed");
+    await expect(nonceStore.claim(nonceInput)).resolves.toBe("same_delivery");
+
+    const worker = new PostgresOutboxWorker(limitedPg!, { deliver: async () => undefined }, { workerId: "limited-worker", batchSize: 1 });
+    const [message] = await worker.claimBatch();
+    expect(message?.eventId).toBe(inserted.event.eventId);
+    expect(await worker.acknowledge(message!)).toBe(true);
+  });
+
   it("retries with backoff then moves exhausted deliveries to dead-letter", async () => {
     const sourceId = "it-dead-letter-" + randomUUID();
     await provisionSource(sourceId);
@@ -150,4 +195,11 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
   });
 });
 
-afterAll(async () => { await pool?.end(); });
+afterAll(async () => {
+  await limitedPool?.end();
+  if (pool) {
+    await pool.query("DROP OWNED BY referral_exchange_runtime_test");
+    await pool.query("DROP ROLE referral_exchange_runtime_test");
+    await pool.end();
+  }
+});
