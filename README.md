@@ -88,3 +88,10 @@ No production user data, credentials, or production database are used. No produc
 ## Policy and limitations
 
 See [Detection Baseline](docs/DETECTION_BASELINE.md) and [Enforcement & Moderation](docs/ENFORCEMENT_AND_MODERATION.md). A topology or feature anomaly is not proof of abuse. Shared-network context alone cannot trigger KYC, reduce reputation or cause moderation.
+
+
+## PostgreSQL integration test environment
+
+The CI workflow keeps its fast, isolated PostgreSQL 17 service tests and also has a separate Neon integration job for pushes and manual runs (pull-request runs do not receive repository secrets). Configure the repository Actions secret `DATABASE_URL` with the connection string for the dedicated `referral-exchange-test` Neon project. The job validates that the host is Neon and that TLS is required before connecting.
+
+**Important:** this integration suite applies migrations and truncates the ledger/outbox/source tables before testing. The Neon project/branch referenced by `DATABASE_URL` must remain a disposable test environment with no data to preserve. Never use a production connection string. The first successful Neon run is still required to validate provider-specific permissions and behavior.
