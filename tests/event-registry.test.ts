@@ -38,6 +38,37 @@ describe("append-only event registry reference model", () => {
     store.ingest(input({ eventType: "exchange.completed", sourceRecordId: "provider-row-2", idempotencyKey: "delivery-2", derivedFromEventIds: [original.eventId], correctsEventId: original.eventId }));
     expect(store.size).toBe(2); expect(store.get(original.eventId)?.eventType).toBe("exchange.created");
   });
+  it("rejects cross-account event lineage", () => {
+    const store = registry();
+    const upstream = store.ingest(input()).event;
+    expect(() => store.ingest(input({
+      subjectId: "account-2", sourceRecordId: "provider-row-2", idempotencyKey: "delivery-2",
+      derivedFromEventIds: [upstream.eventId],
+    }))).toThrow(/belongs to another subject/);
+    expect(store.size).toBe(1);
+  });
+  it("rejects corrections targeting another account", () => {
+    const store = registry();
+    const original = store.ingest(input()).event;
+    expect(() => store.ingest(input({
+      subjectId: "account-2", eventType: "exchange.completed", sourceRecordId: "provider-row-2",
+      idempotencyKey: "delivery-2", correctsEventId: original.eventId,
+    }))).toThrow(/Correction target belongs to another subject/);
+    expect(store.size).toBe(1);
+  });
+  it("rejects duplicate or malformed lineage arrays before ingestion", () => {
+    const store = registry();
+    const upstream = store.ingest(input()).event;
+    expect(() => store.ingest(input({
+      sourceRecordId: "provider-row-2", idempotencyKey: "delivery-2",
+      derivedFromEventIds: [upstream.eventId, upstream.eventId],
+    }))).toThrow(/Duplicate source event dependency/);
+    expect(() => store.ingest(input({
+      sourceRecordId: "provider-row-3", idempotencyKey: "delivery-3",
+      derivedFromEventIds: "not-an-array" as unknown as string[],
+    }))).toThrow(/must be an array/);
+    expect(store.size).toBe(1);
+  });
   it("does not accept caller-supplied event or trusted correlation IDs", () => {
     const value = input() as EventIngestionInput & { eventId?: string; verifiedCorrelationGroupId?: string };
     value.eventId = "attacker-controlled"; value.verifiedCorrelationGroupId = "fake-campaign";
