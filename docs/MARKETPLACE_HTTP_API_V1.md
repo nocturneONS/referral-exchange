@@ -31,7 +31,7 @@ claims. Production deployment must fail closed if no real verifier is configured
 
 ## Routes
 
-Command routes use `POST`, bearer authentication, `Content-Type: application/json` and an
+Command routes use `POST` or `PATCH`, bearer authentication, `Content-Type: application/json` and an
 `Idempotency-Key` header. Read routes use `GET`; public offer discovery needs no login, while
 exchange history is scoped to the verified account.
 
@@ -40,7 +40,8 @@ exchange history is scoped to the verified account.
 | `GET /v1/offers?programId=&limit=&offset=` | Browse active offers (public fields only) | Query parameters; default limit 20, maximum 50 |
 | `GET /v1/me/exchanges?limit=&offset=` | Read the authenticated account’s exchanges | Bearer authentication; default limit 20, maximum 50 |
 | `POST /v1/offers` | Create a draft offer | `programId`, `title`, optional `description`, `rewardSummary`, `referralUrlCiphertext`, `referralCodeCiphertext`, `encryptionKeyRef` |
-| `PATCH /v1/offers/:offerId` | Edit owned offer title, description or reward summary | At least one of `title`, `description`, `rewardSummary` |\n| `POST /v1/offers/:offerId/publish` | Publish an owned draft/paused offer | `{}` |
+| `PATCH /v1/offers/:offerId` | Edit owned offer title, description or reward summary | At least one of `title`, `description`, `rewardSummary` |
+| `POST /v1/offers/:offerId/publish` | Publish an owned draft/paused offer | `{}` |
 | `POST /v1/offers/:offerId/pause` | Pause an owned active offer | `{}` |
 | `POST /v1/offers/:offerId/close` | Permanently close an owned draft/active/paused offer | `{}` |
 | `POST /v1/offers/:offerId/exchanges` | Request an exchange for an active offer | `{}` |
@@ -57,7 +58,7 @@ handler; the API does not encrypt plaintext on behalf of callers.
 
 Successful responses use `{ "data": ... }` and `Cache-Control: no-store`.
 Authentication failures return 401. Invalid JSON/input returns 400, unsupported content
-type 415, oversized bodies 413, unknown routes 404 and non-POST methods 405. Marketplace
+type 415, oversized bodies 413, unknown routes 404 and unsupported methods 405. Marketplace
 command failures return a generic 409 response so SQL/provider internals are not disclosed.
 Operational logging and correlation IDs must be added by the hosting adapter without logging
 authorization headers, request secrets or ciphertext.
