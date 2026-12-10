@@ -1,0 +1,77 @@
+# Neon Managed Auth — test environment
+
+## Provisioned branch
+
+Neon Managed Better Auth is enabled on the dedicated `referral-exchange-test`
+project, database `neondb`, default branch `production` (this is the test
+project's branch name, not a production environment).
+
+- Provider: Managed Better Auth
+- Auth schema: `neon_auth`
+- Application name: `Referral Exchange`
+- Email/password: enabled; sign-up requires email verification using OTP.
+- Password reset revokes existing sessions.
+- Localhost origins: allowed for development.
+- Trusted redirect origins: none configured yet.
+- Email sender: Neon's shared test sender.
+- Google OAuth: Neon's shared development/pre-production credentials.
+
+Do not use the shared email sender or shared Google OAuth credentials for
+production. Before hosting, configure the exact frontend origin, a production
+email provider and application-owned OAuth credentials. Keep redirect origins
+allow-listed; do not add wildcards.
+
+## Runtime settings
+
+Read these values from the Neon Auth integration configuration and store them
+as deployment environment variables (not in source control):
+
+- `NEON_AUTH_BASE_URL`: the branch's Managed Better Auth base URL.
+- `NEON_AUTH_JWKS_URL`: the branch's JWKS URL.
+
+For this branch the base URL is
+`https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth`.
+The corresponding JWKS URL is
+`https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json`.
+
+The verifier currently derives the expected issuer and audience from
+`new URL(NEON_AUTH_BASE_URL).origin`, matching Neon's Managed Auth function
+verification guidance. Confirm the exact `iss`, `aud` and `typ` claims from a
+real token before enabling any hosted API route.
+
+## API wiring
+
+```ts
+import { createNeonBetterAuthAuthenticator } from
+  "@referral-exchange/simulation-engine";
+
+const authenticator = createNeonBetterAuthAuthenticator({
+  jwksUrl: process.env.NEON_AUTH_JWKS_URL!,
+  issuer: new URL(process.env.NEON_AUTH_BASE_URL!).origin,
+  audience: new URL(process.env.NEON_AUTH_BASE_URL!).origin,
+});
+
+const handler = createMarketplaceApiHandler({ service, authenticator });
+```
+
+The authenticator accepts signed JWT bearer tokens only. It checks the signature
+against the remote JWKS, restricts algorithms to EdDSA/ES256/RS256, validates
+issuer, audience, expiry and required claims, and requires protected-header
+`typ: JWT`. Better Auth session cookies and opaque tokens are intentionally not
+accepted. The API derives the internal account identity from the signed
+`sub` claim; the client cannot supply an account ID, provider ID or subject ID.
+
+A stable public handle is generated from trusted profile claims plus a
+subject-derived suffix. The handle is not an authorization credential.
+
+## Remaining verification
+
+1. Use a test mailbox to complete a real sign-up, OTP verification and sign-in.
+2. Obtain a JWT using the Managed Better Auth JWT endpoint (not the session
+   cookie); verify the real issuer, audience, protected-header type and subject.
+3. Exercise an authenticated Marketplace API request with that token.
+4. Test expired token, wrong audience, invalid signature and rotated JWKS key.
+5. Configure exact local/hosted trusted origins and production email/OAuth
+   credentials only after selecting the frontend and hosting runtime.
+
+No public API endpoint has been mounted or deployed.
