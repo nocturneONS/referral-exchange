@@ -71,11 +71,13 @@ export class PostgresEventStore {
          JOIN evidence_source_event_permissions perm ON perm.source_id = es.source_id
          JOIN event_type_registry et ON et.event_type = perm.event_type AND et.event_version = perm.event_version
          WHERE es.source_id = $1 AND es.source_type = $2 AND es.active = true
-           AND perm.event_type = $3 AND perm.event_version = $4 AND et.active = true
-         FOR SHARE OF es, perm, et`,
+           AND perm.event_type = $3 AND perm.event_version = $4 AND et.active = true`,
         [input.sourceId, input.source, input.eventType, input.eventVersion],
       );
       if (permission.rows.length !== 1) throw new Error("Authenticated source is inactive or not permitted to emit this event type/version");
+      // The INSERT...SELECT below rechecks source and permission state in its own
+      // statement snapshot. Avoid SELECT FOR SHARE here so runtime needs no UPDATE
+      // privilege on administrative registries merely to authenticate a source.
       const inserted = await client.query<StoredEventRow>(
         `INSERT INTO event_ledger
           (subject_id, actor_id, event_type, event_version, evidence_domain, source, source_id,
