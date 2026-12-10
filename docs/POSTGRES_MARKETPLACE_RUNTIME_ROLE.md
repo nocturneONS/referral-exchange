@@ -94,6 +94,26 @@ or outbox lease/retry columns. Those belong to the separate evidence-ingestion
 and outbox-worker roles. It receives no UPDATE grant on `referral_attributions`;
 verification is insert-only in the current service contract.
 
+## Dedicated Neon test project
+
+The migrations and NOLOGIN group role have been applied to the dedicated
+`referral-exchange-test` project (database `neondb`). The project currently has
+one default branch named `production`; this is the test project, not a production
+environment. Migrations 001–006 are present, including the backfill of
+`referral_offer.updated` permission for existing active platform sources.
+
+The role `referral_exchange_marketplace_runtime` exists as `NOLOGIN` and has
+the grants above. The grants were tested on a temporary Neon branch using a
+disposable non-owner login with the same column permissions. Positive marketplace
+operations and provider-backed completion succeeded; ciphertext reads, ledger
+and source-registry mutation, outbox mutation, and offer deletion were denied.
+The temporary branch and its disposable login were discarded with the branch.
+
+No application login principal has been created or granted membership yet.
+Do not connect the application using the database owner. When the hosting runtime
+is selected, create a dedicated login principal and grant it membership in this
+NOLOGIN role; keep its password in the deployment secret manager.
+
 ## Integration proof
 
 The PostgreSQL integration suite creates a separate disposable non-owner login
@@ -106,7 +126,7 @@ principal for the Marketplace API (without inheriting worker grants) and exercis
 - denied ciphertext SELECT/UPDATE, source-registry UPDATE, ledger UPDATE,
   and offer DELETE.
 
-This test proves the current SQL contract against the CI PostgreSQL service.
-It does not automatically provision a role in Neon or a deployment database.
-Before deployment, apply migrations 001–006 and run the integration suite using
-a dedicated non-owner database principal on that exact PostgreSQL service.
+The automated suite proves the current SQL contract against the CI PostgreSQL
+service. The dedicated Neon test project has separately been migrated and its
+grant contract manually exercised on an isolated Neon branch. Repeat the
+integration suite against the final hosting database before production rollout.
