@@ -123,8 +123,7 @@ export class PostgresEventStore {
                   e.occurred_at, e.recorded_at, e.corrects_event_id, e.schema_version, e.content_fingerprint
            FROM event_ledger e
            WHERE (e.source_id = $1 AND e.idempotency_key = $2)
-              OR (e.source_id = $1 AND e.source_record_id = $3)
-           FOR UPDATE`,
+              OR (e.source_id = $1 AND e.source_record_id = $3)`,
           [input.sourceId, input.idempotencyKey, input.sourceRecordId],
         );
         if (existing.rows.length !== 1) throw new Error("Source registry permission missing or event uniqueness conflict could not be resolved safely");
