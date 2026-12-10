@@ -26,7 +26,7 @@ A replay through the source-record key may have a new delivery ID; it resolves t
 
 ## Outbox contract
 
-The migration creates one outbox row per event. A separate worker still needs to claim pending rows with `FOR UPDATE SKIP LOCKED`, deliver idempotently, record attempts and mark successful delivery. Consumers should deduplicate by event ID. The worker must not hold a database transaction open while waiting on a remote service.
+The migration creates a trusted source registry and per-source event permissions. The PostgreSQL store checks source ID, source type, active state and event permission again inside the database transaction. Source records must be provisioned by an administrator before ingestion; secret material stays outside PostgreSQL.\n\nThe migration creates one outbox row per event. A separate worker still needs to claim pending rows with `FOR UPDATE SKIP LOCKED`, deliver idempotently, record attempts and mark successful delivery. Consumers should deduplicate by event ID. The worker must not hold a database transaction open while waiting on a remote service.
 
 ## Source registry and authentication
 
