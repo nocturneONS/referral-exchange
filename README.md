@@ -50,6 +50,7 @@ See [Admission Pathways](docs/ADMISSION_PATHWAYS.md).
 - See [Trust Engine v0.1](docs/TRUST_ENGINE_V0_1.md).
 - A separate descriptive reputation evidence profile reports verified/mutual completions, disputes, reversals, recency and partner concentration without calculating a score or applying penalties; see [Reputation Evidence Profile](docs/REPUTATION_EVIDENCE_PROFILE.md).
 - An independent reliability evidence profile reports provenance, confirmation consistency, source completeness, dispute outcomes, reversals, ingestion delay and corrections with explicit denominators; it does not calculate a score or impose penalties. See [Reliability Evidence Profile](docs/RELIABILITY_EVIDENCE_PROFILE.md).
+- A Trust Evidence Report presents reputation and reliability side by side for the same subject and evaluation time, preserving separate denominators and explicitly producing no combined score, rank or enforcement decision. See [Trust Evidence Report](docs/TRUST_EVIDENCE_REPORT.md).
 
 ## Requirements
 
