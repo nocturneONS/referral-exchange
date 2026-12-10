@@ -11,10 +11,10 @@ Each event carries a server-generated immutable eventId, subject and optional ac
 2. Same source-scoped idempotency key and identical canonical content returns the original event.
 3. Reusing an idempotency key with changed content is rejected.
 4. Re-importing a source record under another delivery key is deduplicated; conflicting content is rejected.
-5. Derived lineage must reference events already in the ledger.
-6. Corrections append a new event and retain the original. Only correctable event types may be corrected.
+5. Derived lineage must reference events already in the ledger and belong to the same subject.
+6. Corrections append a new event, retain the original, target the same subject, and only correct correctable event types.
 7. Returned values are defensive copies.
-8. Correlation-group IDs are absent from ingestion input. A future trusted attribution service must assign them from attributable underlying actions, never client claims or network/device/household proximity.
+8. Runtime validation rejects malformed lineage arrays and duplicate dependencies; event type registry entries are frozen against accidental runtime mutation.\n9. Correlation-group IDs are absent from ingestion input. A future trusted attribution service must assign them from attributable underlying actions, never client claims or network/device/household proximity.
 
 ## Production design requirements
 - Durable append-only table with unique constraints on event_id, (source, idempotency_key), and (source, source_record_id).
