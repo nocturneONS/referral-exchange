@@ -1,0 +1,72 @@
+# Marketplace HTTP API v1
+
+## Scope and status
+
+The repository includes a framework-neutral HTTP command handler in
+`packages/simulation-engine/src/marketplace-http-api.ts`. It can be mounted behind
+a Node HTTP server, serverless function or framework adapter. It is not yet a deployed
+public endpoint, and it deliberately does not choose an identity provider.
+
+The API requires an injected `MarketplaceAuthenticator`. Its implementation must verify
+the token/session signature, issuer, audience, expiry and intended token purpose, then
+return a stable provider identifier, verified subject and trusted public profile fields.
+The handler never accepts an account ID, provider name or subject ID from request JSON.
+A caller-provided identity field is ignored.
+
+## Security boundary
+
+- Authentication happens before any account is provisioned.
+- The internal account is resolved from the verified `(authProvider, subjectId)` pair.
+- The account ID used by every marketplace command comes from that server-side mapping.
+- Every command requires an `Idempotency-Key` header (8–200 characters).
+- JSON bodies are capped at 32 KiB by default; configurable maximum is 1 KiB–256 KiB.
+- Referral URLs and codes are accepted only as base64-encoded ciphertext plus a key reference.
+  Plaintext referral secrets are never accepted by this API.
+- Provider secrets, SQL diagnostics and token-validation details are not returned to callers.
+- The API does not expose database tables or accept actor/account IDs from clients.
+- The API does not implement offer browsing, payments, settlement, KYC or provider callbacks.
+
+The authenticator is a security-critical adapter, not a placeholder that may accept unsigned
+claims. Production deployment must fail closed if no real verifier is configured.
+
+## Routes
+
+All routes use `POST`, bearer authentication, `Content-Type: application/json` and an
+`Idempotency-Key` header.
+
+| Route | Purpose | Body |
+|---|---|---|
+| `/v1/offers` | Create a draft offer | `programId`, `title`, optional `description`, `rewardSummary`, `referralUrlCiphertext`, `referralCodeCiphertext`, `encryptionKeyRef` |
+| `/v1/offers/:offerId/publish` | Publish an owned draft/paused offer | `{}` |
+| `/v1/offers/:offerId/exchanges` | Request an exchange for an active offer | `{}` |
+| `/v1/exchanges/:exchangeId/accept` | Offer owner accepts request | `{}` |
+| `/v1/exchanges/:exchangeId/start` | Participant starts accepted exchange | `{}` |
+| `/v1/exchanges/:exchangeId/cancel` | Participant cancels an allowed open state | `{}` |
+| `/v1/exchanges/:exchangeId/dispute` | Participant disputes an in-progress/completed exchange | `{}` |
+
+Ciphertext fields must contain canonical base64 encoding of non-empty ciphertext bytes.
+The application encryption layer and KMS/envelope-encryption integration remain outside this
+handler; the API does not encrypt plaintext on behalf of callers.
+
+## Response and error behavior
+
+Successful responses use `{ "data": ... }` and `Cache-Control: no-store`.
+Authentication failures return 401. Invalid JSON/input returns 400, unsupported content
+type 415, oversized bodies 413, unknown routes 404 and non-POST methods 405. Marketplace
+command failures return a generic 409 response so SQL/provider internals are not disclosed.
+Operational logging and correlation IDs must be added by the hosting adapter without logging
+authorization headers, request secrets or ciphertext.
+
+## Remaining integration work
+
+1. Select and implement the real identity-provider verifier and its issuer/audience/key-rotation
+   configuration.
+2. Mount the handler in the chosen hosting runtime with TLS, request timeouts, rate limits,
+   origin policy and structured redacted logs.
+3. Add application database roles and grants for marketplace tables; current least-privilege
+   SQL tests cover ledger/nonce/outbox adapters, not the marketplace service role.
+4. Add offer edit/pause/close and encrypted-secret rotation commands.
+5. Add provider callback ingress with source-specific signature verification, nonce/replay
+   protection, secret-manager lookup and trusted event normalization.
+6. Add read/query endpoints with explicit public-field allow-lists and pagination.
+7. Add deployment, integration, abuse and privacy/retention reviews before public exposure.
