@@ -76,15 +76,15 @@ export class PostgresEventStore {
           (subject_id, actor_id, event_type, event_version, evidence_domain, source,
            source_record_id, idempotency_key, content_fingerprint, payload_digest,
            occurred_at, corrects_event_id, schema_version)
-         SELECT $1, $2, et.event_type, et.event_version, et.evidence_domain, $6,
-                $7, $8, $9, $10, $11::timestamptz, $12::uuid, 1
+         SELECT $1, $2, et.event_type, et.event_version, et.evidence_domain, $5,
+                $6, $7, $8, $9, $10::timestamptz, $11::uuid, 1
          FROM event_type_registry et
          WHERE et.event_type = $3 AND et.event_version = $4 AND et.active = true
          ON CONFLICT DO NOTHING
          RETURNING event_id, subject_id, actor_id, event_type, event_version, evidence_domain,
                    source, source_record_id, idempotency_key, payload_digest, occurred_at,
                    recorded_at, corrects_event_id, schema_version`,
-        [input.subjectId, input.actorId ?? null, input.eventType, input.eventVersion, input.source,
+        [input.subjectId, input.actorId ?? null, input.eventType, input.eventVersion,
          input.source, input.sourceRecordId, input.idempotencyKey, contentFingerprint, input.payloadDigest,
          occurredAt, input.correctsEventId ?? null],
       );
