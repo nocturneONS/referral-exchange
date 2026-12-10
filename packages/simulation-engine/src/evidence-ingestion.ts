@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import type { EventIngestionInput, EventRegistry, EventSource, IngestResult } from "./event-registry.js";
 export const EVIDENCE_INGESTION_VERSION = "0.2.0" as const;
-export interface EvidenceDeliveryRequest { credential: string; payload: unknown; deliveryId: string }
+export interface EvidenceDeliveryRequest {
+  credential: string; payload: unknown; deliveryId: string;
+  /** Present for HMAC ingress; rawBody must be the exact UTF-8 request body before JSON parsing. */
+  sourceId?: string; timestamp?: string; nonce?: string; rawBody?: string;
+}
 export interface AuthenticatedEvidenceSource {
   sourceId: string; source: EventSource; active: boolean;
   allowedEventTypes: readonly { eventType: string; eventVersion: number }[];
