@@ -87,7 +87,7 @@
 - [x] Define and test the server-side authenticated evidence adapter contract (reference only).
 - [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
 - [x] Add an auth-provider-neutral account provisioning method that accepts only a verified external subject (actual authentication-provider integration remains pending).
-- [ ] Add public API/auth integration, offer edit/pause/close, provider callback ingress and application DB roles.
+- [x] Add a framework-neutral authenticated marketplace HTTP command API with account identity resolved only from an injected verified identity (provider verifier and deployment remain pending).\n- [ ] Integrate a real authentication provider, mount the API in a hosting runtime, and provision marketplace application DB roles.\n- [ ] Add offer edit/pause/close, provider callback ingress and read/query endpoints.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
