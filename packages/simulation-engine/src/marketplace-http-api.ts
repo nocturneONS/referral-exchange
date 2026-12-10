@@ -192,13 +192,14 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
           if (!Number.isSafeInteger(value) || value > max) throw new HttpError(400, `${name} is outside the allowed range`);
           return value;
         };
+        // Validate every client-controlled query parameter before provisioning an account.
+        const limit = parsePage("limit", 20, 50);
+        const offset = parsePage("offset", 0, 10_000);
         const accountId = await options.service.provisionAccount({
           authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
           handle: identity.handle, displayName: identity.displayName,
         });
-        const exchanges = await options.service.listMyExchanges({
-          accountId, limit: parsePage("limit", 20, 50), offset: parsePage("offset", 0, 10_000),
-        });
+        const exchanges = await options.service.listMyExchanges({ accountId, limit, offset });
         return json(200, { data: { exchanges } });
       }
       const isOfferPatch = request.method === "PATCH" && /^\/v1\/offers\/[0-9a-f-]{36}$/i.test(path);
