@@ -56,6 +56,29 @@ describe("provenance-aware independent risk evidence", () => {
       { id: "x", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T00:00:00Z", sourceEventIds: ["e1"], derivedFromSignalIds: ["missing"] },
     ])).toThrow(/Unknown signal dependency/);
   });
+  it("rejects malformed runtime provenance and unknown evidence domains", () => {
+    expect(() => deriveIndependentRiskEvidence([
+      { id: "bad-events", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T00:00:00Z", sourceEventIds: undefined as unknown as string[] },
+    ])).toThrow(/source event IDs/);
+    expect(() => deriveIndependentRiskEvidence([
+      { id: "bad-domain", kind: "behavioral", domain: "invented-domain" as never, observedAt: "2026-12-01T00:00:00Z", sourceEventIds: ["event-1"] },
+    ])).toThrow(/Invalid evidence domain/);
+    expect(() => deriveIndependentRiskEvidence([
+      { id: "bad-kind", kind: "client_claim" as never, observedAt: "2026-12-01T00:00:00Z" } as never,
+    ])).toThrow(/Unknown signal kind/);
+    expect(() => deriveIndependentRiskEvidence([
+      { id: "bad-deps", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T00:00:00Z", sourceEventIds: ["event-1"], derivedFromSignalIds: "forged" as unknown as string[] },
+    ])).toThrow(/Invalid signal dependencies/);
+  });
+  it("rejects malformed ledger-backed signal input", () => {
+    const registry = new EventRegistry();
+    expect(() => createLedgerBackedBehavioralObservation(registry, {
+      id: "bad", subjectId: "account-a", eventIds: "not-an-array" as unknown as string[], observedAt: "2026-12-01T00:00:00Z",
+    })).toThrow(/valid ledger event IDs/);
+    expect(() => createLedgerBackedBehavioralObservation(registry, {
+      id: "bad", subjectId: "account-a", eventIds: [], observedAt: "2026-12-01T00:00:00Z", derivedFromSignalIds: "not-an-array" as unknown as string[],
+    })).toThrow(/derivedFromSignalIds/);
+  });
   it("exposes deduplicated counts for the moderation policy boundary", () => {
     const evidence = deriveIndependentRiskEvidence([
       { id: "volume", kind: "behavioral", domain: "exchange_behavior", observedAt: "2026-12-01T10:00:00Z", sourceEventIds: ["e1"] },
