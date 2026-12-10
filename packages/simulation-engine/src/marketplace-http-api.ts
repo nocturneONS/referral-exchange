@@ -49,6 +49,11 @@ function objectBody(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
+function assertOnlyKeys(body: Record<string, unknown>, allowed: readonly string[]): void {
+  const unknown = Object.keys(body).filter(key => !allowed.includes(key));
+  if (unknown.length) throw new HttpError(400, "Request contains unsupported fields");
+}
+
 function requireString(body: Record<string, unknown>, key: string, max = 500): string {
   const value = body[key];
   if (typeof value !== "string" || !value.trim() || value.length > max) {
@@ -164,6 +169,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       });
 
       if (path === "/v1/offers") {
+        assertOnlyKeys(body, ["programId", "title", "description", "rewardSummary", "referralUrlCiphertext", "referralCodeCiphertext", "encryptionKeyRef"]);
         const ciphertextUrl = decodeCiphertext(body.referralUrlCiphertext, "referralUrlCiphertext");
         const ciphertextCode = decodeCiphertext(body.referralCodeCiphertext, "referralCodeCiphertext");
         const offerId = await options.service.createOffer({
@@ -183,6 +189,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       if (!match) throw new HttpError(404, "Route not found");
       const [, resource, entityId, action] = match;
       if (!entityId || !action) throw new HttpError(404, "Route not found");
+      assertOnlyKeys(body, []);
       if (resource === "offers" && action === "publish") {
         const offerId = await options.service.publishOffer({ actorAccountId: accountId, idempotencyKey: key, entityId });
         return json(200, { data: { offerId } });
