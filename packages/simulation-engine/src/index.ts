@@ -33,3 +33,4 @@ export * from "./recommender-accountability-study.js";
 export * from "./trust-engine.js";
 export * from "./reputation-evidence.js";
 export * from "./reliability-evidence.js";
+export * from "./trust-evidence-report.js";
