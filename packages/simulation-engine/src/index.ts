@@ -35,3 +35,4 @@ export * from "./reputation-evidence.js";
 export * from "./reliability-evidence.js";
 export * from "./trust-evidence-report.js";
 export * from "./evidence-ingestion.js";
+export * from "./postgres-event-store.js";
