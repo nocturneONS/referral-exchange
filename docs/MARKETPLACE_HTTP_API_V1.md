@@ -10,7 +10,7 @@ claims and JWT purpose. The API is not yet mounted or deployed as a public endpo
 
 The API requires an injected `MarketplaceAuthenticator`. The Neon adapter accepts JWT
 bearer tokens only; Better Auth session cookies and opaque tokens are not accepted. The
-client must obtain a JWT from the Managed Better Auth JWT endpoint and send it as a bearer
+client must obtain a short-lived JWT using the Managed Better Auth SDK's `authClient.token()` method and send it as a bearer
 token. See [Neon Managed Auth](NEON_MANAGED_AUTH.md) for branch configuration and wiring.
 The handler never accepts an account ID, provider name or subject ID from request JSON.
 A caller-provided identity field is ignored.
