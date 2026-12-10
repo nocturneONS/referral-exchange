@@ -64,7 +64,7 @@
 - [x] Surface verified cross-account campaign context for human review with zero individual risk contribution and no automatic enforcement.
 - [x] Add an in-memory Event Registry reference model with generated IDs, idempotent ingestion, source-record deduplication, event lineage and append-only corrections.
 - [x] Adversarially enforce same-subject event lineage/corrections and reject malformed runtime provenance and duplicate lineage references.
-- [ ] Implement durable transactional ingestion constraints and trusted source adapters before production use.
+- [x] Add a server-side evidence ingestion reference contract with injected source authentication, allow-listed normalization, subject mapping, SHA-256 digesting and source-scoped idempotency tests (reference only; no real authentication/DB adapter).\n- [ ] Implement durable transactional ingestion constraints and concrete HMAC/mTLS source adapters before production use.
 - [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries (design only).
 - [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
 
@@ -74,7 +74,7 @@
 - [x] Add a descriptive direct-exchange reputation evidence profile (verification source, disputes, reversals, recency and counterparty concentration); no score or sanctions.
 - [x] Add an independent reliability evidence profile for provenance, confirmation consistency, source completeness, dispute outcomes, reversals, ingestion delay and corrections; rates expose denominators and no reliability score is produced.
 - [x] Add a versioned descriptive Trust Evidence Report that combines reputation and reliability side by side while preserving separate axes, denominators and no-score/no-decision safeguards.
-- [ ] Add versioned policy audit records and evaluate a server-side adapter contract for authenticated source evidence.
+- [x] Define and test the server-side authenticated evidence adapter contract (reference only).\n- [ ] Add versioned policy audit records and productionize source authentication and persistence.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
