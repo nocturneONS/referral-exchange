@@ -1,0 +1,74 @@
+import { createHash } from "node:crypto";
+import type { EventIngestionInput, EventRegistry, EventSource, IngestResult } from "./event-registry.js";
+export const EVIDENCE_INGESTION_VERSION = "0.1.0" as const;
+export interface EvidenceDeliveryRequest { credential: string; payload: unknown; deliveryId: string }
+export interface AuthenticatedEvidenceSource {
+  sourceId: string; source: EventSource; active: boolean;
+  allowedEventTypes: readonly { eventType: string; eventVersion: number }[];
+}
+/** Must be implemented by trusted server code (HMAC/mTLS/platform identity); never read identity from payload. */
+export interface EvidenceSourceAuthenticator { authenticate(request: EvidenceDeliveryRequest): AuthenticatedEvidenceSource | null }
+export interface NormalizedSourceEvidence {
+  sourceRecordId: string; eventType: string; eventVersion: number; occurredAt: string;
+  subjectReference: string; actorId?: string; derivedFromEventIds?: string[]; correctsEventId?: string;
+  canonicalEvidence: Record<string, string | number | boolean | null>;
+}
+export interface EvidenceSourceNormalizer { normalize(payload: unknown): NormalizedSourceEvidence }
+export interface EvidenceSubjectResolver { resolve(sourceId: string, subjectReference: string): string | null }
+export interface EvidenceIngestionDependencies {
+  registry: Pick<EventRegistry, "ingest">; authenticator: EvidenceSourceAuthenticator;
+  normalizerFor(sourceId: string): EvidenceSourceNormalizer | null; subjectResolver: EvidenceSubjectResolver;
+}
+export interface EvidenceIngestionResult { sourceId: string; source: EventSource; result: IngestResult; payloadDigest: string }
+function required(value: unknown, field: string): asserts value is string {
+  if (typeof value !== "string" || !value.trim()) throw new Error(field + " is required");
+}
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  const record = value as Record<string, unknown>;
+  return "{" + Object.keys(record).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(record[key])).join(",") + "}";
+}
+function validateCanonicalEvidence(value: unknown): asserts value is Record<string, string | number | boolean | null> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("canonicalEvidence must be an object");
+  for (const [key, item] of Object.entries(value)) {
+    required(key, "canonicalEvidence key");
+    if (!(item === null || typeof item === "string" || typeof item === "boolean" || (typeof item === "number" && Number.isFinite(item)))) throw new Error("canonicalEvidence contains an unsupported value");
+  }
+}
+/** Authentication, normalization and identity mapping are injected trusted services.
+ * Client payloads cannot choose source, subjectId or verification status. */
+export function ingestAuthenticatedEvidence(dependencies: EvidenceIngestionDependencies, request: EvidenceDeliveryRequest): EvidenceIngestionResult {
+  if (!dependencies || !request || typeof request !== "object") throw new Error("Ingestion dependencies and request are required");
+  required(request.deliveryId, "deliveryId"); required(request.credential, "credential");
+  const source = dependencies.authenticator.authenticate(request);
+  if (!source || source.active !== true) throw new Error("Evidence source is not authenticated or active");
+  required(source.sourceId, "authenticated sourceId");
+  if (!["platform", "provider", "moderator", "migration"].includes(source.source)) throw new Error("Authenticated source has an invalid source type");
+  if (!Array.isArray(source.allowedEventTypes)) throw new Error("Authenticated source event allow-list is invalid");
+  const normalizer = dependencies.normalizerFor(source.sourceId);
+  if (!normalizer) throw new Error("No normalizer configured for authenticated source");
+  const normalized = normalizer.normalize(request.payload);
+  if (!normalized || typeof normalized !== "object") throw new Error("Normalizer returned invalid evidence");
+  required(normalized.sourceRecordId, "sourceRecordId"); required(normalized.eventType, "eventType"); required(normalized.subjectReference, "subjectReference");
+  if (!Number.isInteger(normalized.eventVersion) || normalized.eventVersion < 1) throw new Error("eventVersion must be a positive integer");
+  if (!source.allowedEventTypes.some(item => item.eventType === normalized.eventType && item.eventVersion === normalized.eventVersion)) throw new Error("Authenticated source is not allowed to emit this event type/version");
+  validateCanonicalEvidence(normalized.canonicalEvidence);
+  if (normalized.derivedFromEventIds !== undefined && (!Array.isArray(normalized.derivedFromEventIds) || normalized.derivedFromEventIds.some(id => typeof id !== "string" || !id.trim()))) throw new Error("derivedFromEventIds must contain nonblank event IDs");
+  const subjectId = dependencies.subjectResolver.resolve(source.sourceId, normalized.subjectReference);
+  required(subjectId, "resolved subjectId");
+  const payloadDigest = "sha256:" + createHash("sha256").update(canonicalJson({
+    eventType: normalized.eventType, eventVersion: normalized.eventVersion, occurredAt: normalized.occurredAt,
+    subjectReference: normalized.subjectReference, canonicalEvidence: normalized.canonicalEvidence,
+  })).digest("hex");
+  // EventRegistry uniqueness is currently scoped by EventSource, so namespace keys by authenticated sourceId.
+  const input: EventIngestionInput = {
+    subjectId, ...(normalized.actorId ? { actorId: normalized.actorId } : {}),
+    eventType: normalized.eventType, eventVersion: normalized.eventVersion, occurredAt: normalized.occurredAt,
+    source: source.source, sourceRecordId: source.sourceId + ":" + normalized.sourceRecordId,
+    idempotencyKey: source.sourceId + ":" + request.deliveryId, payloadDigest,
+    ...(normalized.derivedFromEventIds ? { derivedFromEventIds: [...normalized.derivedFromEventIds] } : {}),
+    ...(normalized.correctsEventId ? { correctsEventId: normalized.correctsEventId } : {}),
+  };
+  return { sourceId: source.sourceId, source: source.source, result: dependencies.registry.ingest(input), payloadDigest };
+}
