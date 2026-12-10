@@ -48,6 +48,7 @@ See [Admission Pathways](docs/ADMISSION_PATHWAYS.md).
 - Correlated evidence is conservatively deduplicated; network and activity velocity remain context-only.
 - Routes cases to normal, enhanced monitoring, verification request or human review; no fraud probability, reputation score or automatic ban.
 - See [Trust Engine v0.1](docs/TRUST_ENGINE_V0_1.md).
+- A separate descriptive reputation evidence profile reports verified/mutual completions, disputes, reversals, recency and partner concentration without calculating a score or applying penalties; see [Reputation Evidence Profile](docs/REPUTATION_EVIDENCE_PROFILE.md).
 
 ## Requirements
 
