@@ -2,7 +2,7 @@
 
 ## Status
 
-The repository now contains a PostgreSQL migration and a driver-agnostic TypeScript store that accepts a pg-compatible pool. This is a persistence implementation and executable contract, but it has **not** been applied to a live database. No connection string, secrets, production account schema or database environment was supplied. The HMAC/mTLS authenticator and outbox worker are still deployment tasks.
+The repository now contains a PostgreSQL migration and a driver-agnostic TypeScript store that accepts a pg-compatible pool. This is a persistence implementation and executable contract, but it has **not** been applied to a live database. No connection string, secrets, production account schema or database environment was supplied. HMAC-SHA256 authentication, PostgreSQL nonce claims and an Outbox worker now exist as reference implementations. They have not been connected to a live HTTP ingress, secret manager, PostgreSQL deployment or downstream consumer.
 
 ## Components
 
@@ -26,21 +26,21 @@ A replay through the source-record key may have a new delivery ID; it resolves t
 
 ## Outbox contract
 
-The migration creates a trusted source registry and per-source event permissions. The PostgreSQL store checks source ID, source type, active state and event permission again inside the database transaction, including on idempotent replays. Source records and allowed event types must be provisioned by an administrator before ingestion; secret material stays outside PostgreSQL.\n\nThe migration creates one outbox row per event. A separate worker still needs to claim pending rows with `FOR UPDATE SKIP LOCKED`, deliver idempotently, record attempts and mark successful delivery. Consumers should deduplicate by event ID. The worker must not hold a database transaction open while waiting on a remote service.
+The migration creates a trusted source registry and per-source event permissions. The PostgreSQL store checks source ID, source type, active state and event permission again inside the database transaction, including on idempotent replays. Source records and allowed event types must be provisioned by an administrator before ingestion; secret material stays outside PostgreSQL.\n\nThe migration creates one outbox row per event. The worker claims pending rows with `FOR UPDATE SKIP LOCKED`, commits its lease before remote delivery, and acknowledges only when the lease token still matches. Failed deliveries use capped exponential backoff; exhausted attempts become dead letters. Expired leases can be reclaimed. Delivery is at-least-once, so consumers must deduplicate by event ID. The worker never holds a database transaction open while waiting on a remote service.
 
 ## Source registry and authentication
 
-The migration includes a source registry with source type, active state, authentication method and a secret-manager reference, plus an event-type permission table. It intentionally stores no HMAC secret. The current adapter still receives an injected authenticator; the production implementation must:
+The migration includes a source registry with source type, active state, authentication method and a secret-manager reference, plus an event-type permission table. It intentionally stores no HMAC secret. The HMAC reference implementation resolves source configuration and secret material through injected interfaces. The HTTP ingress must:
 - resolve source identity and permissions from this registry;
-- verify HMAC-SHA256 over exact raw request bytes, with timestamp tolerance, nonce/replay protection and constant-time comparison, or use mTLS service identity;
+- preserve exact raw request bytes and pass them with source ID, timestamp, nonce, delivery ID and signature to the HMAC authenticator;\n- provide a secret-manager-backed resolver and apply `002_hmac_and_outbox_worker.sql`;
 - support key rotation/revocation and rate limiting;
 - never accept source ID, subject ID, event domain or verification status from the caller payload.
 
 ## Operational requirements before production
 
-- Apply migration to a disposable PostgreSQL instance and run real integration tests for concurrent duplicate requests, conflicting replays, transaction rollback, lineage ownership and outbox retry.
+- Apply migrations to a disposable PostgreSQL instance and run real integration tests for concurrent duplicate requests, nonce conflicts, transaction rollback, lineage ownership, competing outbox workers, lease expiry and retry.
 - Choose actual database roles and grant ingestion only SELECT/INSERT on ledger tables, with narrowly scoped registry access. Migration intentionally does not create role grants.
-- Implement outbox worker and dead-letter/retry monitoring.
+- Wire the Outbox worker to a real idempotent consumer and monitor retry/dead-letter rates.
 - Add source registry administration and secret rotation.
 - Confirm subject ID type and tenancy isolation against the real account model.
 - Define retention, erasure/anonymization, backup expiry and access audit policy. Append-only evidence must not become indefinite retention of unnecessary personal data.
@@ -50,4 +50,4 @@ The migration includes a source registry with source type, active state, authent
 Persistence makes evidence durable; it does not make the evidence truthful or the user dishonest. Provider authenticity, payload integrity and user integrity remain separate. This layer does not score, classify, KYC, restrict or ban accounts. Short early-account abuse windows can later consume trusted event timestamps, but account age, velocity and network context alone must not trigger adverse action.
 
 
-See the migration at [migrations/001_event_ledger.sql](../migrations/001_event_ledger.sql) for the current executable DDL.
+See [migrations/001_event_ledger.sql](../migrations/001_event_ledger.sql) and [migrations/002_hmac_and_outbox_worker.sql](../migrations/002_hmac_and_outbox_worker.sql) for the current executable DDL.
