@@ -17,6 +17,8 @@ export const TRUST_ENGINE_VERSION = "0.1.0" as const;
 export const TRUST_POLICY_VERSION = "0.1.0" as const;
 
 export type TrustState = "normal" | "enhanced_monitoring" | "verification_requested" | "human_review";
+export const TRUST_EVIDENCE_WINDOWS_DAYS = [1, 3, 7] as const;
+export type TrustEvidenceWindowDays = typeof TRUST_EVIDENCE_WINDOWS_DAYS[number];
 
 export interface TrustEvaluationInput {
   subjectId: string;
@@ -35,6 +37,8 @@ export interface TrustEvaluation {
   subjectId: string;
   evaluatedAt: string;
   state: TrustState;
+  /** Rolling evidence summaries; the 7-day window is the current policy input. */
+  evidenceWindows: Array<{ windowDays: TrustEvidenceWindowDays; distinctRiskSignals: number; signalDays: number; networkContextObservations: number; activityVelocityObservations: number }>;
   evidence: Pick<IndependentRiskEvidence, "distinctRiskSignals" | "signalDays" | "networkContextObservations" | "activityVelocityObservations" | "clusters">;
   enforcement: EnforcementRecommendation;
   automaticBan: false;
@@ -78,7 +82,21 @@ export function evaluateTrust(
     if (!signal || typeof signal.id !== "string" || !signal.id.trim()) throw new Error("Context signal id is required");
     if (parseTimestamp(signal.observedAt, "context observedAt") > evaluatedAt) throw new Error("Context signal occurs after evaluatedAt");
   }
-  const evidence = deriveIndependentRiskEvidence([...behavioral, ...context]);
+  const observations = [...behavioral, ...context];
+  const windowResults = TRUST_EVIDENCE_WINDOWS_DAYS.map(windowDays => {
+    const cutoff = evaluatedAt - windowDays * 86_400_000;
+    const windowObservations = observations.filter(signal => parseTimestamp(signal.observedAt, "signal observedAt") >= cutoff);
+    const result = deriveIndependentRiskEvidence(windowObservations);
+    return { windowDays, result };
+  });
+  const evidence = windowResults.find(row => row.windowDays === 7)!.result;
+  const evidenceWindows = windowResults.map(({ windowDays, result }) => ({
+    windowDays,
+    distinctRiskSignals: result.distinctRiskSignals,
+    signalDays: result.signalDays,
+    networkContextObservations: result.networkContextObservations,
+    activityVelocityObservations: result.activityVelocityObservations,
+  }));
   const enforcement = recommendEnforcement({
     ...toModerationEvidenceCounts(evidence),
     activityAccelerationRatio: input.activityAccelerationRatio,
@@ -98,6 +116,7 @@ export function evaluateTrust(
     subjectId: input.subjectId,
     evaluatedAt: new Date(evaluatedAt).toISOString(),
     state,
+    evidenceWindows,
     evidence: {
       distinctRiskSignals: evidence.distinctRiskSignals,
       signalDays: evidence.signalDays,
