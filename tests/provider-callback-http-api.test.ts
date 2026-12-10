@@ -12,6 +12,7 @@ const rawBody = JSON.stringify(payload);
 
 function setup(maxBodyBytes?: number) {
   let nonceClaims = 0;
+  const nonceRecords = new Map<string, { deliveryId: string; fingerprint: string }>();
   let eventId = 0;
   const registry = new EventRegistry({ idFactory: () => "provider-event-" + (++eventId) });
   const authenticator = new HmacEvidenceSourceAuthenticator({
@@ -22,7 +23,15 @@ function setup(maxBodyBytes?: number) {
       authMethod: "hmac_sha256", secretRef: "secret/provider-a",
     } : null },
     secrets: { resolve: ref => ref === "secret/provider-a" ? secret : null },
-    nonces: { claim: async () => { nonceClaims++; return "claimed"; } },
+    nonces: { claim: async input => {
+      nonceClaims++;
+      const key = input.sourceId + ":" + input.nonce;
+      const previous = nonceRecords.get(key);
+      if (previous) return previous.deliveryId === input.deliveryId && previous.fingerprint === input.requestFingerprint
+        ? "same_delivery" : "conflict";
+      nonceRecords.set(key, { deliveryId: input.deliveryId, fingerprint: input.requestFingerprint });
+      return "claimed";
+    } },
   });
   const ingestion: AsyncEvidenceIngestionDependencies = {
     registry: { ingest: async input => registry.ingest(input) },
@@ -65,6 +74,25 @@ describe("provider callback HTTP ingress", () => {
     expect(await response.json()).toMatchObject({ data: { sourceId: "provider-a", inserted: true } });
     expect(registry.size).toBe(1);
     expect(getNonceClaims()).toBe(1);
+  });
+
+  it("accepts an exact retry idempotently without creating a second event", async () => {
+    const { handler, registry } = setup();
+    const first = await handler(request());
+    const retry = await handler(request());
+    expect(first.status).toBe(202);
+    expect(retry.status).toBe(202);
+    expect((await retry.json()).data.inserted).toBe(false);
+    expect(registry.size).toBe(1);
+  });
+
+  it("rejects nonce reuse with changed content", async () => {
+    const { handler, registry } = setup();
+    expect((await handler(request())).status).toBe(202);
+    const changed = { ...payload, externalId: "provider-row-attacker" };
+    const response = await handler(request(JSON.stringify(changed)));
+    expect(response.status).toBe(401);
+    expect(registry.size).toBe(1);
   });
 
   it("rejects altered body before ingestion", async () => {
