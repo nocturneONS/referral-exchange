@@ -70,7 +70,8 @@
 - [x] Add a PostgreSQL Outbox worker with SKIP LOCKED leases, at-least-once delivery, exponential retry and dead-letter state (reference implementation; live DB and consumer still required).\n- [x] Run SQL/concurrency integration tests against ephemeral PostgreSQL 17 in CI (concurrent event replay, nonce claims, rollback, SKIP LOCKED, lease expiry, retries and dead-letter).
 - [x] Verify event ingestion, idempotent replay, nonce claims and Outbox delivery under a non-owner PostgreSQL role with restricted column-level UPDATE grants.
 - [x] Configure a dedicated Neon test-database CI job using the repository `DATABASE_URL` secret, Neon-host/TLS validation and no pull-request secret exposure.
-- [x] Validate the first Neon CI run and provider-specific migration behavior against the dedicated disposable test project (migrations 001–003; nine integration tests).
+- [x] Validate the first Neon CI run against the dedicated disposable test project (migrations 001–004; ten integration tests).
+- [x] Apply and verify migrations 005–006 on the dedicated Neon test project, including existing platform-source permission for `referral_offer.updated` and generated referral-secret presence.
 - [ ] Complete production key rotation/revocation operations and validate deployment-specific roles later.
 - [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries.
 - [x] Add versioned migrations for ledger, source registry, event permissions, lineage validation and outbox.
@@ -87,7 +88,9 @@
 - [x] Define and test the server-side authenticated evidence adapter contract (reference only).
 - [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
 - [x] Add an auth-provider-neutral account provisioning method that accepts only a verified external subject (actual authentication-provider integration remains pending).
-- [x] Add a framework-neutral authenticated marketplace HTTP command API with account identity resolved only from an injected verified identity (provider verifier and deployment remain pending).\n- [ ] Integrate a real authentication provider, mount the API in a hosting runtime, and provision the tested marketplace runtime role in the selected database.\n- [x] Add owner-authorized offer pause/close commands with transactional event-ledger records.\n- [x] Add public active-offer discovery and authenticated account-scoped exchange reads with bounded pagination.\n- [x] Add owner-authorized offer metadata editing with idempotent commands and event-ledger records.
+- [x] Add a framework-neutral authenticated marketplace HTTP command API with account identity resolved only from an injected verified identity (provider verifier and deployment remain pending).\n- [ ] Integrate a real authentication provider and mount the API in a hosting runtime.
+- [x] Provision the column-scoped `referral_exchange_marketplace_runtime` NOLOGIN role in the dedicated Neon test project; validate the same grants with a disposable login on an isolated Neon branch.
+- [ ] Create the application login principal, grant it membership in the marketplace runtime role, and verify the app connects using that non-owner principal.\n- [x] Add owner-authorized offer pause/close commands with transactional event-ledger records.\n- [x] Add public active-offer discovery and authenticated account-scoped exchange reads with bounded pagination.\n- [x] Add owner-authorized offer metadata editing with idempotent commands and event-ledger records.
 - [x] Add framework-neutral provider callback HTTP ingress with exact raw-body HMAC verification, replay protection, provider allow-lists and idempotent event ingestion.
 - [ ] Add richer cursor pagination.
 - [ ] Identity and network feature extraction.
