@@ -84,9 +84,14 @@ The handler is framework-neutral and is not mounted or publicly deployed. Produc
    configuration.
 2. Mount the handler in the chosen hosting runtime with TLS, request timeouts, rate limits,
    origin policy and structured redacted logs.
-3. Add application database roles and grants for marketplace tables; current least-privilege
-   SQL tests cover ledger/nonce/outbox adapters, not the marketplace service role.
-4. Add encrypted-secret rotation and richer cursor pagination.
-5. Add provider callback ingress with source-specific signature verification, nonce/replay
-   protection, secret-manager lookup and trusted event normalization.
+3. Create a dedicated application LOGIN principal, grant it membership in
+   `referral_exchange_marketplace_runtime`, and verify the hosted application connects
+   using that non-owner principal. The NOLOGIN group role and its column-scoped grants
+   are already provisioned in the dedicated test Neon project and were exercised on an
+   isolated branch with a disposable non-owner login.
+4. Add envelope-encryption/KMS integration and encrypted-secret rotation; implement
+   cursor pagination if marketplace scale requires it.
+5. Mount the existing provider callback handler with a secret-manager-backed resolver,
+   PostgreSQL nonce store, provider registry/normalizers, monitoring, key rotation and
+   revocation. The framework-neutral ingress and its replay/authentication tests already exist.
 6. Add deployment, integration, abuse and privacy/retention reviews before public exposure.
