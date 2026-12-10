@@ -66,7 +66,7 @@
 - [x] Adversarially enforce same-subject event lineage/corrections and reject malformed runtime provenance and duplicate lineage references.
 - [x] Add a server-side evidence ingestion reference contract with injected source authentication, allow-listed normalization, subject mapping, SHA-256 digesting and source-scoped idempotency tests (reference only; no real authentication/DB adapter).
 - [x] Add a PostgreSQL EventStore adapter with transaction, unique-conflict replay checks, same-subject lineage and transactional outbox (driver-agnostic contract; no live database attached).
-- [ ] Run concurrency/replay integration tests against the selected PostgreSQL deployment and implement concrete HMAC/mTLS authentication.
+- [x] Add HMAC-SHA256 request authentication over exact raw body bytes, timestamp/nonce/delivery binding, constant-time signature comparison and PostgreSQL-backed replay claims (reference implementation; secret manager and live DB still required).\n- [x] Add a PostgreSQL Outbox worker with SKIP LOCKED leases, at-least-once delivery, exponential retry and dead-letter state (reference implementation; live DB and consumer still required).\n- [ ] Run concurrency/replay integration tests against the selected PostgreSQL deployment and complete production key rotation/revocation operations.
 - [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries.
 - [x] Add versioned migration for ledger, source registry, event permissions, lineage validation and outbox.
 - [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
