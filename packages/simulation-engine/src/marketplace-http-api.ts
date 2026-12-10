@@ -160,6 +160,13 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       const body = await readJson(request, maxBodyBytes);
       const match = path.match(/^\/v1\/(offers|exchanges)(?:\/([0-9a-f-]{36}))?(?:\/(publish|exchanges|accept|start|cancel|dispute))?$/i);
       if (path !== "/v1/offers" && !match) throw new HttpError(404, "Route not found");
+      if (path === "/v1/offers") {
+        assertOnlyKeys(body, ["programId", "title", "description", "rewardSummary", "referralUrlCiphertext", "referralCodeCiphertext", "encryptionKeyRef"]);
+      } else if (match?.[2] && match?.[3]) {
+        assertOnlyKeys(body, []);
+      } else {
+        throw new HttpError(404, "Route not found");
+      }
 
       const accountId = await options.service.provisionAccount({
         authProvider: identity.authProvider,
@@ -169,7 +176,6 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       });
 
       if (path === "/v1/offers") {
-        assertOnlyKeys(body, ["programId", "title", "description", "rewardSummary", "referralUrlCiphertext", "referralCodeCiphertext", "encryptionKeyRef"]);
         const ciphertextUrl = decodeCiphertext(body.referralUrlCiphertext, "referralUrlCiphertext");
         const ciphertextCode = decodeCiphertext(body.referralCodeCiphertext, "referralCodeCiphertext");
         const offerId = await options.service.createOffer({
@@ -189,7 +195,6 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       if (!match) throw new HttpError(404, "Route not found");
       const [, resource, entityId, action] = match;
       if (!entityId || !action) throw new HttpError(404, "Route not found");
-      assertOnlyKeys(body, []);
       if (resource === "offers" && action === "publish") {
         const offerId = await options.service.publishOffer({ actorAccountId: accountId, idempotencyKey: key, entityId });
         return json(200, { data: { offerId } });
