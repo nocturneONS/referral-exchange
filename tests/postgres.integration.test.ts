@@ -1,0 +1,149 @@
+import { randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { beforeAll, describe, expect, it } from "vitest";
+import { Pool } from "pg";
+import { PostgresEventStore } from "../packages/simulation-engine/src/postgres-event-store.js";
+import { PostgresEvidenceNonceStore } from "../packages/simulation-engine/src/postgres-evidence-nonce-store.js";
+import { PostgresOutboxWorker } from "../packages/simulation-engine/src/postgres-outbox-worker.js";
+import type { EventIngestionInput } from "../packages/simulation-engine/src/event-registry.js";
+import type { PgPool } from "../packages/simulation-engine/src/postgres-event-store.js";
+
+const connectionString = process.env.DATABASE_URL;
+const integration = Boolean(connectionString);
+const pool = integration ? new Pool({ connectionString, max: 12 }) : null;
+const pg = pool as unknown as PgPool;
+const describeIfDatabase = integration ? describe.sequential : describe.skip;
+
+async function provisionSource(sourceId: string): Promise<void> {
+  await pool!.query(
+    `INSERT INTO evidence_source_registry (source_id, source_type, auth_method, active)
+     VALUES ($1, 'provider', 'platform_internal', true)`,
+    [sourceId],
+  );
+  await pool!.query(
+    `INSERT INTO evidence_source_event_permissions (source_id, event_type, event_version)
+     VALUES ($1, 'exchange.completed', 1)`,
+    [sourceId],
+  );
+}
+function eventInput(sourceId: string, subjectId = "account-integration-1", suffix = randomUUID()): EventIngestionInput {
+  return {
+    subjectId, eventType: "exchange.completed", eventVersion: 1,
+    occurredAt: new Date(Date.now() - 1000).toISOString(),
+    source: "provider", sourceId, sourceRecordId: "record-" + suffix,
+    idempotencyKey: "delivery-" + suffix, payloadDigest: "sha256:" + suffix,
+  };
+}
+async function createOutboxEvent(sourceId: string) {
+  const input = eventInput(sourceId);
+  const result = await new PostgresEventStore(pg).ingest(input);
+  return result.event.eventId;
+}
+
+beforeAll(async () => {
+  if (!pool) return;
+  const migration1 = await readFile(new URL("../migrations/001_event_ledger.sql", import.meta.url), "utf8");
+  const migration2 = await readFile(new URL("../migrations/002_hmac_and_outbox_worker.sql", import.meta.url), "utf8");
+  await pool.query(migration1);
+  await pool.query(migration2);
+  await pool.query(`TRUNCATE event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
+    evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
+}, 30_000);
+
+describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and outbox", () => {
+  it("arbitrates concurrent duplicate event ingestion and creates exactly one event/outbox row", async () => {
+    const sourceId = "it-concurrent-" + randomUUID();
+    await provisionSource(sourceId);
+    const input = eventInput(sourceId);
+    const storeA = new PostgresEventStore(pg);
+    const storeB = new PostgresEventStore(pg);
+    const [a, b] = await Promise.all([storeA.ingest(input), storeB.ingest(input)]);
+    expect(a.event.eventId).toBe(b.event.eventId);
+    expect([a.inserted, b.inserted].filter(Boolean)).toHaveLength(1);
+    const count = await pool!.query(
+      "SELECT (SELECT count(*) FROM event_ledger WHERE source_id = $1) AS events, (SELECT count(*) FROM event_outbox WHERE event_id = (SELECT event_id FROM event_ledger WHERE source_id = $1)) AS outbox",
+      [sourceId],
+    );
+    expect(Number(count.rows[0].events)).toBe(1);
+    expect(Number(count.rows[0].outbox)).toBe(1);
+  });
+
+  it("rolls back event and outbox when lineage crosses subject boundaries", async () => {
+    const sourceId = "it-lineage-" + randomUUID();
+    await provisionSource(sourceId);
+    const store = new PostgresEventStore(pg);
+    const upstream = await store.ingest(eventInput(sourceId, "account-A"));
+    const downstream = eventInput(sourceId, "account-B");
+    await expect(store.ingest({ ...downstream, derivedFromEventIds: [upstream.event.eventId] })).rejects.toThrow(/lineage dependency/);
+    const count = await pool!.query("SELECT count(*)::int AS count FROM event_ledger WHERE source_id = $1", [sourceId]);
+    expect(count.rows[0].count).toBe(1);
+  });
+
+  it("serializes concurrent nonce claims and rejects changed-content nonce reuse", async () => {
+    const sourceId = "it-nonce-" + randomUUID();
+    await provisionSource(sourceId);
+    const storeA = new PostgresEvidenceNonceStore(pg);
+    const storeB = new PostgresEvidenceNonceStore(pg);
+    const claim = {
+      sourceId, nonce: "nonce-" + randomUUID(), deliveryId: "delivery-1",
+      requestFingerprint: "a".repeat(64), expiresAt: new Date(Date.now() + 600_000),
+    };
+    const outcomes = await Promise.all([storeA.claim(claim), storeB.claim(claim)]);
+    expect(outcomes.sort()).toEqual(["claimed", "same_delivery"]);
+    await expect(storeA.claim({ ...claim, deliveryId: "delivery-attacker", requestFingerprint: "b".repeat(64) })).resolves.toBe("conflict");
+  });
+
+  it("lets competing outbox workers claim a row only once", async () => {
+    const sourceId = "it-workers-" + randomUUID();
+    await provisionSource(sourceId);
+    const eventId = await createOutboxEvent(sourceId);
+    const workerA = new PostgresOutboxWorker(pg, { deliver: async () => undefined }, { workerId: "worker-A", batchSize: 1 });
+    const workerB = new PostgresOutboxWorker(pg, { deliver: async () => undefined }, { workerId: "worker-B", batchSize: 1 });
+    const [batchA, batchB] = await Promise.all([workerA.claimBatch(), workerB.claimBatch()]);
+    expect(batchA.length + batchB.length).toBe(1);
+    const claimed = batchA[0] ?? batchB[0]!;
+    expect(claimed.eventId).toBe(eventId);
+    const owner = batchA.length ? workerA : workerB;
+    expect(await owner.acknowledge(claimed)).toBe(true);
+    expect(await owner.acknowledge(claimed)).toBe(false);
+  });
+
+  it("reclaims expired leases and rejects acknowledgements from the previous lease owner", async () => {
+    const sourceId = "it-expired-lease-" + randomUUID();
+    await provisionSource(sourceId);
+    await createOutboxEvent(sourceId);
+    const worker = new PostgresOutboxWorker(pg, { deliver: async () => undefined }, { workerId: "lease-test", batchSize: 1, leaseSeconds: 30 });
+    const [first] = await worker.claimBatch();
+    expect(first).toBeDefined();
+    await pool!.query("UPDATE event_outbox SET locked_at = clock_timestamp() - interval '2 minutes' WHERE event_id = $1", [first!.eventId]);
+    const [second] = await worker.claimBatch();
+    expect(second).toBeDefined();
+    expect(second!.leaseToken).not.toBe(first!.leaseToken);
+    expect(await worker.acknowledge(first!)).toBe(false);
+    expect(await worker.acknowledge(second!)).toBe(true);
+  });
+
+  it("retries with backoff then moves exhausted deliveries to dead-letter", async () => {
+    const sourceId = "it-dead-letter-" + randomUUID();
+    await provisionSource(sourceId);
+    await createOutboxEvent(sourceId);
+    const worker = new PostgresOutboxWorker(pg, { deliver: async () => { throw new Error("sensitive provider payload must not persist"); } }, {
+      workerId: "dead-letter-test", batchSize: 1, maxAttempts: 2, baseBackoffSeconds: 1, maxBackoffSeconds: 2,
+    });
+    const [first] = await worker.claimBatch();
+    expect(first).toBeDefined();
+    await expect(worker.reject(first!, new Error("sensitive provider payload must not persist"))).resolves.toBe("retry_scheduled");
+    const persistedError = await pool!.query("SELECT last_error FROM event_outbox WHERE event_id = $1", [first!.eventId]);
+    expect(persistedError.rows[0].last_error).not.toContain("sensitive");
+    await pool!.query("UPDATE event_outbox SET available_at = clock_timestamp() - interval '1 second' WHERE event_id = $1", [first!.eventId]);
+    const [second] = await worker.claimBatch();
+    expect(second).toBeDefined();
+    expect(second!.attempts).toBe(2);
+    await expect(worker.reject(second!, new Error("still failing"))).resolves.toBe("dead_lettered");
+    const state = await pool!.query("SELECT dead_lettered_at, delivered_at FROM event_outbox WHERE event_id = $1", [first!.eventId]);
+    expect(state.rows[0].dead_lettered_at).not.toBeNull();
+    expect(state.rows[0].delivered_at).toBeNull();
+  });
+});
+
+afterAll(async () => { await pool?.end(); });
