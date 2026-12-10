@@ -28,21 +28,30 @@ Alternative paths:
 - `completed → disputed → reversed`
 - `completed → reversed`
 
-The database stamps lifecycle timestamps when a transition is accepted. Invalid state transitions are rejected. The event ledger remains the append-only audit record; domain tables are mutable projections and must be updated atomically with the corresponding event by a future application service.
+The database stamps lifecycle timestamps when a transition is accepted. Invalid state transitions are rejected. The event ledger remains the append-only audit record. `PostgresMarketplaceService` updates the domain projection, appends the corresponding ledger event and creates the outbox record in one database transaction.
 
 ## Important boundaries
 
-- A user confirmation is not provider verification. Attribution is initially `received`; a trusted provider event is required for verification by the future service.
+- A user confirmation is not provider verification. `verifyProviderAttribution` requires a matching event of type `referral.attribution_verified`, from the same active provider source, for the exchange requester.
+- The service supports command idempotency keyed by actor and caller-supplied idempotency key. Reusing a key with different command content is rejected.
+- Offer publication requires an active program and at least one encrypted referral URL/code plus an encryption-key reference. The service never accepts plaintext referral secrets.
 - A valid provider attribution proves only the attribution claim described by that provider. It does not prove that the account is honest or that the exchange was high quality.
 - No reputation score, trust transfer, KYC decision, automatic moderation or ban is derived by this schema.
 - The schema intentionally does not store raw authentication credentials, KYC artifacts, plaintext referral URLs/codes, IP addresses or device fingerprints.
 - Account closure, privacy retention, erasure/anonymization and legal retention policy still require a dedicated design.
 - Database roles and API authorization are not yet provisioned for application use. Never expose these tables directly to untrusted clients.
 
-## Next implementation steps
+## Implementation status
 
-1. Add server-side account provisioning from a verified authentication-provider subject.
-2. Add offer create/update/publish/pause/close services with ownership checks and safe referral-secret encryption.
-3. Add exchange request/accept/start/complete/dispute/cancel services that write event-ledger records and domain projections in one transaction.
-4. Add provider callback ingestion that authenticates raw payloads, resolves the provider source and writes attribution events before updating attribution projections.
-5. Add policy audit records, retention controls, API authorization and abuse/fairness tests before any public rollout.
+- `migrations/004_marketplace_commands.sql` adds per-actor command idempotency and tightens provider attribution evidence checks, including source-ID and event-type matching plus allowed attribution status transitions.
+- `PostgresMarketplaceService` implements transactional offer creation/publication and exchange request/accept/start/cancel/dispute actions. A provider verification event is required to complete an exchange; a self-reported completion is not enough.
+- Each successful command writes its domain projection, append-only ledger event and outbox record in the same transaction. Failed commands roll back all three.
+- Referral URLs/codes are supplied to the service only as ciphertext (`Buffer`) plus a key reference. Encryption and key management remain the responsibility of an application-side KMS/envelope-encryption adapter.
+
+## Remaining implementation steps
+
+1. Add server-side account provisioning from a verified authentication-provider subject and application authorization roles.
+2. Add offer edit/pause/close and encrypted-secret rotation services.
+3. Implement authenticated provider callback ingress, source secret management and replay-protected mapping to provider evidence events.
+4. Add outbox consumer, retry monitoring and dead-letter operations.
+5. Add policy audit records, retention/erasure controls, public API and abuse/fairness tests before any public rollout.
