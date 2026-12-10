@@ -11,9 +11,9 @@ interface StoredEventRow {
   event_version: number; evidence_domain: EventDomain; source: EventSource; source_id: string;
   source_record_id: string; idempotency_key: string; payload_digest: string;
   occurred_at: Date | string; recorded_at: Date | string; corrects_event_id: string | null;
-  schema_version: number;
+  schema_version: number; content_fingerprint?: Buffer;
 }
-const nonblank = (value: unknown, field: string): asserts value is string => {
+const nonblank: (value: unknown, field: string) => asserts value is string = (value, field) => {
   if (typeof value !== "string" || !value.trim()) throw new Error(field + " is required");
 };
 const validTime = (value: string) => {
@@ -127,7 +127,7 @@ export class PostgresEventStore {
         );
         if (existing.rows.length !== 1) throw new Error("Source registry permission missing or event uniqueness conflict could not be resolved safely");
         row = existing.rows[0]!;
-        if (!Buffer.from(row.content_fingerprint).equals(contentFingerprint)) {
+        if (!row.content_fingerprint || !Buffer.from(row.content_fingerprint).equals(contentFingerprint)) {
           throw new Error("Idempotency key or source record reused with different event content");
         }
       }
