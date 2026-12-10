@@ -75,7 +75,7 @@
 - [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries.
 - [x] Add versioned migrations for ledger, source registry, event permissions, lineage validation and outbox.
 - [x] Add marketplace domain migrations for accounts, referral programs, offers, exchange lifecycle, provider attribution, command idempotency and event links.
-- [x] Add transactional marketplace service for offer publication, exchange request/accept/start/cancel/dispute and provider-confirmed completion; integration validation in progress.
+- [x] Add transactional marketplace service for offer publication, exchange request/accept/start/cancel/dispute and provider-confirmed completion; validated by ten PostgreSQL integration tests on Neon and the local PostgreSQL CI service.
 - [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
 
 ## Milestone 2 — Trust Engine v0.x
