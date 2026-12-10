@@ -2,11 +2,12 @@
 
 ## Status
 
-The repository now contains a PostgreSQL migration and a driver-agnostic TypeScript store that accepts a pg-compatible pool. This is a persistence implementation and executable contract. CI applies both migrations to an ephemeral PostgreSQL 17 service and runs real SQL/concurrency integration tests. A separate CI job now targets the dedicated Neon test project through the repository Actions secret `DATABASE_URL`; the first successful Neon run is pending. It has **not** been applied to a live application database. No production connection string, provider secrets, production account schema or deployment database was supplied. HMAC-SHA256 authentication, PostgreSQL nonce claims and an Outbox worker now exist as reference implementations. The nonce store, event store and worker are exercised against PostgreSQL 17 in CI; they have not been connected to a live HTTP ingress, secret manager, production PostgreSQL deployment or downstream consumer.
+The repository now contains a PostgreSQL migration and a driver-agnostic TypeScript store that accepts a pg-compatible pool. This is a persistence implementation and executable contract. CI applies both migrations to an ephemeral PostgreSQL 17 service and runs real SQL/concurrency integration tests. A separate CI job targets the dedicated Neon test project through the repository Actions secret `DATABASE_URL`. The first successful Neon run passed migrations 001–003 and nine PostgreSQL integration tests. It has **not** been applied to a live application database. No production connection string, provider secrets, production account schema or deployment database was supplied. HMAC-SHA256 authentication, PostgreSQL nonce claims and an Outbox worker now exist as reference implementations. The nonce store, event store and worker are exercised against PostgreSQL 17 in CI; they have not been connected to a live HTTP ingress, secret manager, production PostgreSQL deployment or downstream consumer.
 
 ## Components
 
 - `migrations/001_event_ledger.sql`: event type registry, append-only event ledger, lineage, outbox, trusted source registry and per-source event permissions.
+- `migrations/003_marketplace_domain.sql`: account, referral program, offer, exchange lifecycle, provider attribution and exchange-event link tables with relational integrity triggers. See [Marketplace Domain](MARKETPLACE_DOMAIN.md).
 - `PostgresEventStore`: transactionally inserts an event, validates and writes same-subject lineage, and creates one outbox row in the same transaction.
 - `ingestAuthenticatedEvidenceAsync`: uses the same server-authenticated source/normalizer/subject-resolution boundary as the in-memory adapter, but awaits an asynchronous durable store.
 - `docs/EVIDENCE_INGESTION_ADAPTER.md`: source authenticity and normalization contract.
@@ -38,7 +39,8 @@ The migration includes a source registry with source type, active state, authent
 
 ## Operational requirements before production
 
-- [x] Apply migrations in CI to ephemeral PostgreSQL 17 and test concurrent duplicate ingestion, nonce conflicts, cross-subject lineage rollback, competing outbox workers, lease expiry, retry and dead-letter.
+- [x] Apply migrations 001–003 in CI to ephemeral PostgreSQL 17 and test concurrent duplicate ingestion, nonce conflicts, cross-subject lineage rollback, competing outbox workers, lease expiry, retry, dead-letter and marketplace constraints.
+- [x] Apply migrations 001–003 against the dedicated Neon test project; nine integration tests pass.
 - [ ] Repeat the integration suite against the selected deployment's PostgreSQL version and configuration.
 - Choose actual database roles and apply least-privilege grants. CI verifies the event store, nonce store and worker using a non-owner role: registries and ledger are read-only except INSERT; outbox updates are limited to lease/retry/delivery columns; nonce updates are limited to replay-claim fields. The migration intentionally does not create deployment-specific role grants.
 
@@ -67,4 +69,4 @@ The event-store adapter deliberately avoids row-locking immutable ledger rows or
 Persistence makes evidence durable; it does not make the evidence truthful or the user dishonest. Provider authenticity, payload integrity and user integrity remain separate. This layer does not score, classify, KYC, restrict or ban accounts. Short early-account abuse windows can later consume trusted event timestamps, but account age, velocity and network context alone must not trigger adverse action.
 
 
-See [migrations/001_event_ledger.sql](../migrations/001_event_ledger.sql) and [migrations/002_hmac_and_outbox_worker.sql](../migrations/002_hmac_and_outbox_worker.sql) for the current executable DDL.
+See [migrations/001_event_ledger.sql](../migrations/001_event_ledger.sql), [migrations/002_hmac_and_outbox_worker.sql](../migrations/002_hmac_and_outbox_worker.sql), and [migrations/003_marketplace_domain.sql](../migrations/003_marketplace_domain.sql) for the current executable DDL.

@@ -53,6 +53,10 @@ See [Admission Pathways](docs/ADMISSION_PATHWAYS.md).
 - A Trust Evidence Report presents reputation and reliability side by side for the same subject and evaluation time, preserving separate denominators and explicitly producing no combined score, rank or enforcement decision. See [Trust Evidence Report](docs/TRUST_EVIDENCE_REPORT.md).
 - A server-side evidence ingestion adapter separates source authentication, allow-listed normalization and internal subject mapping. Its async path can feed the PostgreSQL EventStore. See [Evidence Ingestion Adapter](docs/EVIDENCE_INGESTION_ADAPTER.md) and [PostgreSQL Event Ledger](docs/POSTGRES_EVENT_LEDGER_SCHEMA.md).
 
+### Marketplace domain foundation
+
+Migration `003_marketplace_domain.sql` adds accounts, referral programs, user-owned offers, exchange lifecycle records, provider attribution records and event links. Database constraints protect offer ownership, participant separation, duplicate open requests, exchange transitions and provider-attribution ownership. This is a persistence schema only: no public API, login integration, payment flow or production marketplace is deployed. See [Marketplace Domain](docs/MARKETPLACE_DOMAIN.md).
+
 ## Requirements
 
 - Node.js 24+
@@ -94,4 +98,4 @@ See [Detection Baseline](docs/DETECTION_BASELINE.md) and [Enforcement & Moderati
 
 The CI workflow keeps its fast, isolated PostgreSQL 17 service tests and also has a separate Neon integration job for pushes and manual runs (pull-request runs do not receive repository secrets). Configure the repository Actions secret `DATABASE_URL` with the connection string for the dedicated `referral-exchange-test` Neon project. The job validates that the host is Neon and that TLS is required before connecting.
 
-**Important:** this integration suite applies migrations and truncates the ledger/outbox/source tables before testing. The Neon project/branch referenced by `DATABASE_URL` must remain a disposable test environment with no data to preserve. Never use a production connection string. The first successful Neon run is still required to validate provider-specific permissions and behavior.
+**Important:** this integration suite applies migrations and truncates the ledger/outbox/source tables before testing. The Neon project/branch referenced by `DATABASE_URL` must remain a disposable test environment with no data to preserve. Never use a production connection string. The first Neon integration run has passed, including migrations 001–003 and nine PostgreSQL integration tests. This validates the current test-project connection and schema behavior, not a production deployment.

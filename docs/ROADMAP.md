@@ -70,9 +70,11 @@
 - [x] Add a PostgreSQL Outbox worker with SKIP LOCKED leases, at-least-once delivery, exponential retry and dead-letter state (reference implementation; live DB and consumer still required).\n- [x] Run SQL/concurrency integration tests against ephemeral PostgreSQL 17 in CI (concurrent event replay, nonce claims, rollback, SKIP LOCKED, lease expiry, retries and dead-letter).
 - [x] Verify event ingestion, idempotent replay, nonce claims and Outbox delivery under a non-owner PostgreSQL role with restricted column-level UPDATE grants.
 - [x] Configure a dedicated Neon test-database CI job using the repository `DATABASE_URL` secret, Neon-host/TLS validation and no pull-request secret exposure.
-- [ ] Validate the first Neon CI run, provider-specific role permissions and migration behavior; complete production key rotation/revocation operations later.
+- [x] Validate the first Neon CI run and provider-specific migration behavior against the dedicated disposable test project (migrations 001–003; nine integration tests).
+- [ ] Complete production key rotation/revocation operations and validate deployment-specific roles later.
 - [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries.
-- [x] Add versioned migration for ledger, source registry, event permissions, lineage validation and outbox.
+- [x] Add versioned migrations for ledger, source registry, event permissions, lineage validation and outbox.
+- [x] Add marketplace domain migration for accounts, referral programs, offers, exchange lifecycle, provider attribution and event links; validate it in Neon CI.
 - [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
 
 ## Milestone 2 — Trust Engine v0.x
