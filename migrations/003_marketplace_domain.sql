@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS referral_offers (
   closed_at timestamptz,
   CHECK ((referral_url_ciphertext IS NULL AND referral_code_ciphertext IS NULL AND encryption_key_ref IS NULL)
       OR (encryption_key_ref IS NOT NULL AND length(trim(encryption_key_ref)) > 0)),
-  CHECK ((offer_status = 'active') = (published_at IS NOT NULL)),
+  CHECK ((offer_status IN ('active', 'paused', 'closed')) = (published_at IS NOT NULL)),
   CHECK ((offer_status = 'closed') = (closed_at IS NOT NULL))
 );
 CREATE INDEX IF NOT EXISTS referral_offers_discovery_idx
@@ -179,20 +179,20 @@ CREATE INDEX IF NOT EXISTS referral_attributions_beneficiary_idx
 
 CREATE OR REPLACE FUNCTION validate_referral_attribution()
 RETURNS trigger LANGUAGE plpgsql AS $$
-DECLARE exchange_requester uuid; exchange_program uuid; source_type text; event_subject text; event_domain text;
+DECLARE exchange_requester uuid; exchange_program uuid; v_source_type text; event_subject text; event_domain text;
 BEGIN
   SELECT e.requester_account_id, o.program_id INTO exchange_requester, exchange_program
   FROM exchanges e JOIN referral_offers o ON o.offer_id = e.offer_id
   WHERE e.exchange_id = NEW.exchange_id;
-  SELECT source_type INTO source_type FROM evidence_source_registry
-  WHERE source_id = NEW.provider_source_id AND active = true;
+  SELECT es.source_type INTO v_source_type FROM evidence_source_registry es
+  WHERE es.source_id = NEW.provider_source_id AND es.active = true;
   SELECT subject_id, evidence_domain INTO event_subject, event_domain
   FROM event_ledger WHERE event_id = NEW.evidence_event_id;
   IF exchange_requester IS NULL OR exchange_requester <> NEW.beneficiary_account_id
      OR exchange_program <> NEW.program_id THEN
     RAISE EXCEPTION 'attribution beneficiary and program must match the exchange';
   END IF;
-  IF source_type <> 'provider' THEN
+  IF v_source_type IS DISTINCT FROM 'provider' THEN
     RAISE EXCEPTION 'referral attribution must originate from an active provider source';
   END IF;
   IF event_subject <> NEW.beneficiary_account_id::text OR event_domain <> 'referral_integrity' THEN
