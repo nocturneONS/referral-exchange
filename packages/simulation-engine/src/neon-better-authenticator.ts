@@ -38,13 +38,9 @@ function safeText(value: unknown, fallback: string, maxLength: number): string {
 }
 
 function createStableHandle(payload: JWTPayload, subjectId: string): string {
-  const email = typeof payload.email === "string" ? payload.email : "";
-  const emailLocalPart = email.includes("@") ? email.slice(0, email.indexOf("@")) : "";
-  const preferred = safeText(
-    payload.preferred_username ?? payload.username ?? (emailLocalPart || payload.name),
-    "member",
-    80,
-  );
+  // Never derive a public handle from an email address. Use an explicit trusted
+  // username claim when available; otherwise issue a non-identifying member handle.
+  const preferred = safeText(payload.preferred_username ?? payload.username, "member", 80);
   let base = preferred.toLowerCase().replace(/[^a-z0-9_-]+/g, "_").replace(/^[_-]+|[_-]+$/g, "");
   if (!base || !/^[a-z0-9]/.test(base)) base = "member";
   const suffix = createHash("sha256").update(subjectId).digest("hex").slice(0, 7);
@@ -53,9 +49,7 @@ function createStableHandle(payload: JWTPayload, subjectId: string): string {
 
 function mapIdentity(payload: JWTPayload, issuer: string): VerifiedMarketplaceIdentity {
   const subjectId = requiredClaimString(payload, "sub");
-  const email = typeof payload.email === "string" ? payload.email : "";
-  const fallbackName = email.includes("@") ? email.slice(0, email.indexOf("@")) : "Referral Exchange member";
-  const displayName = safeText(payload.name ?? payload.preferred_username, fallbackName, 80);
+  const displayName = safeText(payload.name ?? payload.preferred_username, "Referral Exchange member", 80);
   return {
     authProvider: `neon-managed-better-auth:${issuer}`,
     subjectId,
