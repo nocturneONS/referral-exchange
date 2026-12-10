@@ -1,0 +1,49 @@
+name: Deploy Auth Smoke Test to GitHub Pages
+
+on:
+  push:
+    branches:
+      - feature/marketplace-http-api-v1
+    paths:
+      - "packages/auth-smoke-test/**"
+      - ".github/workflows/deploy-auth-smoke-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: auth-smoke-test-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm install
+      - name: Build temporary auth test UI
+        run: npm run build --workspace @referral-exchange/auth-smoke-test
+        env:
+          GITHUB_PAGES: "true"
+          VITE_NEON_AUTH_URL: https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth
+          VITE_NEON_AUTH_JWKS_URL: https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: packages/auth-smoke-test/dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
