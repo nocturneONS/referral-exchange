@@ -184,6 +184,73 @@ export class PostgresMarketplaceService {
     }
   }
 
+
+  /**
+   * Provision an internal account from an already-verified authentication-provider subject.
+   * The caller must verify the provider token/session before invoking this method.
+   * Repeated provisioning for the same provider subject returns the existing account unchanged.
+   */
+  async provisionAccount(input: {
+    authProvider: string;
+    verifiedSubjectId: string;
+    handle: string;
+    displayName: string;
+  }): Promise<string> {
+    nonblank(input.authProvider, "authProvider");
+    nonblank(input.verifiedSubjectId, "verifiedSubjectId");
+    nonblank(input.handle, "handle");
+    nonblank(input.displayName, "displayName");
+    if (input.authProvider.length > 80 || input.verifiedSubjectId.length > 255) {
+      throw new Error("Authentication provider or subject identifier exceeds its maximum length");
+    }
+    const handle = input.handle.trim().toLowerCase();
+    const displayName = input.displayName.trim();
+    if (!/^[a-z0-9][a-z0-9_-]{2,29}$/.test(handle)) throw new Error("handle must be 3–30 lowercase letters, digits, underscores or hyphens");
+    if (displayName.length < 1 || displayName.length > 80) throw new Error("displayName must be 1–80 characters");
+
+    const client = await this.options.pool.connect();
+    let inTransaction = false;
+    try {
+      await client.query("BEGIN");
+      inTransaction = true;
+      const inserted = await client.query<{ account_id: string }>(
+        `INSERT INTO accounts (auth_provider, auth_subject_id, handle_normalized, display_name)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT DO NOTHING
+         RETURNING account_id`,
+        [input.authProvider, input.verifiedSubjectId, handle, displayName],
+      );
+      if (!inserted.rows[0]) {
+        const existing = await client.query<{ account_id: string }>(
+          "SELECT account_id FROM accounts WHERE auth_provider = $1 AND auth_subject_id = $2",
+          [input.authProvider, input.verifiedSubjectId],
+        );
+        if (!existing.rows[0]) throw new Error("Handle is unavailable");
+        await client.query("COMMIT");
+        inTransaction = false;
+        return existing.rows[0].account_id;
+      }
+      const accountId = inserted.rows[0].account_id;
+      const key = "account-provision:" + sha256(input.authProvider + ":" + input.verifiedSubjectId).toString("hex");
+      await appendPlatformEvent(client, this.options.platformSourceId, {
+        subjectId: accountId,
+        eventType: "account.created",
+        idempotencyKey: key,
+        details: { accountId, authProvider: input.authProvider },
+      });
+      await client.query("COMMIT");
+      inTransaction = false;
+      return accountId;
+    } catch (error) {
+      if (inTransaction) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
   async createOffer(input: CreateOfferInput): Promise<string> {
     uuid(input.programId, "programId");
     nonblank(input.title, "title");
