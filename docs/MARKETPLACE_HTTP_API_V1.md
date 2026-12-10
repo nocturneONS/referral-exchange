@@ -36,7 +36,9 @@ All routes use `POST`, bearer authentication, `Content-Type: application/json` a
 
 | Route | Purpose | Body |
 |---|---|---|
-| `/v1/offers` | Create a draft offer | `programId`, `title`, optional `description`, `rewardSummary`, `referralUrlCiphertext`, `referralCodeCiphertext`, `encryptionKeyRef` |
+| `GET /v1/offers?programId=&limit=&offset=` | Browse active offers (public fields only) | Query parameters; default limit 20, maximum 50 |
+| `GET /v1/me/exchanges?limit=&offset=` | Read the authenticated account’s exchanges | Bearer authentication; default limit 20, maximum 50 |
+| `POST /v1/offers` | Create a draft offer | `programId`, `title`, optional `description`, `rewardSummary`, `referralUrlCiphertext`, `referralCodeCiphertext`, `encryptionKeyRef` |
 | `/v1/offers/:offerId/publish` | Publish an owned draft/paused offer | `{}` |
 | `/v1/offers/:offerId/pause` | Pause an owned active offer | `{}` |
 | `/v1/offers/:offerId/close` | Permanently close an owned draft/active/paused offer | `{}` |
