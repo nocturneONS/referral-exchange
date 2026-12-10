@@ -13,7 +13,7 @@ export const EVENT_TYPE_REGISTRY: readonly EventTypeDefinition[] = Object.freeze
 ].map(row => Object.freeze(row))) as readonly EventTypeDefinition[];
 export interface EventIngestionInput {
   subjectId: string; actorId?: string; eventType: string; eventVersion: number; occurredAt: string;
-  source: EventSource; sourceRecordId: string; idempotencyKey: string; derivedFromEventIds?: string[];
+  source: EventSource; sourceId?: string; sourceRecordId: string; idempotencyKey: string; derivedFromEventIds?: string[];
   correctsEventId?: string; payloadDigest: string;
 }
 export interface LedgerEvent extends EventIngestionInput {
@@ -28,7 +28,7 @@ const validTime = (value: string, field: string) => {
 };
 const canonicalInput = (input: EventIngestionInput) => JSON.stringify({
   subjectId: input.subjectId, actorId: input.actorId ?? null, eventType: input.eventType,
-  eventVersion: input.eventVersion, occurredAt: input.occurredAt, source: input.source,
+  eventVersion: input.eventVersion, occurredAt: input.occurredAt, source: input.source, sourceId: input.sourceId ?? null,
   sourceRecordId: input.sourceRecordId, derivedFromEventIds: [...(input.derivedFromEventIds ?? [])].sort(),
   correctsEventId: input.correctsEventId ?? null, payloadDigest: input.payloadDigest,
 });
@@ -49,6 +49,7 @@ export class EventRegistry {
       throw new Error("derivedFromEventIds must be an array of nonblank event IDs");
     }
     if (input.actorId !== undefined && (typeof input.actorId !== "string" || !input.actorId.trim())) throw new Error("actorId must be a nonblank string when provided");
+    if (input.sourceId !== undefined && (typeof input.sourceId !== "string" || !input.sourceId.trim())) throw new Error("sourceId must be a nonblank string when provided");
     for (const [field, value] of Object.entries({
       subjectId: input.subjectId, actorId: input.actorId ?? "optional", eventType: input.eventType,
       sourceRecordId: input.sourceRecordId, idempotencyKey: input.idempotencyKey, payloadDigest: input.payloadDigest,
@@ -58,14 +59,15 @@ export class EventRegistry {
     if (!["platform", "provider", "moderator", "migration"].includes(input.source)) throw new Error("Unknown event source");
     const definition = EVENT_TYPE_REGISTRY.find(row => row.type === input.eventType && row.version === input.eventVersion);
     if (!definition) throw new Error("Unknown event type/version: " + input.eventType + "@" + input.eventVersion);
-    const key = input.source + ":" + input.idempotencyKey;
+    const sourceScope = input.sourceId ?? input.source;
+    const key = sourceScope + ":" + input.idempotencyKey;
     const fingerprint = canonicalInput(input);
     const prior = this.byIdempotency.get(key);
     if (prior) {
       if (prior.fingerprint !== fingerprint) throw new Error("Idempotency key reused with different event content");
       return { event: structuredClone(prior.event), inserted: false };
     }
-    const sourceKey = input.source + ":" + input.sourceRecordId;
+    const sourceKey = sourceScope + ":" + input.sourceRecordId;
     const duplicateSource = this.bySourceRecord.get(sourceKey);
     if (duplicateSource) {
       const comparable = { ...input, idempotencyKey: duplicateSource.idempotencyKey };
@@ -95,6 +97,7 @@ export class EventRegistry {
       eventVersion: input.eventVersion,
       occurredAt: input.occurredAt,
       source: input.source,
+      ...(input.sourceId ? { sourceId: input.sourceId } : {}),
       sourceRecordId: input.sourceRecordId,
       idempotencyKey: input.idempotencyKey,
       payloadDigest: input.payloadDigest,
