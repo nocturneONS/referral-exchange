@@ -69,6 +69,7 @@
 - [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
 
 ## Milestone 2 — Trust Engine v0.x
+- [x] Initial deterministic evidence-routing engine with ledger-backed subject validation and explainable moderation states (v0.1; no score or automatic sanctions).
 - [ ] Pure TypeScript reputation and reliability modules.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
