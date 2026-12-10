@@ -58,6 +58,9 @@ describe("marketplace HTTP command API", () => {
     expect(await response.json()).toEqual({ data: { offers: [{ offerId, title: "Hosting referral" }] } });
     expect(service.listActiveOffers).toHaveBeenCalledWith({ limit: 10, offset: 0 });
     expect(service.provisionAccount).not.toHaveBeenCalled();
+    const invalidPage = await handler(new Request("https://marketplace.test/v1/offers?limit=500"));
+    expect(invalidPage.status).toBe(400);
+    expect(service.listActiveOffers).toHaveBeenCalledTimes(1);
   });
 
   it("serves only the authenticated account's exchanges", async () => {
