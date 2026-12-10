@@ -27,13 +27,16 @@ A replay through the source-record key may have a new delivery ID; it resolves t
 
 ## Outbox contract
 
-The migration creates a trusted source registry and per-source event permissions. The PostgreSQL store checks source ID, source type, active state and event permission again inside the database transaction, including on idempotent replays. Source records and allowed event types must be provisioned by an administrator before ingestion; secret material stays outside PostgreSQL.\n\nThe migration creates one outbox row per event. The worker claims pending rows with `FOR UPDATE SKIP LOCKED`, commits its lease before remote delivery, and acknowledges only when the lease token still matches. Failed deliveries use capped exponential backoff; exhausted attempts become dead letters. A worker identifier is stored with each active lease, and persisted error text contains only a safe error class (not arbitrary handler messages or payload fragments). Expired leases can be reclaimed. Delivery is at-least-once, so consumers must deduplicate by event ID. The worker never holds a database transaction open while waiting on a remote service.
+The migration creates a trusted source registry and per-source event permissions. The PostgreSQL store checks source ID, source type, active state and event permission again inside the database transaction, including on idempotent replays. Source records and allowed event types must be provisioned by an administrator before ingestion; secret material stays outside PostgreSQL.
+
+The migration creates one outbox row per event. The worker claims pending rows with `FOR UPDATE SKIP LOCKED`, commits its lease before remote delivery, and acknowledges only when the lease token still matches. Failed deliveries use capped exponential backoff; exhausted attempts become dead letters. A worker identifier is stored with each active lease, and persisted error text contains only a safe error class (not arbitrary handler messages or payload fragments). Expired leases can be reclaimed. Delivery is at-least-once, so consumers must deduplicate by event ID. The worker never holds a database transaction open while waiting on a remote service.
 
 ## Source registry and authentication
 
 The migration includes a source registry with source type, active state, authentication method and a secret-manager reference, plus an event-type permission table. It intentionally stores no HMAC secret. The HMAC reference implementation resolves source configuration and secret material through injected interfaces. The HTTP ingress must:
 - resolve source identity and permissions from this registry;
-- preserve exact raw request bytes and pass them with source ID, timestamp, nonce, delivery ID and signature to the HMAC authenticator;\n- provide a secret-manager-backed resolver and apply `002_hmac_and_outbox_worker.sql`;
+- preserve exact raw request bytes and pass them with source ID, timestamp, nonce, delivery ID and signature to the HMAC authenticator;
+- provide a secret-manager-backed resolver and apply `002_hmac_and_outbox_worker.sql`;
 - support key rotation/revocation and rate limiting;
 - never accept source ID, subject ID, event domain or verification status from the caller payload.
 
@@ -42,9 +45,10 @@ The migration includes a source registry with source type, active state, authent
 - [x] Apply migrations 001–003 in CI to ephemeral PostgreSQL 17 and test concurrent duplicate ingestion, nonce conflicts, cross-subject lineage rollback, competing outbox workers, lease expiry, retry, dead-letter and marketplace constraints.
 - [x] Apply migrations 001–003 against the dedicated Neon test project; nine integration tests pass.
 - [ ] Repeat the integration suite against the selected deployment's PostgreSQL version and configuration.
-- Choose actual database roles and apply least-privilege grants. CI verifies the event store, nonce store and worker using a non-owner role: registries and ledger are read-only except INSERT; outbox updates are limited to lease/retry/delivery columns; nonce updates are limited to replay-claim fields. The migration intentionally does not create deployment-specific role grants.
+- Choose actual database roles and apply least-privilege grants. CI verifies the event store, nonce store and worker using a non-owner role: registries and ledger are read-only except INSERT; outbox updates are limited to lease/retry/delivery columns; nonce updates are limited to replay-claim fields. Negative tests also verify that this role cannot mutate ledger records, disable sources or rewrite outbox topics.
+- **Marketplace command access is not yet covered by this role.** `PostgresMarketplaceService` currently uses the same injected pool for account provisioning, offer/exchange commands and ledger writes. Its full SQL access matrix must be derived and tested before creating a marketplace runtime role; do not reuse the grants below as a complete marketplace API role.
 
-A combined runtime role can be provisioned with the following tested grant shape (replace the role name; production deployments should split ingestion and worker roles where operationally practical):
+The following is the tested minimum grant shape for the **event ingestion + nonce + outbox worker** integration role only (replace the role name; production deployments should split ingestion and worker roles where operationally practical):
 
 ```sql
 GRANT USAGE ON SCHEMA public TO referral_exchange_runtime;
