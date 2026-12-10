@@ -351,7 +351,7 @@ export class PostgresMarketplaceService {
            FROM referral_programs p
            WHERE o.offer_id = $1::uuid AND o.owner_account_id = $2::uuid
              AND o.program_id = p.program_id AND p.program_status = 'active'
-             AND (o.referral_url_ciphertext IS NOT NULL OR o.referral_code_ciphertext IS NOT NULL)
+             AND o.has_referral_secret = true
              AND o.offer_status IN ('draft', 'paused')
            RETURNING owner_account_id`,
           [input.entityId, input.actorAccountId],
