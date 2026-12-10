@@ -20,7 +20,8 @@ export interface EvidenceIngestionDependencies {
   registry: Pick<EventRegistry, "ingest">; authenticator: EvidenceSourceAuthenticator;
   normalizerFor(sourceId: string): EvidenceSourceNormalizer | null; subjectResolver: EvidenceSubjectResolver;
 }
-export interface AsyncEvidenceIngestionDependencies extends Omit<EvidenceIngestionDependencies, "registry"> {
+export interface AsyncEvidenceIngestionDependencies extends Omit<EvidenceIngestionDependencies, "registry" | "authenticator"> {
+  authenticator: EvidenceSourceAuthenticator | AsyncEvidenceSourceAuthenticator;
   registry: { ingest(input: EventIngestionInput): Promise<IngestResult> };
 }
 export interface EvidenceIngestionResult { sourceId: string; source: EventSource; result: IngestResult; payloadDigest: string }
@@ -43,6 +44,7 @@ function validateCanonicalEvidence(value: unknown): asserts value is Record<stri
 function prepareAuthenticatedEvidence(
   dependencies: Omit<EvidenceIngestionDependencies, "registry">,
   request: EvidenceDeliveryRequest,
+  authenticatedSource?: AuthenticatedEvidenceSource,
 ): { source: AuthenticatedEvidenceSource; input: EventIngestionInput; payloadDigest: string } {
   if (!dependencies || !request || typeof request !== "object") throw new Error("Ingestion dependencies and request are required");
   required(request.deliveryId, "deliveryId"); required(request.credential, "credential");
@@ -85,7 +87,12 @@ export function ingestAuthenticatedEvidence(dependencies: EvidenceIngestionDepen
 }
 /** Durable variant; accepts PostgresEventStore or another asynchronous EventRegistry-compatible sink. */
 export async function ingestAuthenticatedEvidenceAsync(dependencies: AsyncEvidenceIngestionDependencies, request: EvidenceDeliveryRequest): Promise<EvidenceIngestionResult> {
-  const prepared = prepareAuthenticatedEvidence(dependencies, request);
+  const authenticated = await dependencies.authenticator.authenticate(request);
+  if (!authenticated || authenticated.active !== true) throw new Error("Evidence source is not authenticated or active");
+  const prepared = prepareAuthenticatedEvidence({
+    ...dependencies,
+    authenticator: { authenticate: () => authenticated },
+  }, request, authenticated);
   const result = await dependencies.registry.ingest(prepared.input);
   return { sourceId: prepared.source.sourceId, source: prepared.source.source, result, payloadDigest: prepared.payloadDigest };
 }
