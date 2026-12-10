@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import type { AuthenticatedEvidenceSource, EvidenceDeliveryRequest, EvidenceSourceAuthenticator } from "./evidence-ingestion.js";
+import type { AuthenticatedEvidenceSource, AsyncEvidenceSourceAuthenticator, EvidenceDeliveryRequest } from "./evidence-ingestion.js";
 
 export interface HmacSourceConfiguration extends AuthenticatedEvidenceSource {
   authMethod: "hmac_sha256";
@@ -35,7 +35,7 @@ export interface HmacEvidenceDeliveryRequest extends EvidenceDeliveryRequest {
  * credential must be formatted as "sha256=<64 lowercase/uppercase hex chars>".
  * The raw secret is resolved from an external secret manager and never persisted here.
  */
-export class HmacEvidenceSourceAuthenticator implements EvidenceSourceAuthenticator {
+export class HmacEvidenceSourceAuthenticator implements AsyncEvidenceSourceAuthenticator {
   private readonly now: () => number;
   private readonly toleranceSeconds: number;
   private readonly nonceTtlSeconds: number;
@@ -88,7 +88,7 @@ export class HmacEvidenceSourceAuthenticator implements EvidenceSourceAuthentica
 }
 
 function canonicalJson(value: unknown): string {
-  if (value === null || typeof value !== "object") return JSON.stringify(value);
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "undefined";
   if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
   const record = value as Record<string, unknown>;
   return "{" + Object.keys(record).sort().map(key => JSON.stringify(key) + ":" + canonicalJson(record[key])).join(",") + "}";
