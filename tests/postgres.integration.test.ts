@@ -86,6 +86,7 @@ beforeAll(async () => {
   await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
 
+  // Per-run random passwords avoid leaving reusable credentials in the Neon test project.
   // Exercise application paths with a non-owner role. Administrative registries and
   // immutable ledger rows are read-only; only outbox/nonce operational columns are mutable.
   await pool.query(`CREATE ROLE ${runtimeRoleName} LOGIN PASSWORD '${runtimeRolePassword}'`);
