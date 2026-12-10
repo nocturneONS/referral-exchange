@@ -73,7 +73,7 @@ describe("descriptive reliability evidence profile", () => {
     const result = deriveReliabilityEvidenceProfile([
       row("fast"), row("late", { recordedAt: "2026-12-09T12:05:00.000Z", correctionCount: 2 }),
     ], asOf);
-    expect(result.ingestionTiming.medianLagHours).toBeCloseTo(1.05);
+    expect(result.ingestionTiming.medianLagHours).toBeCloseTo(1.083333, 4);
     expect(result.corrections).toMatchObject({ recordsWithCorrections: 1, totalCorrections: 2, denominator: 2 });
     expect(result.limitations.some(item => item.includes("do not create automatic penalties"))).toBe(true);
   });
