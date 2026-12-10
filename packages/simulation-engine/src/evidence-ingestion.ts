@@ -70,8 +70,8 @@ function prepareAuthenticatedEvidence(
   const input: EventIngestionInput = {
     subjectId, ...(normalized.actorId ? { actorId: normalized.actorId } : {}),
     eventType: normalized.eventType, eventVersion: normalized.eventVersion, occurredAt: normalized.occurredAt,
-    source: source.source, sourceRecordId: source.sourceId + ":" + normalized.sourceRecordId,
-    idempotencyKey: source.sourceId + ":" + request.deliveryId, payloadDigest,
+    source: source.source, sourceId: source.sourceId, sourceRecordId: normalized.sourceRecordId,
+    idempotencyKey: request.deliveryId, payloadDigest,
     ...(normalized.derivedFromEventIds ? { derivedFromEventIds: [...normalized.derivedFromEventIds] } : {}),
     ...(normalized.correctsEventId ? { correctsEventId: normalized.correctsEventId } : {}),
   };
