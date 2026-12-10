@@ -71,11 +71,13 @@ beforeAll(async () => {
   const migration3 = await readFile(new URL("../migrations/003_marketplace_domain.sql", import.meta.url), "utf8");
   const migration4 = await readFile(new URL("../migrations/004_marketplace_commands.sql", import.meta.url), "utf8");
   const migration5 = await readFile(new URL("../migrations/005_marketplace_offer_events.sql", import.meta.url), "utf8");
+  const migration6 = await readFile(new URL("../migrations/006_marketplace_runtime_support.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
   await pool.query(migration4);
   await pool.query(migration5);
+  await pool.query(migration6);
   await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
 
@@ -96,7 +98,7 @@ beforeAll(async () => {
     INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${runtimeRoleName}`);
   await pool.query(`GRANT SELECT (program_id, program_status, program_name, provider_key) ON referral_programs TO ${runtimeRoleName}`);
   await pool.query(`GRANT SELECT (offer_id, owner_account_id, program_id, offer_status, title, description, reward_summary,
-    created_at, published_at, referral_url_ciphertext, referral_code_ciphertext),
+    created_at, published_at, has_referral_secret),
     INSERT (owner_account_id, program_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
     UPDATE (title, description, reward_summary, offer_status, published_at, closed_at, updated_at)
     ON referral_offers TO ${runtimeRoleName}`);
@@ -508,6 +510,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       finally { client.release(); }
     };
     await assertDenied("UPDATE referral_offers SET referral_url_ciphertext = $2 WHERE offer_id = $1::uuid", [offerId, Buffer.from("replacement")]);
+    await assertDenied("SELECT referral_url_ciphertext FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
     await assertDenied("UPDATE evidence_source_registry SET active = false WHERE source_id = $1", [providerSource]);
     await assertDenied("UPDATE event_ledger SET payload_digest = 'tampered' WHERE event_id = $1::uuid", [evidence.event.eventId]);
     await assertDenied("DELETE FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
