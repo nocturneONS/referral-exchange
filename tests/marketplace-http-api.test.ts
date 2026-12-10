@@ -19,6 +19,8 @@ function setup() {
     publishOffer: vi.fn().mockResolvedValue(offerId),
     pauseOffer: vi.fn().mockResolvedValue(offerId),
     closeOffer: vi.fn().mockResolvedValue(offerId),
+    listActiveOffers: vi.fn().mockResolvedValue([{ offerId, title: "Hosting referral" }]),
+    listMyExchanges: vi.fn().mockResolvedValue([{ exchangeId, exchangeStatus: "requested" }]),
     requestExchange: vi.fn().mockResolvedValue(exchangeId),
     acceptExchange: vi.fn().mockResolvedValue(exchangeId),
     startExchange: vi.fn().mockResolvedValue(exchangeId),
@@ -49,6 +51,25 @@ function request(path: string, body: unknown = {}, headers: Record<string, strin
 }
 
 describe("marketplace HTTP command API", () => {
+  it("serves public offer discovery without exposing referral ciphertext", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/offers?limit=10&offset=0"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { offers: [{ offerId, title: "Hosting referral" }] } });
+    expect(service.listActiveOffers).toHaveBeenCalledWith({ limit: 10, offset: 0 });
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+  });
+
+  it("serves only the authenticated account's exchanges", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/me/exchanges?limit=5", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(200);
+    expect(service.listMyExchanges).toHaveBeenCalledWith({ accountId, limit: 5, offset: 0 });
+    expect(service.provisionAccount).toHaveBeenCalledTimes(1);
+  });
+
   it("provisions from verified server-side identity and creates an offer using ciphertext only", async () => {
     const { handler, service } = setup();
     const response = await handler(request("/v1/offers", {
