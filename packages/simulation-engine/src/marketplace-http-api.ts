@@ -20,6 +20,8 @@ type MarketplaceCommands = Pick<
   | "provisionAccount"
   | "createOffer"
   | "publishOffer"
+  | "pauseOffer"
+  | "closeOffer"
   | "requestExchange"
   | "acceptExchange"
   | "startExchange"
@@ -158,7 +160,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
 
       const key = idempotencyKey(request);
       const body = await readJson(request, maxBodyBytes);
-      const match = path.match(/^\/v1\/(offers|exchanges)(?:\/([0-9a-f-]{36}))?(?:\/(publish|exchanges|accept|start|cancel|dispute))?$/i);
+      const match = path.match(/^\/v1\/(offers|exchanges)(?:\/([0-9a-f-]{36}))?(?:\/(publish|pause|close|exchanges|accept|start|cancel|dispute))?$/i);
       if (path !== "/v1/offers" && !match) throw new HttpError(404, "Route not found");
       if (path === "/v1/offers") {
         assertOnlyKeys(body, ["programId", "title", "description", "rewardSummary", "referralUrlCiphertext", "referralCodeCiphertext", "encryptionKeyRef"]);
@@ -197,6 +199,12 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       if (!entityId || !action) throw new HttpError(404, "Route not found");
       if (resource === "offers" && action === "publish") {
         const offerId = await options.service.publishOffer({ actorAccountId: accountId, idempotencyKey: key, entityId });
+        return json(200, { data: { offerId } });
+      }
+      if (resource === "offers" && (action === "pause" || action === "close")) {
+        const offerId = action === "pause"
+          ? await options.service.pauseOffer({ actorAccountId: accountId, idempotencyKey: key, entityId })
+          : await options.service.closeOffer({ actorAccountId: accountId, idempotencyKey: key, entityId });
         return json(200, { data: { offerId } });
       }
       if (resource === "offers" && action === "exchanges") {
