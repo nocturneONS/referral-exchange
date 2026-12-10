@@ -21,7 +21,7 @@ describe("PostgresOutboxWorker", () => {
     const result = await worker.runOnce();
     expect(result).toEqual({ claimed: 1, delivered: 1, retried: 0, deadLettered: 0, leaseLost: 0 });
     expect(fake.calls.some(sql => sql.includes("FOR UPDATE SKIP LOCKED"))).toBe(true);
-    expect(fake.calls.indexOf("COMMIT")).toBeLessThan(3);
+    expect(fake.calls.indexOf("COMMIT")).toBeLessThan(fake.calls.findIndex(sql => sql.includes("SET delivered_at")));
     expect(fake.calls.some(sql => sql.includes("SET delivered_at"))).toBe(true);
     expect(delivered).toBe(true);
   });
