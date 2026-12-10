@@ -106,7 +106,7 @@ export function deriveIndependentRiskEvidence(observations: SignalObservation[])
       if (!validDomains.includes(observation.domain)) throw new Error(`Invalid evidence domain for signal ${observation.id}`);
       if (observation.verifiedCorrelationGroupId !== undefined && (typeof observation.verifiedCorrelationGroupId !== "string" || !observation.verifiedCorrelationGroupId.trim())) throw new Error(`Invalid correlation group for ${observation.id}`);
       if (observation.derivedFromSignalIds !== undefined && (!Array.isArray(observation.derivedFromSignalIds) || observation.derivedFromSignalIds.some(id => typeof id !== "string" || !id.trim()))) throw new Error(`Invalid signal dependencies for ${observation.id}`);
-      if (!observation.sourceEventIds.length || observation.sourceEventIds.some(id => !id.trim())) {
+      if (!Array.isArray(observation.sourceEventIds) || observation.sourceEventIds.length === 0 || observation.sourceEventIds.some(id => typeof id !== "string" || !id.trim())) {
         throw new Error(`Behavioral signal ${observation.id} requires source event IDs`);
       }
       if (observation.derivedFromSignalIds?.some(id => id === observation.id)) {
