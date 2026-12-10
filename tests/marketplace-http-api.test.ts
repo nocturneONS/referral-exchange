@@ -54,8 +54,6 @@ describe("marketplace HTTP command API", () => {
       title: "Hosting referral",
       referralUrlCiphertext: Buffer.from("encrypted-secret").toString("base64"),
       encryptionKeyRef: "kms://test/key-v1",
-      authProvider: "attacker-controlled",
-      accountId: "99999999-9999-4999-8999-999999999999",
     }));
     expect(response.status).toBe(201);
     expect(await response.json()).toEqual({ data: { offerId } });
@@ -71,6 +69,14 @@ describe("marketplace HTTP command API", () => {
       referralUrlCiphertext: Buffer.from("encrypted-secret"),
       encryptionKeyRef: "kms://test/key-v1",
     }));
+    const spoofedIdentity = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Spoofed identity",
+      accountId: "99999999-9999-4999-8999-999999999999",
+      authProvider: "attacker-controlled",
+    }, { "idempotency-key": "test-command-0003" }));
+    expect(spoofedIdentity.status).toBe(400);
+    expect(service.provisionAccount).toHaveBeenCalledTimes(1);
   });
 
   it("rejects requests without bearer authentication and does not provision an account", async () => {
