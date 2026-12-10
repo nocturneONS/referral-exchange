@@ -63,8 +63,8 @@ export function evaluateTrust(
   const evaluatedAt = parseTimestamp(input.evaluatedAt, "evaluatedAt");
   if (!Array.isArray(input.behavioralSignals)) throw new Error("behavioralSignals must be an array");
   const behavioral = input.behavioralSignals.map(signal => {
+    if (signal.subjectId !== input.subjectId) throw new Error("Behavioral signal subject does not match evaluated subject");
     const observation = createLedgerBackedBehavioralObservation(registry, signal);
-    if (observation.subjectId !== undefined) throw new Error("Unexpected observation subject field");
     if (parseTimestamp(observation.observedAt, "signal observedAt") > evaluatedAt) {
       throw new Error("Behavioral signal occurs after evaluatedAt");
     }
