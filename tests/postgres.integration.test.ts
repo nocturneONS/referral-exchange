@@ -455,7 +455,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
     const platformSource = "limited-market-" + suffix;
     await provisionPlatformSource(platformSource, [
-      "account.created", "referral_offer.created", "referral_offer.published",
+      "account.created", "referral_offer.created", "referral_offer.updated", "referral_offer.published",
       "exchange.requested", "exchange.accepted", "exchange.started", "exchange.completed",
     ]);
     const service = new PostgresMarketplaceService({ pool: marketplacePg!, platformSourceId: platformSource });
