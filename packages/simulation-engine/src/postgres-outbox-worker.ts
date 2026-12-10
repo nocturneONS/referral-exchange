@@ -60,7 +60,7 @@ export class PostgresOutboxWorker {
       await client.query(
         `UPDATE event_outbox
          SET dead_lettered_at = clock_timestamp(), locked_at = NULL, lease_token = NULL,
-             last_error = COALESCE(last_error, 'lease expired after maximum attempts')
+             last_error = COALESCE(last_error, 'lease expired after maximum attempts'), locked_by = NULL
          WHERE delivered_at IS NULL AND dead_lettered_at IS NULL
            AND attempts >= $1 AND locked_at < clock_timestamp() - ($2 * interval '1 second')`,
         [this.maxAttempts, this.leaseSeconds],
@@ -78,11 +78,11 @@ export class PostgresOutboxWorker {
            LIMIT $3
          )
          UPDATE event_outbox o
-         SET locked_at = clock_timestamp(), lease_token = gen_random_uuid(), attempts = o.attempts + 1
+         SET locked_at = clock_timestamp(), locked_by = $4, lease_token = gen_random_uuid(), attempts = o.attempts + 1
          FROM candidates c
          WHERE o.outbox_id = c.outbox_id
          RETURNING o.outbox_id, o.event_id, o.topic, o.payload, o.attempts, o.lease_token`,
-        [this.maxAttempts, this.leaseSeconds, this.batchSize],
+        [this.maxAttempts, this.leaseSeconds, this.batchSize, this.workerId],
       );
       await client.query("COMMIT");
       return claimed.rows.map(row => ({
@@ -99,20 +99,22 @@ export class PostgresOutboxWorker {
 
   async acknowledge(message: Pick<OutboxMessage, "outboxId" | "leaseToken">): Promise<boolean> {
     return this.updateLease(message, `UPDATE event_outbox
-      SET delivered_at = clock_timestamp(), locked_at = NULL, lease_token = NULL, last_error = NULL
+      SET delivered_at = clock_timestamp(), locked_at = NULL, locked_by = NULL, lease_token = NULL, last_error = NULL
       WHERE outbox_id = $1 AND lease_token = $2 AND delivered_at IS NULL AND dead_lettered_at IS NULL
       RETURNING outbox_id`);
   }
 
   async reject(message: OutboxMessage, error: unknown): Promise<"retry_scheduled" | "dead_lettered" | "lease_lost"> {
-    const messageText = (error instanceof Error ? error.message : String(error)).slice(0, 2000);
+    // Persist a safe error class only; handler messages can accidentally contain credentials or payload fragments.
+    const errorName = error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(error.name) ? error.name : "DeliveryError";
+    const messageText = (errorName + ": delivery failed").slice(0, 2000);
     const delay = Math.min(this.maxBackoffSeconds, this.baseBackoffSeconds * (2 ** Math.min(Math.max(message.attempts - 1, 0), 20)));
     const terminal = message.attempts >= this.maxAttempts;
     const client = await this.pool.connect();
     try {
       const result = await client.query<{ outbox_id: string }>(
         `UPDATE event_outbox
-         SET last_error = $3, locked_at = NULL, lease_token = NULL,
+         SET last_error = $3, locked_at = NULL, locked_by = NULL, lease_token = NULL,
              available_at = CASE WHEN $4 THEN available_at ELSE clock_timestamp() + ($5 * interval '1 second') END,
              dead_lettered_at = CASE WHEN $4 THEN clock_timestamp() ELSE NULL END
          WHERE outbox_id = $1 AND lease_token = $2 AND delivered_at IS NULL AND dead_lettered_at IS NULL
