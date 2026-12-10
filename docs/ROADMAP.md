@@ -90,7 +90,10 @@
 - [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
 - [x] Add an auth-provider-neutral account provisioning method that accepts only a verified external subject (actual authentication-provider integration remains pending).
 - [x] Add a framework-neutral authenticated marketplace HTTP command API with account identity resolved only from an injected verified identity (provider verifier and deployment remain pending).
-- [ ] Integrate a real authentication provider and mount the API in a hosting runtime.
+- [x] Select and enable Neon Managed Better Auth on the dedicated test project; require verified email for email/password sign-in.
+- [x] Implement a JWKS-backed JWT verifier with issuer, audience, expiry, required-claim and token-purpose checks plus cryptographic regression tests.
+- [ ] Complete a live sign-in/token smoke test against Neon Auth and confirm actual issuer/audience/header claims.
+- [ ] Mount the API in a hosting runtime.
 - [x] Provision the column-scoped `referral_exchange_marketplace_runtime` NOLOGIN role in the dedicated Neon test project; validate the same grants with a disposable login on an isolated Neon branch.
 - [ ] Create the application login principal, grant it membership in the marketplace runtime role, and verify the app connects using that non-owner principal.
 - [x] Add owner-authorized offer pause/close commands with transactional event-ledger records.
