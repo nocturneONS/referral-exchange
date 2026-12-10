@@ -19,11 +19,12 @@ async function token(overrides: {
   subject?: string;
   expiration?: string;
   withoutUsername?: boolean;
+  usernameClaim?: string;
 } = {}) {
   return new SignJWT({
     name: "Test User",
     email: "test.user@example.com",
-    ...(overrides.withoutUsername ? {} : { preferred_username: "Test.User" }),
+    ...(overrides.withoutUsername ? {} : { preferred_username: overrides.usernameClaim ?? "Test.User" }),
   })
     .setProtectedHeader({ alg: "EdDSA", kid: "test-key", typ: overrides.typ ?? "JWT" })
     .setIssuer(overrides.issuer ?? issuer)
@@ -63,6 +64,11 @@ describe("Neon Managed Better Auth authenticator", () => {
 
   it("does not derive a public handle from the user's email address", async () => {
     const identity = await authenticator.verifyAuthorizationHeader(`Bearer ${await token({ withoutUsername: true })}`);
+    expect(identity.handle).toMatch(/^member_[a-f0-9]{7}$/);
+  });
+
+  it("does not expose an email supplied as the username claim", async () => {
+    const identity = await authenticator.verifyAuthorizationHeader(`Bearer ${await token({ usernameClaim: "private.address@example.com" })}`);
     expect(identity.handle).toMatch(/^member_[a-f0-9]{7}$/);
   });
 
