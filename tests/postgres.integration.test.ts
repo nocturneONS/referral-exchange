@@ -65,7 +65,7 @@ beforeAll(async () => {
   await pool.query("GRANT UPDATE (available_at, attempts, locked_at, locked_by, lease_token, delivered_at, last_error, dead_lettered_at) ON event_outbox TO referral_exchange_runtime_test");
   await pool.query("GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO referral_exchange_runtime_test");
   await pool.query("GRANT SELECT, INSERT, UPDATE (delivery_id, request_fingerprint, first_seen_at, expires_at) ON evidence_delivery_nonces TO referral_exchange_runtime_test");
-  const runtimeUrl = new URL(connectionString);
+  const runtimeUrl = new URL(connectionString!);
   runtimeUrl.username = "referral_exchange_runtime_test";
   runtimeUrl.password = "integration-only-secret";
   limitedPool = new Pool({ connectionString: runtimeUrl.toString(), max: 6 });
