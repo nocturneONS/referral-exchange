@@ -73,7 +73,7 @@ describe("Neon Managed Better Auth authenticator", () => {
   });
 
   it("rejects expired, malformed and non-bearer credentials", async () => {
-    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ expiration: "0s" })}`)).rejects.toThrow();
+    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ expiration: "-1h" })}`)).rejects.toThrow();
     await expect(authenticator.verifyAuthorizationHeader("Bearer not.a.jwt")).rejects.toThrow();
     await expect(authenticator.verifyAuthorizationHeader("Basic abc")).rejects.toThrow("Invalid bearer token");
   });
