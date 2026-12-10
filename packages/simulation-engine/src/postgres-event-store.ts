@@ -65,6 +65,17 @@ export class PostgresEventStore {
     let inTransaction = false;
     try {
       await client.query("BEGIN"); inTransaction = true;
+      const permission = await client.query<{ allowed: boolean }>(
+        `SELECT true AS allowed
+         FROM evidence_source_registry es
+         JOIN evidence_source_event_permissions perm ON perm.source_id = es.source_id
+         JOIN event_type_registry et ON et.event_type = perm.event_type AND et.event_version = perm.event_version
+         WHERE es.source_id = $1 AND es.source_type = $2 AND es.active = true
+           AND perm.event_type = $3 AND perm.event_version = $4 AND et.active = true
+         FOR SHARE OF es, perm, et`,
+        [input.sourceId, input.source, input.eventType, input.eventVersion],
+      );
+      if (permission.rows.length !== 1) throw new Error("Authenticated source is inactive or not permitted to emit this event type/version");
       const inserted = await client.query<StoredEventRow>(
         `INSERT INTO event_ledger
           (subject_id, actor_id, event_type, event_version, evidence_domain, source, source_id,
