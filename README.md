@@ -94,7 +94,11 @@ No production user data, credentials, or production database are used. No produc
 See [Detection Baseline](docs/DETECTION_BASELINE.md) and [Enforcement & Moderation](docs/ENFORCEMENT_AND_MODERATION.md). A topology or feature anomaly is not proof of abuse. Shared-network context alone cannot trigger KYC, reduce reputation or cause moderation.
 
 
-## Authentication test environment\n\nNeon Managed Better Auth is enabled on the dedicated `referral-exchange-test` project. Email/password sign-up requires email verification; the branch currently uses Neon's shared test email sender and shared Google OAuth credentials (development/pre-production only). The JWKS-backed verifier is implemented and cryptographically tested with Ed25519 test keys. A live end-to-end sign-in/token smoke test, frontend client, trusted production origins and hosting adapter remain pending. See [Neon Managed Auth](docs/NEON_MANAGED_AUTH.md).\n\n## PostgreSQL integration test environment
+## Authentication test environment
+
+Neon Managed Better Auth is enabled on the dedicated `referral-exchange-test` project. Email/password sign-up requires email verification; the branch currently uses Neon's shared test email sender and shared Google OAuth credentials (development/pre-production only). The JWKS-backed verifier is implemented and cryptographically tested with Ed25519 test keys. A live end-to-end sign-in/token smoke test, frontend client, trusted production origins and hosting adapter remain pending. See [Neon Managed Auth](docs/NEON_MANAGED_AUTH.md).
+
+## PostgreSQL integration test environment
 
 The CI workflow keeps its fast, isolated PostgreSQL 17 service tests and also has a separate Neon integration job for pushes and manual runs (pull-request runs do not receive repository secrets). Configure the repository Actions secret `DATABASE_URL` with the connection string for the dedicated `referral-exchange-test` Neon project. The job validates that the host is Neon and that TLS is required before connecting.
 
