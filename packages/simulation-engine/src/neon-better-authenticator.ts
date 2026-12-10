@@ -20,7 +20,7 @@ export interface NeonBetterAuthOptions {
   jwks?: Parameters<typeof jwtVerify>[1];
 }
 
-const ALLOWED_ALGORITHMS = ["EdDSA", "ES256", "RS256"] as const;
+const ALLOWED_ALGORITHMS = ["EdDSA"] as const;
 const TOKEN_TYPE = "JWT";
 
 function requiredClaimString(payload: JWTPayload, key: "sub"): string {
@@ -98,7 +98,8 @@ export function createNeonBetterAuthAuthenticator(
         issuer: normalizedIssuer,
         audience: normalizedAudience,
         algorithms: [...ALLOWED_ALGORITHMS],
-        requiredClaims: ["sub", "iss", "aud", "exp"],
+        requiredClaims: ["sub", "iss", "aud", "iat", "exp"],
+        maxTokenAge: "15m",
         clockTolerance: 5,
       });
 
