@@ -12,6 +12,8 @@ import type { PgPool } from "../packages/simulation-engine/src/postgres-event-st
 const connectionString = process.env.DATABASE_URL;
 const runtimeRoleName = `referral_exchange_runtime_test_${randomUUID().replaceAll('-', '')}`;
 const marketplaceRoleName = `referral_exchange_marketplace_test_${randomUUID().replaceAll('-', '')}`;
+const runtimeRolePassword = randomUUID() + randomUUID();
+const marketplaceRolePassword = randomUUID() + randomUUID();
 const integration = Boolean(connectionString);
 const pool = integration ? new Pool({ connectionString, max: 12 }) : null;
 let limitedPool: Pool | null = null;
@@ -86,7 +88,7 @@ beforeAll(async () => {
 
   // Exercise application paths with a non-owner role. Administrative registries and
   // immutable ledger rows are read-only; only outbox/nonce operational columns are mutable.
-  await pool.query(`CREATE ROLE ${runtimeRoleName} LOGIN PASSWORD 'integration-only-secret'`);
+  await pool.query(`CREATE ROLE ${runtimeRoleName} LOGIN PASSWORD '${runtimeRolePassword}'`);
   await pool.query(`GRANT USAGE ON SCHEMA public TO ${runtimeRoleName}`);
   await pool.query(`GRANT SELECT ON event_type_registry, evidence_source_registry, evidence_source_event_permissions TO ${runtimeRoleName}`);
   await pool.query(`GRANT SELECT, INSERT ON event_ledger, event_lineage TO ${runtimeRoleName}`);
@@ -97,7 +99,7 @@ beforeAll(async () => {
 
   // A second principal proves the Marketplace API contract without inheriting
   // the broader ingestion/nonce/outbox-worker permissions of runtimeRoleName.
-  await pool.query(`CREATE ROLE ${marketplaceRoleName} LOGIN PASSWORD 'integration-marketplace-only-secret'`);
+  await pool.query(`CREATE ROLE ${marketplaceRoleName} LOGIN PASSWORD '${marketplaceRolePassword}'`);
   await pool.query(`GRANT USAGE ON SCHEMA public TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (account_id, account_status, auth_provider, auth_subject_id, handle_normalized),
     INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${marketplaceRoleName}`);
@@ -127,13 +129,13 @@ beforeAll(async () => {
 
   const runtimeUrl = new URL(connectionString!);
   runtimeUrl.username = runtimeRoleName;
-  runtimeUrl.password = "integration-only-secret";
+  runtimeUrl.password = runtimeRolePassword;
   limitedPool = new Pool({ connectionString: runtimeUrl.toString(), max: 6 });
   limitedPg = limitedPool as unknown as PgPool;
 
   const marketplaceUrl = new URL(connectionString!);
   marketplaceUrl.username = marketplaceRoleName;
-  marketplaceUrl.password = "integration-marketplace-only-secret";
+  marketplaceUrl.password = marketplaceRolePassword;
   marketplacePool = new Pool({ connectionString: marketplaceUrl.toString(), max: 6 });
   marketplacePg = marketplacePool as unknown as PgPool;
 }, 30_000);
@@ -537,7 +539,13 @@ afterAll(async () => {
         await pool.query(`DROP OWNED BY ${roleName}`);
         await pool.query(`DROP ROLE ${roleName}`);
       } catch (error) {
-        // Hosted PostgreSQL may restrict cleanup of a role created by the project owner.
+        // If the hosted provider prevents DROP ROLE, revoke the temporary login
+        // capability so a failed cleanup never leaves a usable test credential.
+        try {
+          await pool.query(`ALTER ROLE ${roleName} NOLOGIN PASSWORD NULL`);
+        } catch (disableError) {
+          console.warn("Could not disable temporary least-privilege test role:", disableError instanceof Error ? disableError.message : "unknown disable error");
+        }
         console.warn("Could not remove temporary least-privilege test role:", error instanceof Error ? error.message : "unknown cleanup error");
       }
     }
