@@ -73,7 +73,8 @@
 - [x] Expose separate 24-hour, 72-hour and 7-day evidence windows; use only the 7-day window in the current policy router, with no production thresholds selected.
 - [x] Add a descriptive direct-exchange reputation evidence profile (verification source, disputes, reversals, recency and counterparty concentration); no score or sanctions.
 - [x] Add an independent reliability evidence profile for provenance, confirmation consistency, source completeness, dispute outcomes, reversals, ingestion delay and corrections; rates expose denominators and no reliability score is produced.
-- [ ] Add versioned policy audit records and evaluate a future trust report that keeps reputation and reliability as separate axes.
+- [x] Add a versioned descriptive Trust Evidence Report that combines reputation and reliability side by side while preserving separate axes, denominators and no-score/no-decision safeguards.
+- [ ] Add versioned policy audit records and evaluate a server-side adapter contract for authenticated source evidence.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
