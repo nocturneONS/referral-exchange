@@ -70,8 +70,9 @@ export function createLedgerBackedBehavioralObservation(
   registry: Pick<EventRegistry, "get">,
   input: LedgerBackedSignalInput,
 ): BehavioralSignalObservation {
-  if (!input.id.trim() || !input.subjectId.trim()) throw new Error("Signal id and subjectId are required");
-  if (input.eventIds.length === 0 || input.eventIds.some(id => !id.trim())) throw new Error("At least one valid ledger event ID is required");
+  if (!input || typeof input !== "object" || typeof input.id !== "string" || typeof input.subjectId !== "string" || !input.id.trim() || !input.subjectId.trim()) throw new Error("Signal id and subjectId are required");
+  if (!Array.isArray(input.eventIds) || input.eventIds.length === 0 || input.eventIds.some(id => typeof id !== "string" || !id.trim())) throw new Error("At least one valid ledger event ID is required");
+  if (input.derivedFromSignalIds !== undefined && (!Array.isArray(input.derivedFromSignalIds) || input.derivedFromSignalIds.some(id => typeof id !== "string" || !id.trim()))) throw new Error("derivedFromSignalIds must be an array of nonblank signal IDs");
   const events = [...new Set(input.eventIds)].map(eventId => {
     const event = registry.get(eventId);
     if (!event) throw new Error("Unknown ledger event: " + eventId);
@@ -95,16 +96,26 @@ export function createLedgerBackedBehavioralObservation(
  */
 export function deriveIndependentRiskEvidence(observations: SignalObservation[]): IndependentRiskEvidence {
   const byId = new Map<string, SignalObservation>();
+  if (!Array.isArray(observations)) throw new Error("Observations must be an array");
+  const validDomains: BehavioralEvidenceDomain[] = ["exchange_behavior", "exchange_integrity", "referral_integrity", "account_lifecycle", "account_integrity"];
   for (const observation of observations) {
-    if (!observation.id.trim() || byId.has(observation.id)) throw new Error(`Duplicate or empty signal id: ${observation.id}`);
+    if (!observation || typeof observation !== "object" || typeof observation.id !== "string" || !observation.id.trim() || byId.has(observation.id)) throw new Error(`Duplicate or empty signal id: ${observation?.id}`);
+    if (typeof observation.observedAt !== "string") throw new Error(`Invalid observedAt for signal ${observation.id}`);
     timestamp(observation.observedAt, observation.id);
     if (observation.kind === "behavioral") {
+      if (!validDomains.includes(observation.domain)) throw new Error(`Invalid evidence domain for signal ${observation.id}`);
+      if (observation.verifiedCorrelationGroupId !== undefined && (typeof observation.verifiedCorrelationGroupId !== "string" || !observation.verifiedCorrelationGroupId.trim())) throw new Error(`Invalid correlation group for ${observation.id}`);
+      if (observation.derivedFromSignalIds !== undefined && (!Array.isArray(observation.derivedFromSignalIds) || observation.derivedFromSignalIds.some(id => typeof id !== "string" || !id.trim()))) throw new Error(`Invalid signal dependencies for ${observation.id}`);
       if (!observation.sourceEventIds.length || observation.sourceEventIds.some(id => !id.trim())) {
         throw new Error(`Behavioral signal ${observation.id} requires source event IDs`);
       }
-      if (observation.derivedFromSignalIds?.some(id => !id.trim() || id === observation.id)) {
+      if (observation.derivedFromSignalIds?.some(id => id === observation.id)) {
         throw new Error(`Invalid signal dependency for ${observation.id}`);
       }
+    } else if (observation.kind === "network_context" || observation.kind === "activity_velocity") {
+      if (observation.sourceEventIds !== undefined && (!Array.isArray(observation.sourceEventIds) || observation.sourceEventIds.some(id => typeof id !== "string" || !id.trim()))) throw new Error(`Invalid context source events for ${observation.id}`);
+    } else {
+      throw new Error(`Unknown signal kind for ${observation.id}`);
     }
     byId.set(observation.id, observation);
   }
@@ -147,7 +158,6 @@ export function deriveIndependentRiskEvidence(observations: SignalObservation[])
     }
     firstBySignalId.set(row.id, index);
     if (row.verifiedCorrelationGroupId !== undefined) {
-      if (!row.verifiedCorrelationGroupId.trim()) throw new Error(`Invalid correlation group for ${row.id}`);
       const first = firstByCorrelationGroup.get(row.verifiedCorrelationGroupId);
       if (first !== undefined) union(index, first);
       else firstByCorrelationGroup.set(row.verifiedCorrelationGroupId, index);
