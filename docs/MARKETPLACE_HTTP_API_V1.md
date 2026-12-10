@@ -24,7 +24,8 @@ A caller-provided identity field is ignored.
   Plaintext referral secrets are never accepted by this API.
 - Provider secrets, SQL diagnostics and token-validation details are not returned to callers.
 - The API does not expose database tables or accept actor/account IDs from clients.
-- Offer lifecycle commands include publish, pause and close. The API does not implement payments, settlement, KYC or provider callbacks.
+- Offer lifecycle commands include publish, pause and close. The API does not implement payments, settlement or KYC.
+- Provider callbacks use a separate signed ingress route; callback identity and subject mapping are server-controlled.
 
 The authenticator is a security-critical adapter, not a placeholder that may accept unsigned
 claims. Production deployment must fail closed if no real verifier is configured.
@@ -62,6 +63,20 @@ type 415, oversized bodies 413, unknown routes 404 and unsupported methods 405. 
 command failures return a generic 409 response so SQL/provider internals are not disclosed.
 Operational logging and correlation IDs must be added by the hosting adapter without logging
 authorization headers, request secrets or ciphertext.
+
+## Provider callback ingress
+
+`POST /v1/provider-callbacks` accepts JSON callbacks using these headers:
+
+- `X-Provider-Source`: server-registered source identifier.
+- `X-Provider-Timestamp`: Unix seconds; checked against the configured HMAC tolerance.
+- `X-Provider-Nonce`: one-time nonce, persisted by the PostgreSQL nonce store.
+- `X-Provider-Delivery`: stable provider delivery identifier for downstream idempotency.
+- `X-Provider-Signature`: `sha256=` followed by the HMAC-SHA256 hex digest.
+
+The signature covers the exact UTF-8 body bytes as `timestamp + newline + nonce + newline + deliveryId + newline + rawBody`. The handler bounds the body before parsing, rejects invalid UTF-8/JSON, authenticates before normalization, and only accepts active provider sources whose registered event allow-list permits the normalized event. The normalizer and subject resolver are injected server-side; payload fields cannot choose an internal account or event source. Exact retries are passed to the ledger idempotency check; nonce reuse with changed content is rejected. Responses are `202` with an event ID and contain no provider payload or secret.
+
+The handler is framework-neutral and is not mounted or publicly deployed. Production still requires a secret-manager-backed resolver, PostgreSQL nonce store, configured provider registry/normalizers, rate limiting, TLS, monitoring and key rotation/revocation operations.
 
 ## Remaining integration work
 
