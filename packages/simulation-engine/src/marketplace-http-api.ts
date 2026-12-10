@@ -151,16 +151,17 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         throw new HttpError(401, "Authentication did not provide a verified account identity");
       }
 
+      const key = idempotencyKey(request);
+      const body = await readJson(request, maxBodyBytes);
+      const match = path.match(/^\/v1\/(offers|exchanges)(?:\/([0-9a-f-]{36}))?(?:\/(publish|exchanges|accept|start|cancel|dispute))?$/i);
+      if (path !== "/v1/offers" && !match) throw new HttpError(404, "Route not found");
+
       const accountId = await options.service.provisionAccount({
         authProvider: identity.authProvider,
         verifiedSubjectId: identity.subjectId,
         handle: identity.handle,
         displayName: identity.displayName,
       });
-
-      const key = idempotencyKey(request);
-      const body = await readJson(request, maxBodyBytes);
-      const match = path.match(/^\/v1\/(offers|exchanges)(?:\/([0-9a-f-]{36}))?(?:\/(publish|exchanges|accept|start|cancel|dispute))?$/i);
 
       if (path === "/v1/offers") {
         const ciphertextUrl = decodeCiphertext(body.referralUrlCiphertext, "referralUrlCiphertext");
