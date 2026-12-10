@@ -44,3 +44,5 @@ export * from "./postgres-marketplace-service.js";
 
 export * from "./marketplace-http-api.js";
 export * from "./provider-callback-http-api.js";
+
+export * from "./neon-better-authenticator.js";
