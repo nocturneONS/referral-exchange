@@ -1,4 +1,4 @@
-import type { AsyncEvidenceIngestionDependencies, EvidenceDeliveryRequest } from "./evidence-ingestion.js";
+import type { AsyncEvidenceIngestionDependencies, AuthenticatedEvidenceSource, EvidenceDeliveryRequest } from "./evidence-ingestion.js";
 import { ingestAuthenticatedEvidenceAsync } from "./evidence-ingestion.js";
 
 export interface ProviderCallbackHttpApiOptions {
@@ -62,7 +62,7 @@ export function createProviderCallbackHandler(options: ProviderCallbackHttpApiOp
         return json(400, { error: "Request body must be a JSON object" });
       }
       const delivery: EvidenceDeliveryRequest = { sourceId, timestamp, nonce, deliveryId, credential, rawBody, payload };
-      let authenticated;
+      let authenticated: AuthenticatedEvidenceSource | null;
       try {
         authenticated = await options.ingestion.authenticator.authenticate(delivery);
       } catch {
