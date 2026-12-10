@@ -32,7 +32,7 @@ Every rate exposes its denominator. A null rate means there were no eligible obs
 
 ## Trust boundary and limitations
 
-deriveReliabilityEvidenceProfile is a pure calculation over normalized records. Inputs must be produced by authenticated server-side adapters. The module does not authenticate providers, validate signatures, fetch source records, or independently prove that two confirmations came from separate people.
+deriveReliabilityEvidenceProfile is a pure calculation over normalized, single-subject records and rejects cross-subject input. Inputs must be produced by authenticated server-side adapters. The module does not authenticate providers, validate signatures, fetch source records, or independently prove that two confirmations came from separate people.
 
 The current Event Registry reference model does not yet contain all fields needed to derive provider attestations, participant confirmation consistency, source completeness or ingestion delay. A future adapter must populate these fields from trusted source records; do not fabricate them from client-submitted flags.
 
