@@ -13,7 +13,6 @@ CREATE TABLE IF NOT EXISTS event_type_registry (
   PRIMARY KEY (event_type, event_version),
   UNIQUE (event_type, event_version, evidence_domain)
 );
-
 INSERT INTO event_type_registry (event_type, event_version, evidence_domain, correction_allowed)
 VALUES
   ('exchange.created', 1, 'exchange_behavior', true),
@@ -24,57 +23,7 @@ VALUES
   ('account.verification_changed', 1, 'account_integrity', true)
 ON CONFLICT (event_type, event_version) DO NOTHING;
 
-CREATE TABLE IF NOT EXISTS event_ledger (
-  event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  subject_id text NOT NULL,
-  actor_id text,
-  event_type text NOT NULL,
-  event_version integer NOT NULL,
-  evidence_domain text NOT NULL,
-  source text NOT NULL CHECK (source IN ('platform', 'provider', 'moderator', 'migration')),
-  source_record_id text NOT NULL,
-  idempotency_key text NOT NULL,
-  content_fingerprint bytea NOT NULL,
-  payload_digest text NOT NULL,
-  payload_ref text,
-  occurred_at timestamptz NOT NULL,
-  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  corrects_event_id uuid REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
-  schema_version integer NOT NULL DEFAULT 1 CHECK (schema_version > 0),
-  FOREIGN KEY (event_type, event_version, evidence_domain)
-    REFERENCES event_type_registry(event_type, event_version, evidence_domain),
-  UNIQUE (source, idempotency_key),
-  UNIQUE (source, source_record_id),
-  CHECK (corrects_event_id IS NULL OR corrects_event_id <> event_id)
-);
-CREATE INDEX IF NOT EXISTS event_ledger_subject_time_idx ON event_ledger (subject_id, occurred_at DESC, event_id);
-CREATE INDEX IF NOT EXISTS event_ledger_type_time_idx ON event_ledger (event_type, occurred_at DESC);
-
-CREATE TABLE IF NOT EXISTS event_lineage (
-  event_id uuid NOT NULL REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
-  upstream_event_id uuid NOT NULL REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
-  PRIMARY KEY (event_id, upstream_event_id),
-  CHECK (event_id <> upstream_event_id)
-);
-CREATE INDEX IF NOT EXISTS event_lineage_upstream_idx ON event_lineage (upstream_event_id);
-
--- Minimal transactional outbox: one initial publication record per event.
-CREATE TABLE IF NOT EXISTS event_outbox (
-  outbox_id bigserial PRIMARY KEY,
-  event_id uuid NOT NULL UNIQUE REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
-  topic text NOT NULL,
-  payload jsonb NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  available_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
-  locked_at timestamptz,
-  delivered_at timestamptz,
-  last_error text
-);
-CREATE INDEX IF NOT EXISTS event_outbox_pending_idx
-  ON event_outbox (available_at, outbox_id) WHERE delivered_at IS NULL;
-
--- Source registry contains references to secrets, never secret material.
+-- Stores secret-manager references only, never raw HMAC key material.
 CREATE TABLE IF NOT EXISTS evidence_source_registry (
   source_id text PRIMARY KEY,
   source_type text NOT NULL CHECK (source_type IN ('platform', 'provider', 'moderator', 'migration')),
@@ -92,6 +41,56 @@ CREATE TABLE IF NOT EXISTS evidence_source_event_permissions (
   PRIMARY KEY (source_id, event_type, event_version),
   FOREIGN KEY (event_type, event_version) REFERENCES event_type_registry(event_type, event_version) ON DELETE RESTRICT
 );
+
+CREATE TABLE IF NOT EXISTS event_ledger (
+  event_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  subject_id text NOT NULL,
+  actor_id text,
+  event_type text NOT NULL,
+  event_version integer NOT NULL,
+  evidence_domain text NOT NULL,
+  source text NOT NULL CHECK (source IN ('platform', 'provider', 'moderator', 'migration')),
+  source_id text NOT NULL REFERENCES evidence_source_registry(source_id) ON DELETE RESTRICT,
+  source_record_id text NOT NULL,
+  idempotency_key text NOT NULL,
+  content_fingerprint bytea NOT NULL,
+  payload_digest text NOT NULL,
+  payload_ref text,
+  occurred_at timestamptz NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  corrects_event_id uuid REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
+  schema_version integer NOT NULL DEFAULT 1 CHECK (schema_version > 0),
+  FOREIGN KEY (event_type, event_version, evidence_domain)
+    REFERENCES event_type_registry(event_type, event_version, evidence_domain),
+  UNIQUE (source_id, idempotency_key),
+  UNIQUE (source_id, source_record_id),
+  CHECK (corrects_event_id IS NULL OR corrects_event_id <> event_id)
+);
+CREATE INDEX IF NOT EXISTS event_ledger_subject_time_idx ON event_ledger (subject_id, occurred_at DESC, event_id);
+CREATE INDEX IF NOT EXISTS event_ledger_type_time_idx ON event_ledger (event_type, occurred_at DESC);
+
+CREATE TABLE IF NOT EXISTS event_lineage (
+  event_id uuid NOT NULL REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
+  upstream_event_id uuid NOT NULL REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
+  PRIMARY KEY (event_id, upstream_event_id),
+  CHECK (event_id <> upstream_event_id)
+);
+CREATE INDEX IF NOT EXISTS event_lineage_upstream_idx ON event_lineage (upstream_event_id);
+
+CREATE TABLE IF NOT EXISTS event_outbox (
+  outbox_id bigserial PRIMARY KEY,
+  event_id uuid NOT NULL UNIQUE REFERENCES event_ledger(event_id) ON DELETE RESTRICT,
+  topic text NOT NULL,
+  payload jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  available_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  attempts integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  locked_at timestamptz,
+  delivered_at timestamptz,
+  last_error text
+);
+CREATE INDEX IF NOT EXISTS event_outbox_pending_idx
+  ON event_outbox (available_at, outbox_id) WHERE delivered_at IS NULL;
 
 CREATE OR REPLACE FUNCTION reject_immutable_ledger_mutation()
 RETURNS trigger LANGUAGE plpgsql AS $$
@@ -141,5 +140,5 @@ DROP TRIGGER IF EXISTS event_ledger_valid_correction ON event_ledger;
 CREATE TRIGGER event_ledger_valid_correction BEFORE INSERT ON event_ledger
 FOR EACH ROW EXECUTE FUNCTION validate_event_correction();
 
--- Runtime role grants are intentionally not included: role names and deployment model
--- must be selected by the operator. Ingestion should have SELECT/INSERT only.
+-- Runtime role grants are intentionally omitted: operators must select role names
+-- and grant only SELECT/INSERT on the ledger plus narrowly scoped source-registry reads.
