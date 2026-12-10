@@ -99,25 +99,28 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
 
   it("runs idempotent marketplace commands and provider-confirmed completion atomically with the event ledger", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
-    const addAccount = async (prefix: string, handlePrefix: string) => {
-      const result = await pool!.query(
-        "INSERT INTO accounts (auth_provider, auth_subject_id, handle_normalized, display_name) VALUES ('market-test', $1, $2, $3) RETURNING account_id",
-        [prefix + suffix, handlePrefix + suffix, prefix],
-      );
-      return result.rows[0].account_id as string;
-    };
-    const owner = await addAccount("owner-", "market_owner_");
-    const requester = await addAccount("requester-", "market_req_");
+    const platformSource = "market-platform-" + suffix;
+    await provisionPlatformSource(platformSource, [
+      "account.created", "referral_offer.created", "referral_offer.published", "exchange.requested",
+      "exchange.accepted", "exchange.started", "exchange.cancelled", "exchange.disputed", "exchange.completed",
+    ]);
+    const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
+    const owner = await service.provisionAccount({
+      authProvider: "market-test", verifiedSubjectId: "owner-subject-" + suffix,
+      handle: "market_owner_" + suffix, displayName: "Offer owner",
+    });
+    const requester = await service.provisionAccount({
+      authProvider: "market-test", verifiedSubjectId: "requester-subject-" + suffix,
+      handle: "market_req_" + suffix, displayName: "Requester",
+    });
+    expect(await service.provisionAccount({
+      authProvider: "market-test", verifiedSubjectId: "owner-subject-" + suffix,
+      handle: "ignored_handle_" + suffix, displayName: "Changed name is not applied on replay",
+    })).toBe(owner);
     const program = (await pool!.query(
       "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Service test program') RETURNING program_id",
       ["market-provider-" + suffix, "market-program-" + suffix],
     )).rows[0].program_id as string;
-    const platformSource = "market-platform-" + suffix;
-    await provisionPlatformSource(platformSource, [
-      "referral_offer.created", "referral_offer.published", "exchange.requested",
-      "exchange.accepted", "exchange.started", "exchange.cancelled", "exchange.disputed", "exchange.completed",
-    ]);
-    const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
     const createKey = "create-offer-" + suffix;
     const offerId = await service.createOffer({
       actorAccountId: owner, idempotencyKey: createKey, programId: program,
@@ -170,7 +173,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       "SELECT count(*)::int AS count FROM event_ledger WHERE subject_id = $1 AND source_id = $2",
       [requester, platformSource],
     );
-    expect(audit.rows[0].count).toBe(3);
+    expect(audit.rows[0].count).toBe(4);
   });
 
   it("enforces marketplace account, offer and exchange invariants in PostgreSQL", async () => {
