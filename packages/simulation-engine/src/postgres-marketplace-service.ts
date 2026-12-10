@@ -376,6 +376,47 @@ export class PostgresMarketplaceService {
       });
   }
 
+
+  async pauseOffer(input: MarketplaceCommandInput): Promise<string> {
+    uuid(input.entityId, "offerId");
+    return this.command(input.actorAccountId, input.idempotencyKey, "pause_offer", "offer",
+      { offerId: input.entityId }, async client => {
+        const result = await client.query<{ offer_id: string }>(
+          `UPDATE referral_offers
+           SET offer_status = 'paused', updated_at = clock_timestamp()
+           WHERE offer_id = $1::uuid AND owner_account_id = $2::uuid
+             AND offer_status = 'active'
+           RETURNING offer_id`,
+          [input.entityId, input.actorAccountId],
+        );
+        if (!result.rows[0]) throw new Error("Offer not found, not owned by actor, or not active");
+        return { id: input.entityId, event: {
+          subjectId: input.actorAccountId, actorId: input.actorAccountId,
+          eventType: "referral_offer.paused", details: { offerId: input.entityId },
+        } };
+      });
+  }
+
+  async closeOffer(input: MarketplaceCommandInput): Promise<string> {
+    uuid(input.entityId, "offerId");
+    return this.command(input.actorAccountId, input.idempotencyKey, "close_offer", "offer",
+      { offerId: input.entityId }, async client => {
+        const result = await client.query<{ offer_id: string }>(
+          `UPDATE referral_offers
+           SET offer_status = 'closed', closed_at = clock_timestamp(), updated_at = clock_timestamp()
+           WHERE offer_id = $1::uuid AND owner_account_id = $2::uuid
+             AND offer_status IN ('draft', 'active', 'paused')
+           RETURNING offer_id`,
+          [input.entityId, input.actorAccountId],
+        );
+        if (!result.rows[0]) throw new Error("Offer not found, not owned by actor, or already closed");
+        return { id: input.entityId, event: {
+          subjectId: input.actorAccountId, actorId: input.actorAccountId,
+          eventType: "referral_offer.closed", details: { offerId: input.entityId },
+        } };
+      });
+  }
+
   async verifyProviderAttribution(input: VerifyProviderAttributionInput): Promise<string> {
     uuid(input.entityId, "exchangeId");
     uuid(input.evidenceEventId, "evidenceEventId");
