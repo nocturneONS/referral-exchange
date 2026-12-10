@@ -40,7 +40,23 @@ The migration includes a source registry with source type, active state, authent
 
 - [x] Apply migrations in CI to ephemeral PostgreSQL 17 and test concurrent duplicate ingestion, nonce conflicts, cross-subject lineage rollback, competing outbox workers, lease expiry, retry and dead-letter.
 - [ ] Repeat the integration suite against the selected deployment's PostgreSQL version and configuration.
-- Choose actual database roles and grant ingestion only SELECT/INSERT on ledger tables, with narrowly scoped registry access. Migration intentionally does not create role grants.
+- Choose actual database roles and apply least-privilege grants. CI verifies the event store, nonce store and worker using a non-owner role: registries and ledger are read-only except INSERT; outbox updates are limited to lease/retry/delivery columns; nonce updates are limited to replay-claim fields. The migration intentionally does not create deployment-specific role grants.
+
+A combined runtime role can be provisioned with the following tested grant shape (replace the role name; production deployments should split ingestion and worker roles where operationally practical):
+
+```sql
+GRANT USAGE ON SCHEMA public TO referral_exchange_runtime;
+GRANT SELECT ON event_type_registry, evidence_source_registry, evidence_source_event_permissions TO referral_exchange_runtime;
+GRANT SELECT, INSERT ON event_ledger, event_lineage TO referral_exchange_runtime;
+GRANT SELECT, INSERT ON event_outbox TO referral_exchange_runtime;
+GRANT UPDATE (available_at, attempts, locked_at, locked_by, lease_token, delivered_at, last_error, dead_lettered_at)
+  ON event_outbox TO referral_exchange_runtime;
+GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO referral_exchange_runtime;
+GRANT SELECT, INSERT, UPDATE (delivery_id, request_fingerprint, first_seen_at, expires_at)
+  ON evidence_delivery_nonces TO referral_exchange_runtime;
+```
+
+The event-store adapter deliberately avoids row-locking immutable ledger rows or administrative registries, so those tables need no UPDATE grant. Nonce conflict resolution and Outbox claiming still use row locks, but only on the narrowly updateable operational columns.
 - Wire the Outbox worker to a real idempotent consumer and monitor retry/dead-letter rates.
 - Add source registry administration and secret rotation.
 - Confirm subject ID type and tenancy isolation against the real account model.
