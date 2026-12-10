@@ -43,6 +43,12 @@ Synthetic-data laboratory for developing and red-teaming a reputation and trust 
 
 See [Admission Pathways](docs/ADMISSION_PATHWAYS.md).
 
+### Milestone 2 — Trust Engine v0.1
+- Deterministic evidence-routing API resolves behavioral observations from ledger event IDs and enforces subject ownership.
+- Correlated evidence is conservatively deduplicated; network and activity velocity remain context-only.
+- Routes cases to normal, enhanced monitoring, verification request or human review; no fraud probability, reputation score or automatic ban.
+- See [Trust Engine v0.1](docs/TRUST_ENGINE_V0_1.md).
+
 ## Requirements
 
 - Node.js 24+
