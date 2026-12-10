@@ -25,7 +25,7 @@ describe("trusted server-side evidence ingestion", () => {
     const { registry, dependencies } = setup();
     const result = ingestAuthenticatedEvidence(dependencies, request({ ...payload(), source: "moderator", subjectId: "attacker", verification: "provider_verified" }));
     expect(result.sourceId).toBe("provider-a");
-    expect(result.result.event).toMatchObject({ source: "provider", subjectId: "account-7", sourceRecordId: "provider-a:row-1" });
+    expect(result.result.event).toMatchObject({ source: "provider", subjectId: "account-7", sourceId: "provider-a", sourceRecordId: "row-1" });
     expect((result.result.event as unknown as Record<string, unknown>).verification).toBeUndefined();
     expect(registry.size).toBe(1);
   });
