@@ -64,8 +64,11 @@
 - [x] Surface verified cross-account campaign context for human review with zero individual risk contribution and no automatic enforcement.
 - [x] Add an in-memory Event Registry reference model with generated IDs, idempotent ingestion, source-record deduplication, event lineage and append-only corrections.
 - [x] Adversarially enforce same-subject event lineage/corrections and reject malformed runtime provenance and duplicate lineage references.
-- [x] Add a server-side evidence ingestion reference contract with injected source authentication, allow-listed normalization, subject mapping, SHA-256 digesting and source-scoped idempotency tests (reference only; no real authentication/DB adapter).\n- [x] Add a PostgreSQL EventStore adapter with transaction, unique-conflict replay checks, same-subject lineage and transactional outbox (driver-agnostic contract; no live database attached).\n- [ ] Run concurrency/replay integration tests against the selected PostgreSQL deployment and implement concrete HMAC/mTLS authentication.
-- [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries.\n- [x] Add versioned migration for ledger, source registry, event permissions, lineage validation and outbox.
+- [x] Add a server-side evidence ingestion reference contract with injected source authentication, allow-listed normalization, subject mapping, SHA-256 digesting and source-scoped idempotency tests (reference only; no real authentication/DB adapter).
+- [x] Add a PostgreSQL EventStore adapter with transaction, unique-conflict replay checks, same-subject lineage and transactional outbox (driver-agnostic contract; no live database attached).
+- [ ] Run concurrency/replay integration tests against the selected PostgreSQL deployment and implement concrete HMAC/mTLS authentication.
+- [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries.
+- [x] Add versioned migration for ledger, source registry, event permissions, lineage validation and outbox.
 - [ ] Integrate trusted source-event lineage from server-side ingestion and validate the domain taxonomy against empirical/matched high-activity organic cohorts.
 
 ## Milestone 2 — Trust Engine v0.x
@@ -74,7 +77,8 @@
 - [x] Add a descriptive direct-exchange reputation evidence profile (verification source, disputes, reversals, recency and counterparty concentration); no score or sanctions.
 - [x] Add an independent reliability evidence profile for provenance, confirmation consistency, source completeness, dispute outcomes, reversals, ingestion delay and corrections; rates expose denominators and no reliability score is produced.
 - [x] Add a versioned descriptive Trust Evidence Report that combines reputation and reliability side by side while preserving separate axes, denominators and no-score/no-decision safeguards.
-- [x] Define and test the server-side authenticated evidence adapter contract (reference only).\n- [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
+- [x] Define and test the server-side authenticated evidence adapter contract (reference only).
+- [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
