@@ -73,10 +73,14 @@ jobs:
             ]
           }
           JSON
-          response=$(curl --fail-with-body --silent --show-error \
+          response=$(curl --silent --show-error \
             -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/referral-exchange-api-test" \
             -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
             -F "metadata=@metadata.json;type=application/json" \
             -F "worker.js=@dist-worker/worker.js;type=application/javascript+module")
-          echo "$response" | jq -e '.success == true' >/dev/null
+          if ! echo "$response" | jq -e '.success == true' >/dev/null; then
+            echo "Cloudflare API rejected the deployment:"
+            echo "$response" | jq -c '{errors, messages}'
+            exit 1
+          fi
           echo "Private test Worker bundle uploaded successfully."
