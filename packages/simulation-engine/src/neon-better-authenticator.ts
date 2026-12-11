@@ -21,7 +21,6 @@ export interface NeonBetterAuthOptions {
 }
 
 const ALLOWED_ALGORITHMS = ["EdDSA"] as const;
-const TOKEN_TYPE = "JWT";
 
 function requiredClaimString(payload: JWTPayload, key: "sub"): string {
   const value = payload[key];
@@ -103,9 +102,10 @@ export function createNeonBetterAuthAuthenticator(
         clockTolerance: 5,
       });
 
-      if (protectedHeader.typ !== TOKEN_TYPE) {
-        throw new Error("Invalid token purpose");
-      }
+      // Neon Managed Better Auth JWTs may omit the optional JOSE typ header.
+      // Signature, issuer, audience, algorithm, required claims and token age
+      // are the security boundary; do not reject a valid token on typ alone.
+      void protectedHeader;
       return mapIdentity(payload, normalizedIssuer);
     },
   };
