@@ -36,8 +36,10 @@ The corresponding JWKS URL is
 
 The verifier currently derives the expected issuer and audience from
 `new URL(NEON_AUTH_BASE_URL).origin`, matching Neon's Managed Auth function
-verification guidance. Confirm the exact `iss`, `aud` and `typ` claims from a
-real token before enabling any hosted API route.
+verification guidance. A real browser-issued JWT has been verified against
+this branch's public JWKS. The server verifier requires EdDSA, matching issuer
+and audience, required claims and a maximum age of 15 minutes. The JOSE `typ`
+header is optional; when present, it must be `JWT`.
 
 ## Provider-neutral authentication boundary
 
@@ -73,8 +75,8 @@ const handler = createMarketplaceApiHandler({ service, authenticator });
 The authenticator accepts signed JWT bearer tokens only. It checks the signature
 against the remote JWKS, restricts algorithms to EdDSA, validates issuer,
 audience, issued-at time (maximum token age 15 minutes), expiry and required
-claims, and requires protected-header `typ: JWT`. Better Auth session cookies and opaque tokens are intentionally not
-accepted. The API derives the internal account identity from the signed
+claims, and, when present, requires protected-header `typ: JWT`. Better Auth session
+cookies and opaque tokens are intentionally not accepted. The API derives the internal account identity from the signed
 `sub` claim; the client cannot supply an account ID, provider ID or subject ID.
 
 A stable public handle is generated from trusted profile claims plus a
@@ -130,5 +132,13 @@ not expose database credentials or the Marketplace API.
 4. Test expired token, wrong audience, invalid signature and rotated JWKS key.
 5. Configure exact local/hosted trusted origins and production email/OAuth
    credentials only after selecting the frontend and hosting runtime.
+
+The `neon-integration` GitHub Actions job is currently gated to non-PR events
+because `tests/postgres.integration.test.ts` applies migrations, truncates
+marketplace/event tables, and creates temporary LOGIN roles. It must not be
+pointed at a shared branch or production database. The regular CI `verify` job
+already runs the PostgreSQL integration suite against its disposable local
+PostgreSQL service. Enable the Neon job for feature branches only after the
+workflow provisions and targets a disposable Neon branch per run.
 
 No public API endpoint has been mounted or deployed.
