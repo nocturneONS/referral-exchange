@@ -1,0 +1,50 @@
+name: Build private Cloudflare Worker bundle
+
+on:
+  push:
+    branches:
+      - feature/marketplace-http-api-v1
+    paths:
+      - "packages/cloudflare-worker/**"
+      - "packages/simulation-engine/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/build-worker-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: referral-exchange-worker-bundle
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm install
+      - name: Bundle Worker entrypoint
+        run: |
+          mkdir -p dist-worker
+          npx --yes esbuild@0.25.12 packages/cloudflare-worker/src/index.ts \
+            --bundle \
+            --format=esm \
+            --platform=neutral \
+            --target=es2022 \
+            --external:node:* \
+            --external:pg-native \
+            --outfile=dist-worker/worker.js
+          test -s dist-worker/worker.js
+          node --check dist-worker/worker.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: referral-exchange-worker-bundle
+          path: dist-worker/worker.js
+          if-no-files-found: error
+          retention-days: 7
