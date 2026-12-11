@@ -37,6 +37,7 @@ jobs:
             --platform=node \
             --target=es2022 \
             --external:node:* \
+            --alias:events=node:events \
             --external:pg-native \
             --outfile=dist-worker/worker.js
           test -s dist-worker/worker.js
