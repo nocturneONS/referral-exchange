@@ -80,7 +80,21 @@ describe("Neon Managed Better Auth authenticator", () => {
     await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ audience: "https://other-api.example" })}`)).rejects.toThrow();
   });
 
-  it("rejects a token with a non-session-JWT purpose", async () => {
+  it("accepts a signed Neon JWT when the optional typ header is omitted", async () => {
+    const jwt = await new SignJWT({ name: "Test User", preferred_username: "Test.User" })
+      .setProtectedHeader({ alg: "EdDSA", kid: "test-key" })
+      .setIssuer(issuer)
+      .setAudience(audience)
+      .setSubject("user-subject-123456")
+      .setIssuedAt()
+      .setExpirationTime("5m")
+      .sign(privateKey);
+    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${jwt}`)).resolves.toMatchObject({
+      subjectId: "user-subject-123456",
+    });
+  });
+
+  it("rejects a token explicitly marked for a different purpose", async () => {
     await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ typ: "at+jwt" })}`)).rejects.toThrow("Invalid token purpose");
   });
 
