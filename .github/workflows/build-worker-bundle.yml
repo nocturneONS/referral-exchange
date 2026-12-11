@@ -34,7 +34,7 @@ jobs:
           npx --yes esbuild@0.25.12 packages/cloudflare-worker/src/index.ts \
             --bundle \
             --format=esm \
-            --platform=neutral \
+            --platform=node \
             --target=es2022 \
             --external:node:* \
             --external:pg-native \
