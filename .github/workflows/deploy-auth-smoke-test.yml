@@ -27,15 +27,29 @@ jobs:
         with:
           node-version: 24
       - run: npm install
-      - name: Build temporary auth test UI
-        run: npm run build --workspace @referral-exchange/auth-smoke-test
+      - name: Build current test panel
+        run: |
+          npm run build --workspace @referral-exchange/auth-smoke-test
+          mkdir -p site
+          cp -a packages/auth-smoke-test/dist/. site/
         env:
           GITHUB_PAGES: "true"
+          VITE_BASE_PATH: /referral-exchange/
           VITE_NEON_AUTH_URL: https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth
           VITE_NEON_AUTH_JWKS_URL: https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json
+      - name: Build isolated E2E auth panel
+        run: |
+          npm run build --workspace @referral-exchange/auth-smoke-test
+          mkdir -p site/e2e
+          cp -a packages/auth-smoke-test/dist/. site/e2e/
+        env:
+          GITHUB_PAGES: "true"
+          VITE_BASE_PATH: /referral-exchange/e2e/
+          VITE_NEON_AUTH_URL: https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth
+          VITE_NEON_AUTH_JWKS_URL: https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: packages/auth-smoke-test/dist
+          path: site
 
   deploy:
     environment:
