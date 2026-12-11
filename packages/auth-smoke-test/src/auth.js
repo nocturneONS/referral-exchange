@@ -37,15 +37,11 @@ export async function verifySessionToken() {
       clockTolerance: 5,
     });
 
-    if (verified.protectedHeader.typ !== "JWT") {
-      throw new Error("Nieprawidłowy typ tokenu.");
-    }
-
     const { payload, protectedHeader } = verified;
     return {
       source: "Neon SDK getJWTToken()",
       algorithm: protectedHeader.alg,
-      type: protectedHeader.typ,
+      type: protectedHeader.typ ?? "(nieustawiony)",
       issuer: payload.iss,
       audience: payload.aud,
       subject: payload.sub,
