@@ -55,33 +55,28 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: 77e51a021d7127143e58c45b9faabe8b
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository Actions secret"; exit 1; }
-          cat > metadata.json <<'JSON'
+          cat > wrangler.jsonc <<'JSON'
           {
-            "main_module": "worker.js",
+            "name": "referral-exchange-api-test",
+            "main": "packages/cloudflare-worker/src/index.ts",
             "compatibility_date": "2026-12-11",
             "compatibility_flags": ["nodejs_compat"],
+            "workers_dev": false,
+            "preview_urls": false,
             "observability": {
               "enabled": true,
-              "head_sampling_rate": 1,
-              "logs": { "enabled": true, "head_sampling_rate": 1, "persist": true, "invocation_logs": true },
-              "traces": { "enabled": true, "head_sampling_rate": 1, "persist": true }
+              "logs": { "enabled": true, "invocation_logs": true },
+              "traces": { "enabled": true }
             },
-            "bindings": [
-              { "type": "hyperdrive", "name": "REFERRAL_EXCHANGE_DB", "id": "3350ed66a29b4909b5be13d9f9565629" },
-              { "type": "plain_text", "name": "NEON_AUTH_BASE_URL", "text": "https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth" },
-              { "type": "plain_text", "name": "NEON_AUTH_JWKS_URL", "text": "https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json" },
-              { "type": "plain_text", "name": "MARKETPLACE_PLATFORM_SOURCE_ID", "text": "market-platform-bd10b748f8f0" }
-            ]
+            "hyperdrive": [
+              { "binding": "REFERRAL_EXCHANGE_DB", "id": "3350ed66a29b4909b5be13d9f9565629" }
+            ],
+            "vars": {
+              "NEON_AUTH_BASE_URL": "https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth",
+              "NEON_AUTH_JWKS_URL": "https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
+              "MARKETPLACE_PLATFORM_SOURCE_ID": "market-platform-bd10b748f8f0"
+            }
           }
           JSON
-          response=$(curl --silent --show-error \
-            -X PUT "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts/referral-exchange-api-test" \
-            -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
-            -F "metadata=@metadata.json;type=application/json" \
-            -F "worker.js=@dist-worker/worker.js;type=application/javascript+module")
-          if ! echo "$response" | jq -e '.success == true' >/dev/null; then
-            echo "Cloudflare API rejected the deployment:"
-            echo "$response" | jq -c '{errors, messages}'
-            exit 1
-          fi
-          echo "Private test Worker bundle uploaded successfully."
+          npx --yes wrangler@4 deploy --config wrangler.jsonc
+          echo "Private test Worker deployed with workers.dev and preview URLs disabled."
