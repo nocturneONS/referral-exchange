@@ -49,7 +49,22 @@ Do not deploy or expose the Marketplace API until all of these are complete:
 5. Verify real Neon-issued JWTs server-side and run database integration tests.
 6. Obtain separate explicit approval before deploying a publicly reachable API.
 
-The intended CLI for a new Cloudflare project is Cloudflare's `cf` CLI.
-Do not add a Wrangler configuration to this repository. Generate the final
-Cloudflare config with the installed `cf` CLI once the isolated Hyperdrive ID
-exists; never guess or copy an ID from another project.
+The private test deployment is performed only by a manually dispatched GitHub
+Actions run. It generates an ephemeral Wrangler configuration for the single
+Worker named above and uses Cloudflare's Workers bundler with
+`nodejs_compat`. The configuration explicitly keeps `workers_dev` and
+`preview_urls` disabled. Normal pushes build a diagnostic bundle but do not
+deploy. The deploy step requires the repository Actions secret
+`CLOUDFLARE_API_TOKEN`; never put that token in source control or chat.
+
+The runtime database grants are tracked in
+`migrations/007_marketplace_runtime_grants.sql`. They are assigned to the
+NOLOGIN `referral_exchange_marketplace_runtime` group inherited by the
+dedicated test login. The runtime cannot delete records, mutate the append-only
+event ledger, or modify evidence-source registries. Keep the Worker private;
+a separate explicit approval is required before adding any public URL, route,
+or custom domain.
+
+The esbuild artifact produced on ordinary pushes is a diagnostic bundle only;
+the actual deploy uses Wrangler's Cloudflare-aware bundler so Node compatibility
+modules are handled correctly.
