@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { authClient, verifySessionToken, callMarketplaceMeExchanges } from "./auth.js";
+import { authClient, verifySessionToken, callMarketplaceMeExchanges, callMarketplaceEncryptReferral } from "./auth.js";
 import "./style.css";
 
 function App() {
@@ -12,7 +12,7 @@ function App() {
   const [pendingVerification, setPendingVerification] = useState(false);
   const [session, setSession] = useState(null);
   const [tokenInfo, setTokenInfo] = useState(null);
-  const [apiResult, setApiResult] = useState(null);
+  const [apiResult, setApiResult] = useState(null);\n  const [referralUrl, setReferralUrl] = useState("https://example.com/ref/demo-campaign");\n  const [referralCode, setReferralCode] = useState("DEMO-REF-2026");\n  const [encryptionResult, setEncryptionResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -94,7 +94,7 @@ function App() {
     });
   }
 
-  function signOut() {
+  function testReferralEncryption() {\n    return run(async () => {\n      const result = await callMarketplaceEncryptReferral({ referralUrl: referralUrl.trim(), referralCode: referralCode.trim() });\n      setEncryptionResult(result);\n      if (result.ok) setMessage("Worker zaszyfrował dane testowe. Panel pokazuje wyłącznie metadane ciphertextu — nie jego treść.");\n      else setError(`Worker odrzucił szyfrowanie (HTTP ${result.status}).`);\n    });\n  }\n\n  function signOut() {
     return run(async () => {
       const result = await authClient.signOut();
       if (result.error) throw new Error(result.error.message || "Wylogowanie nie powiodło się.");
@@ -170,6 +170,25 @@ function App() {
         <div className="panel-head"><div><p className="eyebrow">03 / WORKER AUTHENTICATION</p><h2>Test chronionego API</h2></div><span className={apiResult?.ok ? "status good" : "status"}>{apiResult ? `HTTP ${apiResult.status}` : "WAITING"}</span></div>
         <p className="helper">Przycisk „Test API z JWT” pobiera krótkotrwały token bezpośrednio z Neon SDK i wywołuje GET /v1/me/exchanges. Token jest używany wyłącznie w nagłówku żądania — nie jest wyświetlany, logowany ani wysyłany do ChatGPT.</p>
         {apiResult && <dl className="claims"><div><dt>HTTP status</dt><dd>{apiResult.status}</dd></div><div><dt>Wynik</dt><dd>{apiResult.ok ? "Uwierzytelnienie zaakceptowane" : "Żądanie odrzucone"}</dd></div><div><dt>Odpowiedź API</dt><dd><pre>{JSON.stringify(apiResult.body, null, 2)}</pre></dd></div></dl>}
+      </section>
+
+      <section className="panel">
+        <div className="panel-head"><div><p className="eyebrow">04 / REFERRAL ENCRYPTION</p><h2>Test szyfrowania referralów</h2></div><span className={encryptionResult?.ok ? "status good" : "status"}>{encryptionResult ? `HTTP ${encryptionResult.status}` : "WAITING"}</span></div>
+        <p className="helper">Użyj syntetycznych danych testowych. Przeglądarka pobierze krótkotrwały JWT z Neon SDK i wyśle dane bezpośrednio do Workera. Wynik nie ujawni plaintextu ani pełnego ciphertextu.</p>
+        <div className="encryption-form">
+          <label>Przykładowy URL referralowy<input type="url" value={referralUrl} onChange={(e) => setReferralUrl(e.target.value)} maxLength="4096" placeholder="https://example.com/ref/demo" /></label>
+          <label>Przykładowy kod referralowy<input value={referralCode} onChange={(e) => setReferralCode(e.target.value)} maxLength="512" placeholder="DEMO-REF-2026" /></label>
+          <button disabled={busy || (!referralUrl.trim() && !referralCode.trim())} onClick={testReferralEncryption}>{busy ? "Szyfruję…" : "Testuj szyfrowanie"}</button>
+        </div>
+        {encryptionResult && <dl className="claims">
+          <div><dt>HTTP status</dt><dd>{encryptionResult.status}</dd></div>
+          <div><dt>Wynik</dt><dd>{encryptionResult.ok ? "Szyfrowanie zakończone" : "Żądanie odrzucone"}</dd></div>
+          {encryptionResult.ok && <>
+            <div><dt>encryptionKeyRef</dt><dd>{encryptionResult.encryptionKeyRef || "—"}</dd></div>
+            <div><dt>URL ciphertext</dt><dd>{encryptionResult.referralUrlCiphertextPresent ? `Obecny · ${encryptionResult.referralUrlCiphertextLength} znaków` : "Brak"}</dd></div>
+            <div><dt>Code ciphertext</dt><dd>{encryptionResult.referralCodeCiphertextPresent ? `Obecny · ${encryptionResult.referralCodeCiphertextLength} znaków` : "Brak"}</dd></div>
+          </>}
+        </dl>}
       </section>
 
       <footer><span>Referral Exchange · Test-only utility</span><span>Brak publicznego API marketplace</span></footer>
