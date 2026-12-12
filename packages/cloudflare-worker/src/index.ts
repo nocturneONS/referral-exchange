@@ -4,6 +4,7 @@ import type { PgClient, PgPool } from "../../simulation-engine/src/postgres-even
 import { createMarketplaceApiHandler } from "../../simulation-engine/src/marketplace-http-api.js";
 import { createNeonBetterAuthAuthenticator } from "../../simulation-engine/src/neon-better-authenticator.js";
 import { PostgresMarketplaceService } from "../../simulation-engine/src/postgres-marketplace-service.js";
+import { encryptReferralSecrets } from "./referral-encryption.js";
 
 interface HyperdriveBinding {
   connectionString: string;
@@ -14,6 +15,7 @@ export interface ReferralExchangeWorkerEnv {
   NEON_AUTH_BASE_URL: string;
   NEON_AUTH_JWKS_URL: string;
   MARKETPLACE_PLATFORM_SOURCE_ID: string;
+  REFERRAL_EXCHANGE_ENCRYPTION_KEY?: CryptoKey;
 }
 
 const ALLOWED_BROWSER_ORIGIN = "https://nocturneons.github.io";
@@ -135,6 +137,10 @@ export default {
       const handler = createMarketplaceApiHandler({
         service,
         authenticator: createAuthenticator(env),
+        encryptReferral: (input) => {
+          if (!env.REFERRAL_EXCHANGE_ENCRYPTION_KEY) throw new Error("Encryption key binding is unavailable");
+          return encryptReferralSecrets(env.REFERRAL_EXCHANGE_ENCRYPTION_KEY, input);
+        },
       });
       return withCors(await handler(request), origin);
     } catch {
