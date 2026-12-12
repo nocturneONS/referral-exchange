@@ -58,3 +58,29 @@ export async function verifySessionToken() {
     token = null;
   }
 }
+
+
+const MARKETPLACE_API_URL = "https://referral-exchange-api-test.psz3ola4.workers.dev";
+
+export async function callMarketplaceMeExchanges() {
+  let token;
+  try {
+    token = await neonAuth.getJWTToken();
+    if (!token || typeof token !== "string") {
+      throw new Error("Neon SDK nie zwrócił prawidłowego JWT.");
+    }
+    const response = await fetch(`${MARKETPLACE_API_URL}/v1/me/exchanges`, {
+      method: "GET",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/json" },
+      cache: "no-store",
+    });
+    let body;
+    try { body = await response.json(); }
+    catch { body = { error: "API zwróciło nieprawidłową odpowiedź JSON" }; }
+    return { status: response.status, ok: response.ok, body };
+  } catch (error) {
+    throw new Error(error?.message || "Nie udało się wykonać testu API.");
+  } finally {
+    token = null;
+  }
+}
