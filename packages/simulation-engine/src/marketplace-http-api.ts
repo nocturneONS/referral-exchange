@@ -26,6 +26,9 @@ export interface MarketplaceApiOptions {
   service: MarketplaceCommands;
   authenticator: MarketplaceAuthenticator;
   maxBodyBytes?: number;
+  encryptReferral?: (input: { referralUrl?: string; referralCode?: string }) => Promise<{
+    referralUrlCiphertext?: string; referralCodeCiphertext?: string; encryptionKeyRef: string;
+  }>;
 }
 
 class HttpError extends Error {
@@ -192,6 +195,33 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         const exchanges = await options.service.listMyExchanges({ accountId, limit, offset });
         return json(200, { data: { exchanges } });
       }
+      if (request.method === "POST" && path === "/v1/me/encrypt-referral") {
+        const authHeader = request.headers.get("authorization");
+        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        try { await options.authenticator.verifyAuthorizationHeader(authHeader); }
+        catch { throw new HttpError(401, "Authentication failed"); }
+        if (!options.encryptReferral) throw new HttpError(503, "Referral encryption is not configured");
+        const body = await readJson(request, maxBodyBytes);
+        assertOnlyKeys(body, ["referralUrl", "referralCode"]);
+        const referralUrl = optionalString(body, "referralUrl", 4096);
+        const referralCode = optionalString(body, "referralCode", 512);
+        if (!referralUrl?.trim() && !referralCode?.trim()) throw new HttpError(400, "At least one referral secret is required");
+        if (referralUrl !== undefined) {
+          let parsed: URL;
+          try { parsed = new URL(referralUrl); } catch { throw new HttpError(400, "referralUrl must be a valid HTTPS URL"); }
+          if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new HttpError(400, "referralUrl must be a credential-free HTTPS URL");
+        }
+        try {
+          const encrypted = await options.encryptReferral({
+            ...(referralUrl !== undefined ? { referralUrl } : {}),
+            ...(referralCode !== undefined ? { referralCode } : {}),
+          });
+          return json(200, { data: encrypted });
+        } catch {
+          throw new HttpError(503, "Referral encryption is temporarily unavailable");
+        }
+      }
+
       const isOfferPatch = request.method === "PATCH" && /^\/v1\/offers\/[0-9a-f-]{36}$/i.test(path);
       if (request.method !== "POST" && !isOfferPatch) return json(405, { error: "Method not allowed" });
       const authHeader = request.headers.get("authorization");
