@@ -57,6 +57,47 @@ function request(path: string, body: unknown = {}, headers: Record<string, strin
 }
 
 describe("marketplace HTTP command API", () => {
+  it("reveals referral data only to the authenticated requester after acceptance", async () => {
+    const { handler, service } = setup();
+    service.getReferralForExchange = vi.fn().mockResolvedValue({
+      referralUrlCiphertext: Buffer.from("encrypted-url"),
+      encryptionKeyRef: "cloudflare-worker-aes-gcm:v1",
+    });
+    const decryptReferral = vi.fn().mockResolvedValue({ referralUrl: "https://example.com/ref/private" });
+    const securedHandler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator: { verifyAuthorizationHeader: vi.fn().mockResolvedValue(identity) },
+      decryptReferral,
+    });
+    const response = await securedHandler(new Request(`https://marketplace.test/v1/me/exchanges/${exchangeId}/referral`, {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { referralUrl: "https://example.com/ref/private" } });
+    expect(service.provisionAccount).toHaveBeenCalledWith({
+      authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
+      handle: identity.handle, displayName: identity.displayName,
+    });
+    expect(service.getReferralForExchange).toHaveBeenCalledWith({ accountId, exchangeId });
+    expect(decryptReferral).toHaveBeenCalledOnce();
+  });
+
+  it("does not reveal referral data when the exchange is not eligible", async () => {
+    const { service } = setup();
+    service.getReferralForExchange = vi.fn().mockResolvedValue(null);
+    const decryptReferral = vi.fn();
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator: { verifyAuthorizationHeader: vi.fn().mockResolvedValue(identity) },
+      decryptReferral,
+    });
+    const response = await handler(new Request(`https://marketplace.test/v1/me/exchanges/${exchangeId}/referral`, {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(404);
+    expect(decryptReferral).not.toHaveBeenCalled();
+  });
+
   it("encrypts referral secrets only for an authenticated HTTPS request", async () => {
     const { handler, authenticator } = setup();
     const response = await handler(request("/v1/me/encrypt-referral", {
