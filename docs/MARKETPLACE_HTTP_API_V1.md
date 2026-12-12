@@ -61,8 +61,10 @@ while exchange history is scoped to the verified account.
 | `POST /v1/exchanges/:exchangeId/dispute` | Participant disputes an in-progress/completed exchange | `{}` |
 
 Ciphertext fields must contain canonical base64 encoding of non-empty ciphertext bytes.
-The application encryption layer and KMS/envelope-encryption integration remain outside this
-handler; the API does not encrypt plaintext on behalf of callers. A referral offer with
+The Worker exposes an authenticated encryption endpoint and holds the AES-GCM key as a
+non-exportable secret binding. Encryption uses a random 96-bit IV and field-specific
+additional authenticated data. The key is not returned to clients. Key rotation and
+envelope-encryption/KMS integration remain future hardening work. A referral offer with
 encrypted referral data is required before it can be published.
 
 ## Response and error behavior
