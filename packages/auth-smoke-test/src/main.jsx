@@ -16,7 +16,11 @@ function App() {
   const [referralUrl, setReferralUrl] = useState("https://example.com/ref/demo-campaign");
   const [referralCode, setReferralCode] = useState("DEMO-REF-2026");
   const [encryptionResult, setEncryptionResult] = useState(null);
-  const [storageResult, setStorageResult] = useState(null);\n  const [offerId, setOfferId] = useState("");\n  const [exchangeId, setExchangeId] = useState("");\n  const [marketplaceResult, setMarketplaceResult] = useState(null);\n  const [referralResult, setReferralResult] = useState(null);
+  const [storageResult, setStorageResult] = useState(null);
+  const [offerId, setOfferId] = useState("");
+  const [exchangeId, setExchangeId] = useState("");
+  const [marketplaceResult, setMarketplaceResult] = useState(null);
+  const [referralResult, setReferralResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
