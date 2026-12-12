@@ -197,7 +197,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       }
       if (request.method === "POST" && path === "/v1/me/encrypt-referral") {
         const authHeader = request.headers.get("authorization");
-        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
         try { await options.authenticator.verifyAuthorizationHeader(authHeader); }
         catch { throw new HttpError(401, "Authentication failed"); }
         if (!options.encryptReferral) throw new HttpError(503, "Referral encryption is not configured");
