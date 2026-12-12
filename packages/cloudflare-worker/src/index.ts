@@ -4,7 +4,7 @@ import type { PgClient, PgPool } from "../../simulation-engine/src/postgres-even
 import { createMarketplaceApiHandler } from "../../simulation-engine/src/marketplace-http-api.js";
 import { createNeonBetterAuthAuthenticator } from "../../simulation-engine/src/neon-better-authenticator.js";
 import { PostgresMarketplaceService } from "../../simulation-engine/src/postgres-marketplace-service.js";
-import { encryptReferralSecrets } from "./referral-encryption.js";
+import { decryptReferralSecrets, encryptReferralSecrets } from "./referral-encryption.js";
 
 interface HyperdriveBinding {
   connectionString: string;
@@ -140,6 +140,10 @@ export default {
         encryptReferral: (input) => {
           if (!env.REFERRAL_EXCHANGE_ENCRYPTION_KEY) throw new Error("Encryption key binding is unavailable");
           return encryptReferralSecrets(env.REFERRAL_EXCHANGE_ENCRYPTION_KEY, input);
+        },
+        decryptReferral: (input) => {
+          if (!env.REFERRAL_EXCHANGE_ENCRYPTION_KEY) throw new Error("Encryption key binding is unavailable");
+          return decryptReferralSecrets(env.REFERRAL_EXCHANGE_ENCRYPTION_KEY, input);
         },
       });
       return withCors(await handler(request), origin);
