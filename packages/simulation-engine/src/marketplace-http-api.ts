@@ -15,6 +15,7 @@ type MarketplaceCommands = Pick<
   | "updateOffer"
   | "listActiveOffers"
   | "listMyExchanges"
+  | "getReferralForExchange"
   | "requestExchange"
   | "acceptExchange"
   | "startExchange"
@@ -29,6 +30,11 @@ export interface MarketplaceApiOptions {
   encryptReferral?: (input: { referralUrl?: string; referralCode?: string }) => Promise<{
     referralUrlCiphertext?: string; referralCodeCiphertext?: string; encryptionKeyRef: string;
   }>;
+  decryptReferral?: (input: {
+    referralUrlCiphertext?: Buffer;
+    referralCodeCiphertext?: Buffer;
+    encryptionKeyRef: string;
+  }) => Promise<{ referralUrl?: string; referralCode?: string }>;
 }
 
 class HttpError extends Error {
