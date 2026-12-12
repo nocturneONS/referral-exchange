@@ -188,3 +188,44 @@ export async function callMarketplaceCreateEncryptedTestOffer({ referralUrl, ref
     token = null;
   }
 }
+
+// Marketplace E2E helpers. JWTs remain in-memory and are never returned to the UI.
+async function marketplaceRequest(path, { method = "GET", body, authenticated = true } = {}) {
+  let token;
+  try {
+    const headers = { Accept: "application/json" };
+    if (authenticated) {
+      token = await neonAuth.getJWTToken();
+      if (!token || typeof token !== "string") throw new Error("Neon SDK nie zwrócił prawidłowego JWT.");
+      headers.Authorization = `Bearer ${token}`;
+    }
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (method !== "GET" && method !== "OPTIONS") headers["Idempotency-Key"] = `e2e-${crypto.randomUUID()}`;
+    const response = await fetch(`${MARKETPLACE_API_URL}${path}`, {
+      method, headers, ...(body !== undefined ? { body: JSON.stringify(body) } : {}), cache: "no-store",
+    });
+    let payload;
+    try { payload = await response.json(); } catch { payload = { error: "Nieprawidłowa odpowiedź JSON" }; }
+    return { status: response.status, ok: response.ok, body: payload };
+  } catch (error) {
+    throw new Error(error?.message || "Nie udało się wykonać operacji marketplace.");
+  } finally {
+    token = null;
+  }
+}
+
+export async function callMarketplaceListOffers() {
+  return marketplaceRequest("/v1/offers?limit=20&offset=0", { authenticated: false });
+}
+export async function callMarketplacePublishOffer(offerId) {
+  return marketplaceRequest(`/v1/offers/${encodeURIComponent(offerId)}/publish`, { method: "POST", body: {} });
+}
+export async function callMarketplaceRequestExchange(offerId) {
+  return marketplaceRequest(`/v1/offers/${encodeURIComponent(offerId)}/exchanges`, { method: "POST", body: {} });
+}
+export async function callMarketplaceAcceptExchange(exchangeId) {
+  return marketplaceRequest(`/v1/exchanges/${encodeURIComponent(exchangeId)}/accept`, { method: "POST", body: {} });
+}
+export async function callMarketplaceGetReferral(exchangeId) {
+  return marketplaceRequest(`/v1/me/exchanges/${encodeURIComponent(exchangeId)}/referral`);
+}
