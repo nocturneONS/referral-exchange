@@ -34,6 +34,11 @@ function setup() {
   const handler = createMarketplaceApiHandler({
     service: service as unknown as PostgresMarketplaceService,
     authenticator,
+    encryptReferral: vi.fn().mockImplementation(async (input: { referralUrl?: string; referralCode?: string }) => ({
+      ...(input.referralUrl ? { referralUrlCiphertext: "ZW5jcnlwdGVkLXVybA==" } : {}),
+      ...(input.referralCode ? { referralCodeCiphertext: "ZW5jcnlwdGVkLWNvZGU=" } : {}),
+      encryptionKeyRef: "cloudflare-worker-aes-gcm:v1",
+    })),
   });
   return { handler, service, authenticator };
 }
@@ -52,6 +57,30 @@ function request(path: string, body: unknown = {}, headers: Record<string, strin
 }
 
 describe("marketplace HTTP command API", () => {
+  it("encrypts referral secrets only for an authenticated HTTPS request", async () => {
+    const { handler, authenticator } = setup();
+    const response = await handler(request("/v1/me/encrypt-referral", {
+      referralUrl: "https://example.com/ref/abc",
+      referralCode: "ABC123",
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: {
+      referralUrlCiphertext: "ZW5jcnlwdGVkLXVybA==",
+      referralCodeCiphertext: "ZW5jcnlwdGVkLWNvZGU=",
+      encryptionKeyRef: "cloudflare-worker-aes-gcm:v1",
+    } });
+    expect(authenticator.verifyAuthorizationHeader).toHaveBeenCalledOnce();
+  });
+
+  it("rejects referral encryption without authentication and rejects non-HTTPS URLs", async () => {
+    const { handler, authenticator } = setup();
+    authenticator.verifyAuthorizationHeader.mockRejectedValueOnce(new Error("invalid token"));
+    const unauthenticated = await handler(request("/v1/me/encrypt-referral", { referralCode: "ABC123" }));
+    expect(unauthenticated.status).toBe(401);
+    const invalidUrl = await handler(request("/v1/me/encrypt-referral", { referralUrl: "http://example.com/ref" }));
+    expect(invalidUrl.status).toBe(400);
+  });
+
   it("serves public offer discovery without exposing referral ciphertext", async () => {
     const { handler, service } = setup();
     const response = await handler(new Request("https://marketplace.test/v1/offers?limit=10&offset=0"));
