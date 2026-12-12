@@ -20,3 +20,8 @@ button{border:1px solid #83c6a4;background:#9bd8b8;color:#102017;font-weight:700
 .claims{display:grid;grid-template-columns:1fr 1fr;gap:0 20px;margin:16px 0 0}.claims div{padding:11px 0;border-top:1px solid #2e3946;min-width:0}.claims dt{font:10px "DM Mono";color:#8ea0b0;margin-bottom:6px}.claims dd{font-size:12px;color:#e0e7ed;margin:0;overflow-wrap:anywhere}
 footer{display:flex;justify-content:space-between;gap:12px;color:#687888;font:10px "DM Mono";padding:18px 2px}
 @media(max-width:600px){.shell{width:min(100% - 28px,900px);padding-top:18px}.intro{padding-top:42px}.notice{display:grid;gap:4px}.panel{padding:18px}.session{align-items:flex-start;flex-direction:column}.claims{grid-template-columns:1fr}footer{flex-direction:column}.env{font-size:8px}}
+
+.encryption-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:end;margin:16px 0}
+.encryption-form button{grid-column:1/-1;justify-self:start}
+.claims pre{white-space:pre-wrap;overflow-wrap:anywhere;font:11px "DM Mono";color:#cbd6df}
+@media(max-width:600px){.encryption-form{grid-template-columns:1fr}.encryption-form button{grid-column:auto;justify-self:stretch}}
