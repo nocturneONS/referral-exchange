@@ -55,10 +55,9 @@ describe("Cloudflare referral envelope encryption", () => {
       referralUrl: "https://example.com/ref/private",
       referralCode: "PRIVATE-CODE",
     });
-    const swapped = await decryptReferralSecrets(key, {
+    await expect(decryptReferralSecrets(key, {
       referralUrlCiphertext: Uint8Array.from(atob(encrypted.referralCodeCiphertext!), c => c.charCodeAt(0)),
       encryptionKeyRef: encrypted.encryptionKeyRef,
-    });
-    await expect(swapped).rejects.toThrow();
+    })).rejects.toThrow();
   });
 });
