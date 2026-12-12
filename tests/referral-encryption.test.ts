@@ -39,3 +39,26 @@ describe("Cloudflare referral envelope encryption", () => {
     expect(a.referralCodeCiphertext).not.toBe(b.referralCodeCiphertext);
   });
 });
+
+
+  it("decrypts AES-GCM referral values with field-bound AAD", async () => {
+    const key = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    const encrypted = await encryptReferralSecrets(key, {
+      referralUrl: "https://example.com/ref/private",
+      referralCode: "PRIVATE-CODE",
+    });
+    const decrypted = await decryptReferralSecrets(key, {
+      referralUrlCiphertext: Uint8Array.from(atob(encrypted.referralUrlCiphertext!), c => c.charCodeAt(0)),
+      referralCodeCiphertext: Uint8Array.from(atob(encrypted.referralCodeCiphertext!), c => c.charCodeAt(0)),
+      encryptionKeyRef: encrypted.encryptionKeyRef,
+    });
+    expect(decrypted).toEqual({
+      referralUrl: "https://example.com/ref/private",
+      referralCode: "PRIVATE-CODE",
+    });
+    const swapped = await decryptReferralSecrets(key, {
+      referralUrlCiphertext: Uint8Array.from(atob(encrypted.referralCodeCiphertext!), c => c.charCodeAt(0)),
+      encryptionKeyRef: encrypted.encryptionKeyRef,
+    });
+    await expect(swapped).rejects.toThrow();
+  });
