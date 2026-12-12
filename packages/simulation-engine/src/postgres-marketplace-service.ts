@@ -544,6 +544,47 @@ export class PostgresMarketplaceService {
     } finally { client.release(); }
   }
 
+  /**
+   * Returns encrypted referral material only to the exchange requester after the owner
+   * accepted the request. Cancelled, disputed, requested and unauthorized exchanges
+   * intentionally share the same null result.
+   */
+  async getReferralForExchange(input: { accountId: string; exchangeId: string }): Promise<{
+    referralUrlCiphertext?: Buffer;
+    referralCodeCiphertext?: Buffer;
+    encryptionKeyRef: string;
+  } | null> {
+    uuid(input.accountId, "accountId");
+    uuid(input.exchangeId, "exchangeId");
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{
+        referral_url_ciphertext: Buffer | null;
+        referral_code_ciphertext: Buffer | null;
+        encryption_key_ref: string | null;
+      }>(
+        `SELECT o.referral_url_ciphertext, o.referral_code_ciphertext, o.encryption_key_ref
+         FROM exchanges e
+         JOIN referral_offers o ON o.offer_id = e.offer_id
+         JOIN accounts requester ON requester.account_id = e.requester_account_id
+           AND requester.account_status = 'active'
+         WHERE e.exchange_id = $1::uuid
+           AND e.requester_account_id = $2::uuid
+           AND e.exchange_status IN ('accepted', 'in_progress', 'completed')
+           AND (o.referral_url_ciphertext IS NOT NULL OR o.referral_code_ciphertext IS NOT NULL)
+         LIMIT 1`,
+        [input.exchangeId, input.accountId],
+      );
+      const row = result.rows[0];
+      if (!row || !row.encryption_key_ref) return null;
+      return {
+        ...(row.referral_url_ciphertext ? { referralUrlCiphertext: Buffer.from(row.referral_url_ciphertext) } : {}),
+        ...(row.referral_code_ciphertext ? { referralCodeCiphertext: Buffer.from(row.referral_code_ciphertext) } : {}),
+        encryptionKeyRef: row.encryption_key_ref,
+      };
+    } finally { client.release(); }
+  }
+
   async verifyProviderAttribution(input: VerifyProviderAttributionInput): Promise<string> {
     uuid(input.entityId, "exchangeId");
     uuid(input.evidenceEventId, "evidenceEventId");
