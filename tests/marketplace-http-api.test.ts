@@ -1,0 +1,333 @@
+import { describe, expect, it, vi } from "vitest";
+import { createMarketplaceApiHandler } from "../packages/simulation-engine/src/marketplace-http-api.js";
+import type { PostgresMarketplaceService } from "../packages/simulation-engine/src/postgres-marketplace-service.js";
+
+const accountId = "11111111-1111-4111-8111-111111111111";
+const offerId = "22222222-2222-4222-8222-222222222222";
+const exchangeId = "33333333-3333-4333-8333-333333333333";
+const identity = {
+  authProvider: "test-issuer",
+  subjectId: "verified-subject-123",
+  handle: "trusted_handle",
+  displayName: "Verified Profile",
+};
+
+function setup() {
+  const service = {
+    provisionAccount: vi.fn().mockResolvedValue(accountId),
+    createOffer: vi.fn().mockResolvedValue(offerId),
+    publishOffer: vi.fn().mockResolvedValue(offerId),
+    pauseOffer: vi.fn().mockResolvedValue(offerId),
+    closeOffer: vi.fn().mockResolvedValue(offerId),
+    updateOffer: vi.fn().mockResolvedValue(offerId),
+    listActiveOffers: vi.fn().mockResolvedValue([{ offerId, title: "Hosting referral" }]),
+    listMyExchanges: vi.fn().mockResolvedValue([{ exchangeId, exchangeStatus: "requested" }]),
+    getReferralForExchange: vi.fn().mockResolvedValue(null),
+    requestExchange: vi.fn().mockResolvedValue(exchangeId),
+    acceptExchange: vi.fn().mockResolvedValue(exchangeId),
+    startExchange: vi.fn().mockResolvedValue(exchangeId),
+    cancelExchange: vi.fn().mockResolvedValue(exchangeId),
+    disputeExchange: vi.fn().mockResolvedValue(exchangeId),
+  };
+  const authenticator = {
+    verifyAuthorizationHeader: vi.fn().mockResolvedValue(identity),
+  };
+  const handler = createMarketplaceApiHandler({
+    service: service as unknown as PostgresMarketplaceService,
+    authenticator,
+    encryptReferral: vi.fn().mockImplementation(async (input: { referralUrl?: string; referralCode?: string }) => ({
+      ...(input.referralUrl ? { referralUrlCiphertext: "ZW5jcnlwdGVkLXVybA==" } : {}),
+      ...(input.referralCode ? { referralCodeCiphertext: "ZW5jcnlwdGVkLWNvZGU=" } : {}),
+      encryptionKeyRef: "cloudflare-worker-aes-gcm:v1",
+    })),
+  });
+  return { handler, service, authenticator };
+}
+
+function request(path: string, body: unknown = {}, headers: Record<string, string> = {}) {
+  return new Request("https://marketplace.test" + path, {
+    method: "POST",
+    headers: {
+      authorization: "Bearer signed-token",
+      "content-type": "application/json",
+      "idempotency-key": "test-command-0001",
+      ...headers,
+    },
+    body: JSON.stringify(body),
+  });
+}
+
+describe("marketplace HTTP command API", () => {
+  it("reveals referral data only to the authenticated requester after acceptance", async () => {
+    const { handler, service } = setup();
+    service.getReferralForExchange = vi.fn().mockResolvedValue({
+      referralUrlCiphertext: Buffer.from("encrypted-url"),
+      encryptionKeyRef: "cloudflare-worker-aes-gcm:v1",
+    });
+    const decryptReferral = vi.fn().mockResolvedValue({ referralUrl: "https://example.com/ref/private" });
+    const securedHandler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator: { verifyAuthorizationHeader: vi.fn().mockResolvedValue(identity) },
+      decryptReferral,
+    });
+    const response = await securedHandler(new Request(`https://marketplace.test/v1/me/exchanges/${exchangeId}/referral`, {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { referralUrl: "https://example.com/ref/private" } });
+    expect(service.provisionAccount).toHaveBeenCalledWith({
+      authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
+      handle: identity.handle, displayName: identity.displayName,
+    });
+    expect(service.getReferralForExchange).toHaveBeenCalledWith({ accountId, exchangeId });
+    expect(decryptReferral).toHaveBeenCalledOnce();
+  });
+
+  it("does not reveal referral data when the exchange is not eligible", async () => {
+    const { service } = setup();
+    service.getReferralForExchange = vi.fn().mockResolvedValue(null);
+    const decryptReferral = vi.fn();
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator: { verifyAuthorizationHeader: vi.fn().mockResolvedValue(identity) },
+      decryptReferral,
+    });
+    const response = await handler(new Request(`https://marketplace.test/v1/me/exchanges/${exchangeId}/referral`, {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(404);
+    expect(decryptReferral).not.toHaveBeenCalled();
+  });
+
+  it("encrypts referral secrets only for an authenticated HTTPS request", async () => {
+    const { handler, authenticator } = setup();
+    const response = await handler(request("/v1/me/encrypt-referral", {
+      referralUrl: "https://example.com/ref/abc",
+      referralCode: "ABC123",
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: {
+      referralUrlCiphertext: "ZW5jcnlwdGVkLXVybA==",
+      referralCodeCiphertext: "ZW5jcnlwdGVkLWNvZGU=",
+      encryptionKeyRef: "cloudflare-worker-aes-gcm:v1",
+    } });
+    expect(authenticator.verifyAuthorizationHeader).toHaveBeenCalledOnce();
+  });
+
+  it("rejects referral encryption without authentication and rejects non-HTTPS URLs", async () => {
+    const { handler, authenticator } = setup();
+    authenticator.verifyAuthorizationHeader.mockRejectedValueOnce(new Error("invalid token"));
+    const unauthenticated = await handler(request("/v1/me/encrypt-referral", { referralCode: "ABC123" }));
+    expect(unauthenticated.status).toBe(401);
+    const invalidUrl = await handler(request("/v1/me/encrypt-referral", { referralUrl: "http://example.com/ref" }));
+    expect(invalidUrl.status).toBe(400);
+  });
+
+  it("serves public offer discovery without exposing referral ciphertext", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/offers?limit=10&offset=0"));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { offers: [{ offerId, title: "Hosting referral" }] } });
+    expect(service.listActiveOffers).toHaveBeenCalledWith({ limit: 10, offset: 0 });
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+    const invalidPage = await handler(new Request("https://marketplace.test/v1/offers?limit=500"));
+    expect(invalidPage.status).toBe(400);
+    expect(service.listActiveOffers).toHaveBeenCalledTimes(1);
+  });
+
+  it("serves only the authenticated account's exchanges", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/me/exchanges?limit=5", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(200);
+    expect(service.listMyExchanges).toHaveBeenCalledWith({ accountId, limit: 5, offset: 0 });
+    expect(service.provisionAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects invalid private-history pagination before provisioning an account", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/me/exchanges?limit=51", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(400);
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+    expect(service.listMyExchanges).not.toHaveBeenCalled();
+  });
+
+  it("provisions from verified server-side identity and creates an offer using ciphertext only", async () => {
+    const { handler, service } = setup();
+    const response = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Hosting referral",
+      referralUrlCiphertext: Buffer.from("encrypted-secret").toString("base64"),
+      encryptionKeyRef: "kms://test/key-v1",
+    }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toEqual({ data: { offerId } });
+    expect(service.provisionAccount).toHaveBeenCalledWith({
+      authProvider: identity.authProvider,
+      verifiedSubjectId: identity.subjectId,
+      handle: identity.handle,
+      displayName: identity.displayName,
+    });
+    expect(service.createOffer).toHaveBeenCalledWith(expect.objectContaining({
+      actorAccountId: accountId,
+      idempotencyKey: "test-command-0001",
+      referralUrlCiphertext: Buffer.from("encrypted-secret"),
+      encryptionKeyRef: "kms://test/key-v1",
+    }));
+    const spoofedIdentity = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Spoofed identity",
+      accountId: "99999999-9999-4999-8999-999999999999",
+      authProvider: "attacker-controlled",
+    }, { "idempotency-key": "test-command-0003" }));
+    expect(spoofedIdentity.status).toBe(400);
+    expect(service.provisionAccount).toHaveBeenCalledTimes(1);
+  });
+
+  it("accepts a different provider adapter without changing Marketplace API code", async () => {
+    const service = {
+      provisionAccount: vi.fn().mockResolvedValue(accountId),
+      createOffer: vi.fn().mockResolvedValue(offerId),
+      publishOffer: vi.fn().mockResolvedValue(offerId),
+      pauseOffer: vi.fn().mockResolvedValue(offerId),
+      closeOffer: vi.fn().mockResolvedValue(offerId),
+      updateOffer: vi.fn().mockResolvedValue(offerId),
+      listActiveOffers: vi.fn().mockResolvedValue([]),
+      listMyExchanges: vi.fn().mockResolvedValue([]),
+      requestExchange: vi.fn().mockResolvedValue(exchangeId),
+      acceptExchange: vi.fn().mockResolvedValue(exchangeId),
+      startExchange: vi.fn().mockResolvedValue(exchangeId),
+      cancelExchange: vi.fn().mockResolvedValue(exchangeId),
+      disputeExchange: vi.fn().mockResolvedValue(exchangeId),
+    };
+    const externalIdentity = {
+      authProvider: "example-oidc:https://identity.example",
+      subjectId: "provider-subject-987",
+      handle: "external_member",
+      displayName: "External Member",
+    };
+    const authenticator = {
+      verifyAuthorizationHeader: vi.fn().mockResolvedValue(externalIdentity),
+    };
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator,
+    });
+    const response = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Provider-neutral test",
+    }));
+    expect(response.status).toBe(201);
+    expect(service.provisionAccount).toHaveBeenCalledWith({
+      authProvider: externalIdentity.authProvider,
+      verifiedSubjectId: externalIdentity.subjectId,
+      handle: externalIdentity.handle,
+      displayName: externalIdentity.displayName,
+    });
+  });
+
+  it("rejects requests without bearer authentication and does not provision an account", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/offers", {
+      method: "POST",
+      headers: { "content-type": "application/json", "idempotency-key": "test-command-0001" },
+      body: "{}",
+    }));
+    expect(response.status).toBe(401);
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid provider token without exposing provider details", async () => {
+    const { handler, service, authenticator } = setup();
+    authenticator.verifyAuthorizationHeader.mockRejectedValue(new Error("sensitive provider diagnostic"));
+    const response = await handler(request("/v1/offers", {}));
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "Authentication failed" });
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+  });
+
+  it("requires an idempotency key and valid JSON content type", async () => {
+    const { handler, service } = setup();
+    const noKey = await handler(request("/v1/offers", {}, { "idempotency-key": "" }));
+    expect(noKey.status).toBe(400);
+    const wrongType = await handler(new Request("https://marketplace.test/v1/offers", {
+      method: "POST",
+      headers: { authorization: "Bearer signed-token", "idempotency-key": "test-command-0002", "content-type": "text/plain" },
+      body: "{}",
+    }));
+    expect(wrongType.status).toBe(415);
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+  });
+
+  it("rejects plaintext referral secrets and malformed base64", async () => {
+    const { handler, service } = setup();
+    const response = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Unsafe plaintext",
+      referralUrl: "https://provider.example/ref/secret",
+      referralUrlCiphertext: "not-base64!",
+    }));
+    expect(response.status).toBe(400);
+    expect(service.createOffer).not.toHaveBeenCalled();
+    const plaintextOnly = await handler(request("/v1/offers", {
+      programId: "44444444-4444-4444-8444-444444444444",
+      title: "Plaintext must not be accepted",
+      referralUrl: "https://provider.example/ref/secret",
+    }));
+    expect(plaintextOnly.status).toBe(400);
+    expect(service.createOffer).not.toHaveBeenCalled();
+  });
+
+  it("routes offer publication and exchange lifecycle commands through the authenticated account", async () => {
+    const { handler, service } = setup();
+    expect((await handler(request(`/v1/offers/${offerId}/publish`))).status).toBe(200);
+    expect((await handler(request(`/v1/offers/${offerId}/exchanges`))).status).toBe(201);
+    expect((await handler(request(`/v1/exchanges/${exchangeId}/accept`))).status).toBe(200);
+    expect((await handler(request(`/v1/exchanges/${exchangeId}/start`))).status).toBe(200);
+    expect((await handler(request(`/v1/exchanges/${exchangeId}/cancel`))).status).toBe(200);
+    expect((await handler(request(`/v1/exchanges/${exchangeId}/dispute`))).status).toBe(200);
+    expect(service.publishOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
+    expect(service.acceptExchange).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: exchangeId });
+  });
+
+  it("allows an owner-scoped metadata PATCH with an idempotency key", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request(`https://marketplace.test/v1/offers/${offerId}`, {
+      method: "PATCH",
+      headers: {
+        authorization: "Bearer signed-token",
+        "content-type": "application/json",
+        "idempotency-key": "offer-edit-0001",
+      },
+      body: JSON.stringify({ title: "Updated referral", description: "" }),
+    }));
+    expect(response.status).toBe(200);
+    expect(service.updateOffer).toHaveBeenCalledWith({
+      actorAccountId: accountId, idempotencyKey: "offer-edit-0001",
+      entityId: offerId, title: "Updated referral", description: "",
+    });
+  });
+
+  it("routes owner pause and close commands through the authenticated account", async () => {
+    const { handler, service } = setup();
+    expect((await handler(request(`/v1/offers/${offerId}/pause`))).status).toBe(200);
+    expect((await handler(request(`/v1/offers/${offerId}/close`))).status).toBe(200);
+    expect(service.pauseOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
+    expect(service.closeOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
+  });
+
+  it("does not provision an account for unknown routes and hides internal service errors", async () => {
+    const { handler, service } = setup();
+    const missing = await handler(request("/v1/admin/anything"));
+    expect(missing.status).toBe(404);
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+
+    service.publishOffer.mockRejectedValue(new Error("postgres://secret-host/private-database"));
+    const failed = await handler(request(`/v1/offers/${offerId}/publish`));
+    expect(failed.status).toBe(409);
+    expect(await failed.text()).not.toContain("secret-host");
+  });
+});

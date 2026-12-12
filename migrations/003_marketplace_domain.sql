@@ -58,6 +58,8 @@ CREATE TABLE IF NOT EXISTS referral_offers (
   referral_url_ciphertext bytea,
   referral_code_ciphertext bytea,
   encryption_key_ref text,
+  has_referral_secret boolean GENERATED ALWAYS AS
+    (referral_url_ciphertext IS NOT NULL OR referral_code_ciphertext IS NOT NULL) STORED,
   offer_status text NOT NULL DEFAULT 'draft' CHECK (offer_status IN ('draft', 'active', 'paused', 'closed')),
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),

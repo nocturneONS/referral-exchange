@@ -4,7 +4,7 @@
 
 Migration `003_marketplace_domain.sql` defines the first relational marketplace model. It has been applied by the Neon integration CI job together with migrations 001 and 002. The integration suite currently verifies account/offer/exchange creation, ownership consistency, participant separation, duplicate open-request prevention, lifecycle timestamps, invalid transitions, and provider-attribution beneficiary matching.
 
-This is a schema foundation, not a deployed marketplace. There is no public API, end-user authentication integration, UI, payment processing, settlement, or live provider callback ingress.
+This is a schema foundation, not a deployed marketplace. A framework-neutral authenticated HTTP command handler and route tests now exist; there is no deployed public endpoint, real end-user identity-provider verifier, UI, payment processing, settlement, or live provider callback ingress. See [Marketplace HTTP API v1](MARKETPLACE_HTTP_API_V1.md).
 
 ## Core entities
 
@@ -50,7 +50,7 @@ The database stamps lifecycle timestamps when a transition is accepted. Invalid 
 
 ## Remaining implementation steps
 
-1. Integrate the provisioning method with a real authentication provider and ensure only verified server-side claims can call it; add application authorization roles.
+1. Integrate the HTTP handler with a real authentication provider and ensure only verified server-side claims can call it; add marketplace application authorization roles.
 2. Add offer edit/pause/close and encrypted-secret rotation services.
 3. Implement authenticated provider callback ingress, source secret management and replay-protected mapping to provider evidence events.
 4. Add outbox consumer, retry monitoring and dead-letter operations.

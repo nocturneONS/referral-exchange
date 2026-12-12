@@ -41,3 +41,9 @@ export * from "./hmac-authenticator.js";
 export * from "./postgres-evidence-nonce-store.js";
 export * from "./postgres-outbox-worker.js";
 export * from "./postgres-marketplace-service.js";
+
+export * from "./marketplace-authenticator.js";
+export * from "./marketplace-http-api.js";
+export * from "./provider-callback-http-api.js";
+
+export * from "./neon-better-authenticator.js";

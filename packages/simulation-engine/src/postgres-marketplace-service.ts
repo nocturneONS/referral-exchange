@@ -20,6 +20,16 @@ export interface CreateOfferInput {
   encryptionKeyRef?: string;
 }
 
+
+export interface UpdateOfferInput {
+  actorAccountId: string;
+  idempotencyKey: string;
+  entityId: string;
+  title?: string;
+  description?: string;
+  rewardSummary?: string;
+}
+
 export interface MarketplaceCommandInput {
   actorAccountId: string;
   idempotencyKey: string;
@@ -286,6 +296,51 @@ export class PostgresMarketplaceService {
     });
   }
 
+
+  async updateOffer(input: UpdateOfferInput): Promise<string> {
+    uuid(input.entityId, "offerId");
+    const hasChanges = input.title !== undefined || input.description !== undefined || input.rewardSummary !== undefined;
+    if (!hasChanges) throw new Error("At least one editable offer field is required");
+    if (input.title !== undefined && (input.title.trim().length < 3 || input.title.length > 120)) {
+      throw new Error("title must be 3–120 characters");
+    }
+    if (input.description !== undefined && input.description.length > 4000) {
+      throw new Error("description must be at most 4000 characters");
+    }
+    if (input.rewardSummary !== undefined && input.rewardSummary.length > 500) {
+      throw new Error("rewardSummary must be at most 500 characters");
+    }
+    return this.command(input.actorAccountId, input.idempotencyKey, "update_offer", "offer", {
+      offerId: input.entityId, title: input.title ?? null,
+      description: input.description ?? null, rewardSummary: input.rewardSummary ?? null,
+    }, async client => {
+      const result = await client.query<{ offer_id: string }>(
+        `UPDATE referral_offers
+         SET title = COALESCE($3, title),
+             description = COALESCE($4, description),
+             reward_summary = COALESCE($5, reward_summary),
+             updated_at = clock_timestamp()
+         WHERE offer_id = $1::uuid AND owner_account_id = $2::uuid
+           AND offer_status IN ('draft', 'active', 'paused')
+         RETURNING offer_id`,
+        [input.entityId, input.actorAccountId, input.title?.trim() ?? null,
+          input.description ?? null, input.rewardSummary ?? null],
+      );
+      if (!result.rows[0]) throw new Error("Offer not found, not owned by actor, or closed");
+      return { id: input.entityId, event: {
+        subjectId: input.actorAccountId, actorId: input.actorAccountId,
+        eventType: "referral_offer.updated", details: {
+          offerId: input.entityId,
+          changedFields: [
+            ...(input.title !== undefined ? ["title"] : []),
+            ...(input.description !== undefined ? ["description"] : []),
+            ...(input.rewardSummary !== undefined ? ["rewardSummary"] : []),
+          ],
+        },
+      } };
+    });
+  }
+
   async publishOffer(input: MarketplaceCommandInput): Promise<string> {
     uuid(input.entityId, "offerId");
     return this.command(input.actorAccountId, input.idempotencyKey, "publish_offer", "offer",
@@ -296,7 +351,7 @@ export class PostgresMarketplaceService {
            FROM referral_programs p
            WHERE o.offer_id = $1::uuid AND o.owner_account_id = $2::uuid
              AND o.program_id = p.program_id AND p.program_status = 'active'
-             AND (o.referral_url_ciphertext IS NOT NULL OR o.referral_code_ciphertext IS NOT NULL)
+             AND o.has_referral_secret = true
              AND o.offer_status IN ('draft', 'paused')
            RETURNING owner_account_id`,
           [input.entityId, input.actorAccountId],
@@ -374,6 +429,160 @@ export class PostgresMarketplaceService {
           eventType, details: { exchangeId: input.entityId, status: nextStatus },
         } };
       });
+  }
+
+
+  async pauseOffer(input: MarketplaceCommandInput): Promise<string> {
+    uuid(input.entityId, "offerId");
+    return this.command(input.actorAccountId, input.idempotencyKey, "pause_offer", "offer",
+      { offerId: input.entityId }, async client => {
+        const result = await client.query<{ offer_id: string }>(
+          `UPDATE referral_offers
+           SET offer_status = 'paused', updated_at = clock_timestamp()
+           WHERE offer_id = $1::uuid AND owner_account_id = $2::uuid
+             AND offer_status = 'active'
+           RETURNING offer_id`,
+          [input.entityId, input.actorAccountId],
+        );
+        if (!result.rows[0]) throw new Error("Offer not found, not owned by actor, or not active");
+        return { id: input.entityId, event: {
+          subjectId: input.actorAccountId, actorId: input.actorAccountId,
+          eventType: "referral_offer.paused", details: { offerId: input.entityId },
+        } };
+      });
+  }
+
+  async closeOffer(input: MarketplaceCommandInput): Promise<string> {
+    uuid(input.entityId, "offerId");
+    return this.command(input.actorAccountId, input.idempotencyKey, "close_offer", "offer",
+      { offerId: input.entityId }, async client => {
+        const result = await client.query<{ offer_id: string }>(
+          `UPDATE referral_offers
+           SET offer_status = 'closed', closed_at = clock_timestamp(), updated_at = clock_timestamp()
+           WHERE offer_id = $1::uuid AND owner_account_id = $2::uuid
+             AND offer_status IN ('draft', 'active', 'paused')
+           RETURNING offer_id`,
+          [input.entityId, input.actorAccountId],
+        );
+        if (!result.rows[0]) throw new Error("Offer not found, not owned by actor, or already closed");
+        return { id: input.entityId, event: {
+          subjectId: input.actorAccountId, actorId: input.actorAccountId,
+          eventType: "referral_offer.closed", details: { offerId: input.entityId },
+        } };
+      });
+  }
+
+
+  async listActiveOffers(input: { programId?: string; limit?: number; offset?: number } = {}): Promise<Array<{
+    offerId: string; title: string; description: string; rewardSummary: string;
+    programId: string; programName: string; providerKey: string; ownerHandle: string;
+    createdAt: string; publishedAt: string;
+  }>> {
+    const limit = Math.max(1, Math.min(50, Math.trunc(input.limit ?? 20)));
+    const offset = Math.max(0, Math.min(10_000, Math.trunc(input.offset ?? 0)));
+    if (input.programId) uuid(input.programId, "programId");
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{
+        offer_id: string; title: string; description: string; reward_summary: string;
+        program_id: string; program_name: string; provider_key: string; owner_handle: string;
+        created_at: Date | string; published_at: Date | string;
+      }>(
+        `SELECT o.offer_id, o.title, o.description, o.reward_summary, p.program_id,
+                p.program_name, p.provider_key, a.handle_normalized AS owner_handle,
+                o.created_at, o.published_at
+         FROM referral_offers o
+         JOIN referral_programs p ON p.program_id = o.program_id AND p.program_status = 'active'
+         JOIN accounts a ON a.account_id = o.owner_account_id AND a.account_status = 'active'
+         WHERE o.offer_status = 'active' AND ($1::uuid IS NULL OR o.program_id = $1::uuid)
+         ORDER BY o.published_at DESC, o.offer_id
+         LIMIT $2 OFFSET $3`,
+        [input.programId ?? null, limit, offset],
+      );
+      return result.rows.map(row => ({
+        offerId: row.offer_id, title: row.title, description: row.description,
+        rewardSummary: row.reward_summary, programId: row.program_id,
+        programName: row.program_name, providerKey: row.provider_key,
+        ownerHandle: row.owner_handle, createdAt: new Date(row.created_at).toISOString(),
+        publishedAt: new Date(row.published_at).toISOString(),
+      }));
+    } finally { client.release(); }
+  }
+
+  async listMyExchanges(input: { accountId: string; limit?: number; offset?: number }): Promise<Array<{
+    exchangeId: string; offerId: string; offerTitle: string; exchangeStatus: string;
+    role: "owner" | "requester"; counterpartyHandle: string; createdAt: string; updatedAt: string;
+  }>> {
+    uuid(input.accountId, "accountId");
+    const limit = Math.max(1, Math.min(50, Math.trunc(input.limit ?? 20)));
+    const offset = Math.max(0, Math.min(10_000, Math.trunc(input.offset ?? 0)));
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{
+        exchange_id: string; offer_id: string; offer_title: string; exchange_status: string;
+        role: "owner" | "requester"; counterparty_handle: string;
+        created_at: Date | string; updated_at: Date | string;
+      }>(
+        `SELECT e.exchange_id, e.offer_id, o.title AS offer_title, e.exchange_status,
+                CASE WHEN e.owner_account_id = $1::uuid THEN 'owner' ELSE 'requester' END AS role,
+                counterparty.handle_normalized AS counterparty_handle, e.created_at, e.updated_at
+         FROM exchanges e
+         JOIN referral_offers o ON o.offer_id = e.offer_id
+         JOIN accounts counterparty ON counterparty.account_id =
+           CASE WHEN e.owner_account_id = $1::uuid THEN e.requester_account_id ELSE e.owner_account_id END
+         WHERE e.owner_account_id = $1::uuid OR e.requester_account_id = $1::uuid
+         ORDER BY e.created_at DESC, e.exchange_id
+         LIMIT $2 OFFSET $3`,
+        [input.accountId, limit, offset],
+      );
+      return result.rows.map(row => ({
+        exchangeId: row.exchange_id, offerId: row.offer_id, offerTitle: row.offer_title,
+        exchangeStatus: row.exchange_status, role: row.role,
+        counterpartyHandle: row.counterparty_handle,
+        createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
+      }));
+    } finally { client.release(); }
+  }
+
+  /**
+   * Returns encrypted referral material only to the exchange requester after the owner
+   * accepted the request. Cancelled, disputed, requested and unauthorized exchanges
+   * intentionally share the same null result.
+   */
+  async getReferralForExchange(input: { accountId: string; exchangeId: string }): Promise<{
+    referralUrlCiphertext?: Buffer;
+    referralCodeCiphertext?: Buffer;
+    encryptionKeyRef: string;
+  } | null> {
+    uuid(input.accountId, "accountId");
+    uuid(input.exchangeId, "exchangeId");
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{
+        referral_url_ciphertext: Buffer | null;
+        referral_code_ciphertext: Buffer | null;
+        encryption_key_ref: string | null;
+      }>(
+        `SELECT o.referral_url_ciphertext, o.referral_code_ciphertext, o.encryption_key_ref
+         FROM exchanges e
+         JOIN referral_offers o ON o.offer_id = e.offer_id
+         JOIN accounts requester ON requester.account_id = e.requester_account_id
+           AND requester.account_status = 'active'
+         WHERE e.exchange_id = $1::uuid
+           AND e.requester_account_id = $2::uuid
+           AND e.exchange_status IN ('accepted', 'in_progress', 'completed')
+           AND (o.referral_url_ciphertext IS NOT NULL OR o.referral_code_ciphertext IS NOT NULL)
+         LIMIT 1`,
+        [input.exchangeId, input.accountId],
+      );
+      const row = result.rows[0];
+      if (!row || !row.encryption_key_ref) return null;
+      return {
+        ...(row.referral_url_ciphertext ? { referralUrlCiphertext: Buffer.from(row.referral_url_ciphertext) } : {}),
+        ...(row.referral_code_ciphertext ? { referralCodeCiphertext: Buffer.from(row.referral_code_ciphertext) } : {}),
+        encryptionKeyRef: row.encryption_key_ref,
+      };
+    } finally { client.release(); }
   }
 
   async verifyProviderAttribution(input: VerifyProviderAttributionInput): Promise<string> {

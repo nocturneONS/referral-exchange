@@ -1,0 +1,82 @@
+name: Build private Cloudflare Worker bundle
+
+on:
+  push:
+    branches:
+      - feature/marketplace-http-api-v1
+    paths:
+      - "packages/cloudflare-worker/**"
+      - "packages/simulation-engine/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/build-worker-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: referral-exchange-worker-bundle
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - name: Bundle Worker entrypoint
+        run: |
+          mkdir -p dist-worker
+          npx --yes esbuild@0.25.12 packages/cloudflare-worker/src/index.ts \
+            --bundle \
+            --format=esm \
+            --platform=node \
+            --target=es2022 \
+            --external:node:* \
+            --alias:events=node:events \
+            --external:pg-native \
+            --outfile=dist-worker/worker.js
+          test -s dist-worker/worker.js
+          node --check dist-worker/worker.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: referral-exchange-worker-bundle
+          path: dist-worker/worker.js
+          if-no-files-found: error
+          retention-days: 7
+      - name: Deploy private E2E Worker
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 77e51a021d7127143e58c45b9faabe8b
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository Actions secret"; exit 1; }
+          cat > wrangler.jsonc <<'JSON'
+          {
+            "name": "referral-exchange-api-test",
+            "main": "packages/cloudflare-worker/src/index.ts",
+            "compatibility_date": "2026-12-11",
+            "compatibility_flags": ["nodejs_compat"],
+            "workers_dev": true,
+            "preview_urls": false,
+            "observability": {
+              "enabled": true,
+              "logs": { "enabled": true, "invocation_logs": true },
+              "traces": { "enabled": true }
+            },
+            "hyperdrive": [
+              { "binding": "REFERRAL_EXCHANGE_DB", "id": "6898455108f34062b665955dc71b954b" }
+            ],
+            "vars": {
+              "NEON_AUTH_BASE_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth",
+              "NEON_AUTH_JWKS_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
+              "MARKETPLACE_PLATFORM_SOURCE_ID": "market-platform-bd10b748f8f0"
+            }
+          }
+          JSON
+          npx --yes wrangler@4 deploy --config wrangler.jsonc
+          echo "E2E Worker deployed on workers.dev; preview URLs remain disabled."
