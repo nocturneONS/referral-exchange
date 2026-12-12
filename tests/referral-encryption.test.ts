@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encryptReferralSecrets } from "../packages/cloudflare-worker/src/referral-encryption.js";
+import { decryptReferralSecrets, encryptReferralSecrets } from "../packages/cloudflare-worker/src/referral-encryption.js";
 
 function fromBase64(value: string): Uint8Array {
   return Uint8Array.from(atob(value), character => character.charCodeAt(0));
