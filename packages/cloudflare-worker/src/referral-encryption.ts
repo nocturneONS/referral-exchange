@@ -43,3 +43,41 @@ export async function encryptReferralSecrets(
   }
   return output;
 }
+
+
+/**
+ * Decrypts only the two known referral fields. The key reference and field-bound AAD
+ * are checked before returning plaintext to the authenticated exchange requester.
+ */
+export async function decryptReferralSecrets(
+  key: CryptoKey,
+  input: {
+    referralUrlCiphertext?: Uint8Array;
+    referralCodeCiphertext?: Uint8Array;
+    encryptionKeyRef: string;
+  },
+): Promise<{ referralUrl?: string; referralCode?: string }> {
+  if (key.type !== "secret" || key.algorithm.name !== "AES-GCM" || !key.usages.includes("decrypt")) {
+    throw new Error("A Worker AES-GCM decryption key is required");
+  }
+  if (input.encryptionKeyRef !== KEY_REF) throw new Error("Unsupported referral encryption key reference");
+  const output: { referralUrl?: string; referralCode?: string } = {};
+  for (const [field, packed] of [
+    ["referralUrl", input.referralUrlCiphertext],
+    ["referralCode", input.referralCodeCiphertext],
+  ] as const) {
+    if (!packed) continue;
+    if (packed.byteLength < 12 + 16) throw new Error("Encrypted referral payload is malformed");
+    const iv = packed.slice(0, 12);
+    const ciphertext = packed.slice(12);
+    const aad = encoder.encode("referral-exchange:" + KEY_REF + ":" + field);
+    const plaintext = await crypto.subtle.decrypt(
+      { name: "AES-GCM", iv, additionalData: aad, tagLength: 128 },
+      key,
+      ciphertext,
+    );
+    output[field] = new TextDecoder("utf-8", { fatal: true }).decode(plaintext);
+  }
+  if (!output.referralUrl && !output.referralCode) throw new Error("No referral secret is available");
+  return output;
+}
