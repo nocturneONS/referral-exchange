@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { authClient, verifySessionToken, callMarketplaceMeExchanges, callMarketplaceEncryptReferral } from "./auth.js";
+import { authClient, verifySessionToken, callMarketplaceMeExchanges, callMarketplaceEncryptReferral, callMarketplaceCreateEncryptedTestOffer } from "./auth.js";
 import "./style.css";
 
 function App() {
@@ -16,6 +16,7 @@ function App() {
   const [referralUrl, setReferralUrl] = useState("https://example.com/ref/demo-campaign");
   const [referralCode, setReferralCode] = useState("DEMO-REF-2026");
   const [encryptionResult, setEncryptionResult] = useState(null);
+  const [storageResult, setStorageResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -103,6 +104,17 @@ function App() {
       setEncryptionResult(result);
       if (result.ok) setMessage("Worker zaszyfrował dane testowe. Panel pokazuje wyłącznie metadane ciphertextu — nie jego treść.");
       else setError(`Worker odrzucił szyfrowanie (HTTP ${result.status}).`);
+    });
+  }
+
+  function testEncryptedOfferStorage() {
+    return run(async () => {
+      const result = await callMarketplaceCreateEncryptedTestOffer({
+        referralUrl: referralUrl.trim(), referralCode: referralCode.trim(),
+      });
+      setStorageResult(result);
+      if (result.ok) setMessage("Testowa oferta została utworzona. Worker otrzymał ciphertext, a nie jawny URL ani kod.");
+      else setError(`Nie udało się utworzyć oferty (szyfrowanie HTTP ${result.encryptionStatus}, zapis HTTP ${result.createStatus ?? "—"}).`);
     });
   }
 
@@ -200,6 +212,19 @@ function App() {
             <div><dt>URL ciphertext</dt><dd>{encryptionResult.referralUrlCiphertextPresent ? `Obecny · ${encryptionResult.referralUrlCiphertextLength} znaków` : "Brak"}</dd></div>
             <div><dt>Code ciphertext</dt><dd>{encryptionResult.referralCodeCiphertextPresent ? `Obecny · ${encryptionResult.referralCodeCiphertextLength} znaków` : "Brak"}</dd></div>
           </>}
+        </dl>}
+      </section>
+
+      <section className="panel">
+        <div className="panel-head"><div><p className="eyebrow">05 / ENCRYPTED STORAGE</p><h2>Zapisz testową ofertę</h2></div><span className={storageResult?.ok ? "status good" : "status"}>{storageResult ? `HTTP ${storageResult.createStatus}` : "WAITING"}</span></div>
+        <p className="helper">To utworzy jedną syntetyczną ofertę w izolowanej bazie E2E. Dane referralowe zostaną najpierw zaszyfrowane w Workerze; do endpointu ofert trafi wyłącznie ciphertext. Nie używaj prawdziwych danych.</p>
+        <button disabled={busy || (!referralUrl.trim() && !referralCode.trim())} onClick={testEncryptedOfferStorage}>{busy ? "Zapisuję…" : "Utwórz testową ofertę (E2E)"}</button>
+        {storageResult && <dl className="claims">
+          <div><dt>HTTP szyfrowania</dt><dd>{storageResult.encryptionStatus}</dd></div>
+          <div><dt>HTTP zapisu</dt><dd>{storageResult.createStatus ?? "Nie wykonano"}</dd></div>
+          <div><dt>Wynik</dt><dd>{storageResult.ok ? "Oferta utworzona" : "Zapis nie powiódł się"}</dd></div>
+          {storageResult.offerId && <div><dt>Offer ID</dt><dd>{storageResult.offerId}</dd></div>}
+          <div><dt>Dane jawne</dt><dd>Nie są wysyłane do endpointu tworzenia oferty ani wyświetlane w wyniku.</dd></div>
         </dl>}
       </section>
 
