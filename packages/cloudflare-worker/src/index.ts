@@ -17,20 +17,48 @@ export interface ReferralExchangeWorkerEnv {
 }
 
 const ALLOWED_BROWSER_ORIGIN = "https://nocturneons.github.io";
+const ALLOWED_CORS_METHODS = "GET, POST, PATCH, OPTIONS";
+const ALLOWED_CORS_HEADERS = new Set(["authorization", "content-type", "idempotency-key"]);
 
 function withCors(response: Response, origin: string | null): Response {
+  if (origin !== ALLOWED_BROWSER_ORIGIN) return response;
   const headers = new Headers(response.headers);
-  if (origin === ALLOWED_BROWSER_ORIGIN) {
-    headers.set("access-control-allow-origin", ALLOWED_BROWSER_ORIGIN);
-    headers.set("access-control-allow-methods", "GET, POST, PATCH, OPTIONS");
-    headers.set("access-control-allow-headers", "Authorization, Content-Type, Idempotency-Key");
-    headers.set("access-control-max-age", "600");
-    headers.append("vary", "Origin");
-  }
+  headers.set("Access-Control-Allow-Origin", ALLOWED_BROWSER_ORIGIN);
+  headers.set("Access-Control-Allow-Methods", ALLOWED_CORS_METHODS);
+  headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key");
+  headers.set("Access-Control-Max-Age", "86400");
+  headers.set("Vary", "Origin");
   return new Response(response.body, {
     status: response.status,
     statusText: response.statusText,
     headers,
+  });
+}
+
+function createPreflightResponse(request: Request): Response {
+  const origin = request.headers.get("origin");
+  if (origin !== ALLOWED_BROWSER_ORIGIN) {
+    return Response.json({ error: "Origin not allowed" }, { status: 403 });
+  }
+
+  const requestedHeaders = (request.headers.get("access-control-request-headers") ?? "")
+    .split(",")
+    .map((header) => header.trim().toLowerCase())
+    .filter(Boolean);
+  if (requestedHeaders.some((header) => !ALLOWED_CORS_HEADERS.has(header))) {
+    return Response.json({ error: "CORS request headers not allowed" }, { status: 403 });
+  }
+
+  return new Response(null, {
+    status: 204,
+    headers: {
+      "Access-Control-Allow-Origin": ALLOWED_BROWSER_ORIGIN,
+      "Access-Control-Allow-Methods": ALLOWED_CORS_METHODS,
+      "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key",
+      "Access-Control-Max-Age": "86400",
+      "Vary": "Origin",
+      "Cache-Control": "no-store",
+    },
   });
 }
 
@@ -87,10 +115,7 @@ export default {
       return Response.json({ error: "Origin not allowed" }, { status: 403, headers: { "cache-control": "no-store" } });
     }
     if (request.method === "OPTIONS") {
-      if (!origin || origin !== ALLOWED_BROWSER_ORIGIN) {
-        return Response.json({ error: "Origin not allowed" }, { status: 403, headers: { "cache-control": "no-store" } });
-      }
-      return withCors(new Response(null, { status: 204, headers: { "cache-control": "no-store" } }), origin);
+      return createPreflightResponse(request);
     }
     if (request.method === "GET" && url.pathname === "/healthz") {
       return Response.json({ status: "ok", service: "referral-exchange-api-test" }, {
