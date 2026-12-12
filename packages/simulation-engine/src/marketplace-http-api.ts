@@ -195,6 +195,33 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         const exchanges = await options.service.listMyExchanges({ accountId, limit, offset });
         return json(200, { data: { exchanges } });
       }
+      const referralRoute = path.match(/^\/v1\/me\/exchanges\/([0-9a-f-]{36})\/referral$/i);
+      if (request.method === "GET" && referralRoute) {
+        const authHeader = request.headers.get("authorization");
+        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        let identity: VerifiedMarketplaceIdentity;
+        try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
+        catch { throw new HttpError(401, "Authentication failed"); }
+        if (!identity || !identity.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
+          throw new HttpError(401, "Authentication did not provide a verified account identity");
+        }
+        if (!options.decryptReferral) throw new HttpError(503, "Referral decryption is not configured");
+        const accountId = await options.service.provisionAccount({
+          authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
+          handle: identity.handle, displayName: identity.displayName,
+        });
+        const encrypted = await options.service.getReferralForExchange({
+          accountId, exchangeId: referralRoute[1]!,
+        });
+        if (!encrypted) throw new HttpError(404, "Referral is not available for this exchange");
+        try {
+          const decrypted = await options.decryptReferral(encrypted);
+          return json(200, { data: decrypted });
+        } catch {
+          throw new HttpError(503, "Referral is temporarily unavailable");
+        }
+      }
+
       if (request.method === "POST" && path === "/v1/me/encrypt-referral") {
         const authHeader = request.headers.get("authorization");
         if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
