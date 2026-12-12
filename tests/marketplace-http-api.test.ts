@@ -22,6 +22,7 @@ function setup() {
     updateOffer: vi.fn().mockResolvedValue(offerId),
     listActiveOffers: vi.fn().mockResolvedValue([{ offerId, title: "Hosting referral" }]),
     listMyExchanges: vi.fn().mockResolvedValue([{ exchangeId, exchangeStatus: "requested" }]),
+    getReferralForExchange: vi.fn().mockResolvedValue(null),
     requestExchange: vi.fn().mockResolvedValue(exchangeId),
     acceptExchange: vi.fn().mockResolvedValue(exchangeId),
     startExchange: vi.fn().mockResolvedValue(exchangeId),
