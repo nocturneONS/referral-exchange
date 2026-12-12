@@ -7,7 +7,7 @@ import {
 } from "jose";
 import { createNeonBetterAuthAuthenticator } from "../packages/simulation-engine/src/neon-better-authenticator.js";
 
-const issuer = "https://referral-test.neonauth.example";
+const issuer = "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech";
 const audience = issuer;
 let privateKey: CryptoKey;
 let authenticator: ReturnType<typeof createNeonBetterAuthAuthenticator>;
@@ -43,7 +43,7 @@ beforeAll(async () => {
     keys: [{ ...publicJwk, kid: "test-key", alg: "EdDSA", use: "sig" }],
   });
   authenticator = createNeonBetterAuthAuthenticator({
-    jwksUrl: "https://referral-test.neonauth.example/.well-known/jwks.json",
+    jwksUrl: `${issuer}/.well-known/jwks.json`,
     issuer,
     audience,
     jwks,
@@ -55,11 +55,12 @@ describe("Neon Managed Better Auth authenticator", () => {
     const jwt = await token();
     const identity = await authenticator.verifyAuthorizationHeader(`Bearer ${jwt}`);
     expect(identity).toEqual({
-      authProvider: `neon-managed-better-auth:${issuer}`,
+      authProvider: expect.stringMatching(/^neon-managed-better-auth:[a-f0-9]{16}$/),
       subjectId: "user-subject-123456",
       handle: expect.stringMatching(/^[a-z0-9][a-z0-9_-]{2,29}$/),
       displayName: "Test User",
     });
+    expect(identity.authProvider.length).toBeLessThanOrEqual(80);
   });
 
   it("does not derive a public handle from the user's email address", async () => {
