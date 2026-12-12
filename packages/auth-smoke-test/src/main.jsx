@@ -12,7 +12,10 @@ function App() {
   const [pendingVerification, setPendingVerification] = useState(false);
   const [session, setSession] = useState(null);
   const [tokenInfo, setTokenInfo] = useState(null);
-  const [apiResult, setApiResult] = useState(null);\n  const [referralUrl, setReferralUrl] = useState("https://example.com/ref/demo-campaign");\n  const [referralCode, setReferralCode] = useState("DEMO-REF-2026");\n  const [encryptionResult, setEncryptionResult] = useState(null);
+  const [apiResult, setApiResult] = useState(null);
+  const [referralUrl, setReferralUrl] = useState("https://example.com/ref/demo-campaign");
+  const [referralCode, setReferralCode] = useState("DEMO-REF-2026");
+  const [encryptionResult, setEncryptionResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -94,7 +97,16 @@ function App() {
     });
   }
 
-  function testReferralEncryption() {\n    return run(async () => {\n      const result = await callMarketplaceEncryptReferral({ referralUrl: referralUrl.trim(), referralCode: referralCode.trim() });\n      setEncryptionResult(result);\n      if (result.ok) setMessage("Worker zaszyfrował dane testowe. Panel pokazuje wyłącznie metadane ciphertextu — nie jego treść.");\n      else setError(`Worker odrzucił szyfrowanie (HTTP ${result.status}).`);\n    });\n  }\n\n  function signOut() {
+  function testReferralEncryption() {
+    return run(async () => {
+      const result = await callMarketplaceEncryptReferral({ referralUrl: referralUrl.trim(), referralCode: referralCode.trim() });
+      setEncryptionResult(result);
+      if (result.ok) setMessage("Worker zaszyfrował dane testowe. Panel pokazuje wyłącznie metadane ciphertextu — nie jego treść.");
+      else setError(`Worker odrzucił szyfrowanie (HTTP ${result.status}).`);
+    });
+  }
+
+  function signOut() {
     return run(async () => {
       const result = await authClient.signOut();
       if (result.error) throw new Error(result.error.message || "Wylogowanie nie powiodło się.");
