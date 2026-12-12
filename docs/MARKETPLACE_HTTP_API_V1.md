@@ -48,7 +48,7 @@ while exchange history is scoped to the verified account.
 | Route | Purpose | Body |
 |---|---|---|
 | `GET /v1/offers?programId=&limit=&offset=` | Browse active offers (public fields only) | Query parameters; default limit 20, maximum 50 |
-| `GET /v1/me/exchanges?limit=&offset=` | Read the authenticated account’s exchanges | Bearer authentication; default limit 20, maximum 50 |\n| `POST /v1/me/encrypt-referral` | Encrypt a referral URL and/or code using the Worker-held AES-GCM key | `referralUrl` (HTTPS only), `referralCode`; authenticated; returns ciphertext and key reference |
+| `GET /v1/me/exchanges?limit=&offset=` | Read the authenticated account’s exchanges | Bearer authentication; default limit 20, maximum 50 |\n| `GET /v1/me/exchanges/:exchangeId/referral` | Reveal decrypted referral data to the requester only after the exchange is accepted, in progress or completed | Bearer authentication; exchange must belong to requester; `Cache-Control: no-store` |\n| `POST /v1/me/encrypt-referral` | Encrypt a referral URL and/or code using the Worker-held AES-GCM key | `referralUrl` (HTTPS only), `referralCode`; authenticated; returns ciphertext and key reference |
 | `POST /v1/offers` | Create a draft offer | `programId`, `title`, optional `description`, `rewardSummary`, `referralUrlCiphertext`, `referralCodeCiphertext`, `encryptionKeyRef` |
 | `PATCH /v1/offers/:offerId` | Edit owned offer title, description or reward summary | At least one of `title`, `description`, `rewardSummary` |
 | `POST /v1/offers/:offerId/publish` | Publish an owned draft/paused offer | `{}` |
