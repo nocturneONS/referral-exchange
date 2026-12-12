@@ -61,7 +61,7 @@ jobs:
             "main": "packages/cloudflare-worker/src/index.ts",
             "compatibility_date": "2026-12-11",
             "compatibility_flags": ["nodejs_compat"],
-            "workers_dev": false,
+            "workers_dev": true,
             "preview_urls": false,
             "observability": {
               "enabled": true,
@@ -79,4 +79,4 @@ jobs:
           }
           JSON
           npx --yes wrangler@4 deploy --config wrangler.jsonc
-          echo "Private E2E Worker deployed with workers.dev and preview URLs disabled."
+          echo "E2E Worker deployed on workers.dev; preview URLs remain disabled."
