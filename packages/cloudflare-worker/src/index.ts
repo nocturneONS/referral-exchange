@@ -16,6 +16,24 @@ export interface ReferralExchangeWorkerEnv {
   MARKETPLACE_PLATFORM_SOURCE_ID: string;
 }
 
+const ALLOWED_BROWSER_ORIGIN = "https://nocturneons.github.io";
+
+function withCors(response: Response, origin: string | null): Response {
+  const headers = new Headers(response.headers);
+  if (origin === ALLOWED_BROWSER_ORIGIN) {
+    headers.set("access-control-allow-origin", ALLOWED_BROWSER_ORIGIN);
+    headers.set("access-control-allow-methods", "GET, POST, PATCH, OPTIONS");
+    headers.set("access-control-allow-headers", "Authorization, Content-Type, Idempotency-Key");
+    headers.set("access-control-max-age", "600");
+    headers.append("vary", "Origin");
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 function required(value: string | undefined, name: string): string {
   if (!value?.trim()) throw new Error(`Missing required Worker setting: ${name}`);
   return value.trim();
@@ -64,6 +82,16 @@ function createAuthenticator(env: ReferralExchangeWorkerEnv): MarketplaceAuthent
 export default {
   async fetch(request: Request, env: ReferralExchangeWorkerEnv): Promise<Response> {
     const url = new URL(request.url);
+    const origin = request.headers.get("origin");
+    if (origin && origin !== ALLOWED_BROWSER_ORIGIN) {
+      return Response.json({ error: "Origin not allowed" }, { status: 403, headers: { "cache-control": "no-store" } });
+    }
+    if (request.method === "OPTIONS") {
+      if (!origin || origin !== ALLOWED_BROWSER_ORIGIN) {
+        return Response.json({ error: "Origin not allowed" }, { status: 403, headers: { "cache-control": "no-store" } });
+      }
+      return withCors(new Response(null, { status: 204, headers: { "cache-control": "no-store" } }), origin);
+    }
     if (request.method === "GET" && url.pathname === "/healthz") {
       return Response.json({ status: "ok", service: "referral-exchange-api-test" }, {
         headers: { "cache-control": "no-store" },
@@ -83,13 +111,13 @@ export default {
         service,
         authenticator: createAuthenticator(env),
       });
-      return await handler(request);
+      return withCors(await handler(request), origin);
     } catch {
       // Do not log request data, credentials, JWTs, ciphertext or SQL errors.
-      return Response.json({ error: "Marketplace service is temporarily unavailable" }, {
+      return withCors(Response.json({ error: "Marketplace service is temporarily unavailable" }, {
         status: 503,
         headers: { "cache-control": "no-store" },
-      });
+      }), request.headers.get("origin"));
     } finally {
       if (requestPool) {
         try {
