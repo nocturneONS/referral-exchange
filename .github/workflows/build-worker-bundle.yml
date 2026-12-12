@@ -48,7 +48,7 @@ jobs:
           path: dist-worker/worker.js
           if-no-files-found: error
           retention-days: 7
-      - name: Deploy private test Worker
+      - name: Deploy private E2E Worker
         if: github.event_name == 'workflow_dispatch'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -69,14 +69,14 @@ jobs:
               "traces": { "enabled": true }
             },
             "hyperdrive": [
-              { "binding": "REFERRAL_EXCHANGE_DB", "id": "3350ed66a29b4909b5be13d9f9565629" }
+              { "binding": "REFERRAL_EXCHANGE_DB", "id": "6898455108f34062b665955dc71b954b" }
             ],
             "vars": {
-              "NEON_AUTH_BASE_URL": "https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth",
-              "NEON_AUTH_JWKS_URL": "https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
+              "NEON_AUTH_BASE_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth",
+              "NEON_AUTH_JWKS_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
               "MARKETPLACE_PLATFORM_SOURCE_ID": "market-platform-bd10b748f8f0"
             }
           }
           JSON
           npx --yes wrangler@4 deploy --config wrangler.jsonc
-          echo "Private test Worker deployed with workers.dev and preview URLs disabled."
+          echo "Private E2E Worker deployed with workers.dev and preview URLs disabled."
