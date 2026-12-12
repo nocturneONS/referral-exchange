@@ -84,3 +84,48 @@ export async function callMarketplaceMeExchanges() {
     token = null;
   }
 }
+
+
+export async function callMarketplaceEncryptReferral({ referralUrl, referralCode }) {
+  let token;
+  try {
+    token = await neonAuth.getJWTToken();
+    if (!token || typeof token !== "string") {
+      throw new Error("Neon SDK nie zwrócił prawidłowego JWT.");
+    }
+    const response = await fetch(`${MARKETPLACE_API_URL}/v1/me/encrypt-referral`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        ...(referralUrl ? { referralUrl } : {}),
+        ...(referralCode ? { referralCode } : {}),
+      }),
+      cache: "no-store",
+    });
+    let body;
+    try { body = await response.json(); } catch { body = null; }
+    if (!response.ok) {
+      return { status: response.status, ok: false, error: "Worker odrzucił żądanie szyfrowania." };
+    }
+    const data = body?.data ?? {};
+    const urlCiphertext = typeof data.referralUrlCiphertext === "string" ? data.referralUrlCiphertext : "";
+    const codeCiphertext = typeof data.referralCodeCiphertext === "string" ? data.referralCodeCiphertext : "";
+    return {
+      status: response.status,
+      ok: true,
+      encryptionKeyRef: typeof data.encryptionKeyRef === "string" ? data.encryptionKeyRef : null,
+      referralUrlCiphertextPresent: urlCiphertext.length > 0,
+      referralUrlCiphertextLength: urlCiphertext.length,
+      referralCodeCiphertextPresent: codeCiphertext.length > 0,
+      referralCodeCiphertextLength: codeCiphertext.length,
+    };
+  } catch (error) {
+    throw new Error(error?.message || "Nie udało się wykonać testu szyfrowania.");
+  } finally {
+    token = null;
+  }
+}
