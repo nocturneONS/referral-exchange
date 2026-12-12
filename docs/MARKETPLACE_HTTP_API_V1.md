@@ -4,16 +4,22 @@
 
 The repository includes a framework-neutral HTTP command handler in
 `packages/simulation-engine/src/marketplace-http-api.ts` and a Neon Managed Better Auth
-JWT verifier in `packages/simulation-engine/src/neon-better-authenticator.ts`. The verifier
-uses the branch-scoped JWKS and validates signature, issuer, audience, expiry, required
-claims and JWT purpose. The API is not yet mounted or deployed as a public endpoint.
+JWT verifier in `packages/simulation-engine/src/neon-better-authenticator.ts`. The handler
+is mounted in the isolated test Cloudflare Worker:
 
-The API requires an injected `MarketplaceAuthenticator`. The Neon adapter accepts JWT
-bearer tokens only; Better Auth session cookies and opaque tokens are not accepted. The
-client must obtain a short-lived JWT using the Managed Better Auth SDK's `authClient.token()` method and send it as a bearer
-token. See [Neon Managed Auth](NEON_MANAGED_AUTH.md) for branch configuration and wiring.
-The handler never accepts an account ID, provider name or subject ID from request JSON.
-A caller-provided identity field is ignored.
+`https://referral-exchange-api-test.psz3ola4.workers.dev`
+
+The live test flow has been verified from the browser: Neon Auth issues a short-lived JWT,
+the Worker validates it using the E2E branch JWKS, provisions/resolves the internal account
+and returns the authenticated account's exchange data. The Worker connects through
+Cloudflare Hyperdrive to the isolated Neon E2E branch using the dedicated
+`referral_exchange_app_test` login role. This is a test deployment, not a production launch.
+
+The Neon adapter accepts JWT bearer tokens only; Better Auth session cookies and opaque
+tokens are not accepted. The client obtains a short-lived JWT from the Neon SDK and sends
+it as a bearer token. See [Neon Managed Auth](NEON_MANAGED_AUTH.md) for branch configuration
+and wiring. The handler never accepts an account ID, provider name or subject ID from
+request JSON. A caller-provided identity field is rejected as an unsupported field.
 
 ## Security boundary
 
@@ -28,15 +34,16 @@ A caller-provided identity field is ignored.
 - The API does not expose database tables or accept actor/account IDs from clients.
 - Offer lifecycle commands include publish, pause and close. The API does not implement payments, settlement or KYC.
 - Provider callbacks use a separate signed ingress route; callback identity and subject mapping are server-controlled.
+- The deployed test Worker uses a dedicated non-owner application login, not the database owner.
 
 The authenticator is a security-critical adapter, not a placeholder that may accept unsigned
-claims. Production deployment must fail closed if no real verifier is configured.
+claims. Deployment must fail closed if no real verifier is configured.
 
 ## Routes
 
-Command routes use `POST` or `PATCH`, bearer authentication, `Content-Type: application/json` and an
-`Idempotency-Key` header. Read routes use `GET`; public offer discovery needs no login, while
-exchange history is scoped to the verified account.
+Command routes use `POST` or `PATCH`, bearer authentication, `Content-Type: application/json`
+and an `Idempotency-Key` header. Read routes use `GET`; public offer discovery needs no login,
+while exchange history is scoped to the verified account.
 
 | Route | Purpose | Body |
 |---|---|---|
@@ -55,7 +62,8 @@ exchange history is scoped to the verified account.
 
 Ciphertext fields must contain canonical base64 encoding of non-empty ciphertext bytes.
 The application encryption layer and KMS/envelope-encryption integration remain outside this
-handler; the API does not encrypt plaintext on behalf of callers.
+handler; the API does not encrypt plaintext on behalf of callers. A referral offer with
+encrypted referral data is required before it can be published.
 
 ## Response and error behavior
 
@@ -63,12 +71,12 @@ Successful responses use `{ "data": ... }` and `Cache-Control: no-store`.
 Authentication failures return 401. Invalid JSON/input returns 400, unsupported content
 type 415, oversized bodies 413, unknown routes 404 and unsupported methods 405. Marketplace
 command failures return a generic 409 response so SQL/provider internals are not disclosed.
-Operational logging and correlation IDs must be added by the hosting adapter without logging
-authorization headers, request secrets or ciphertext.
+The hosting adapter must not log authorization headers, request secrets or ciphertext.
 
 ## Provider callback ingress
 
-`POST /v1/provider-callbacks` accepts JSON callbacks using these headers:
+`POST /v1/provider-callbacks` is specified and implemented as a framework-neutral handler,
+but it is not mounted in the test Worker yet. It accepts JSON callbacks using these headers:
 
 - `X-Provider-Source`: server-registered source identifier.
 - `X-Provider-Timestamp`: Unix seconds; checked against the configured HMAC tolerance.
@@ -76,24 +84,28 @@ authorization headers, request secrets or ciphertext.
 - `X-Provider-Delivery`: stable provider delivery identifier for downstream idempotency.
 - `X-Provider-Signature`: `sha256=` followed by the HMAC-SHA256 hex digest.
 
-The signature covers the exact UTF-8 body bytes as `timestamp + newline + nonce + newline + deliveryId + newline + rawBody`. The handler bounds the body before parsing, rejects invalid UTF-8/JSON, authenticates before normalization, and only accepts active provider sources whose registered event allow-list permits the normalized event. The normalizer and subject resolver are injected server-side; payload fields cannot choose an internal account or event source. Exact retries are passed to the ledger idempotency check; nonce reuse with changed content is rejected. Responses are `202` with an event ID and contain no provider payload or secret.
+The signature covers the exact UTF-8 body bytes as
+`timestamp + newline + nonce + newline + deliveryId + newline + rawBody`. The handler
+bounds the body before parsing, rejects invalid UTF-8/JSON, authenticates before normalization,
+and only accepts active provider sources whose registered event allow-list permits the
+normalized event. The normalizer and subject resolver are injected server-side; payload
+fields cannot choose an internal account or event source. Exact retries are passed to the
+ledger idempotency check; nonce reuse with changed content is rejected. Responses are
+`202` with an event ID and contain no provider payload or secret.
 
-The handler is framework-neutral and is not mounted or publicly deployed. Production still requires a secret-manager-backed resolver, PostgreSQL nonce store, configured provider registry/normalizers, rate limiting, TLS, monitoring and key rotation/revocation operations.
+Mounting this route still requires a secret-manager-backed resolver, PostgreSQL nonce store,
+configured provider registry/normalizers, rate limiting, monitoring and key rotation/revocation
+operations.
 
 ## Remaining integration work
 
-1. Complete a live Neon Auth sign-in/token smoke test and verify the actual token issuer,
-   audience, protected-header type and JWKS key rotation against the test branch.
-2. Mount the handler in the chosen hosting runtime with TLS, request timeouts, rate limits,
-   origin policy and structured redacted logs.
-3. Create a dedicated application LOGIN principal, grant it membership in
-   `referral_exchange_marketplace_runtime`, and verify the hosted application connects
-   using that non-owner principal. The NOLOGIN group role and its column-scoped grants
-   are already provisioned in the dedicated test Neon project and were exercised on an
-   isolated branch with a disposable non-owner login.
-4. Add envelope-encryption/KMS integration and encrypted-secret rotation; implement
-   cursor pagination if marketplace scale requires it.
-5. Mount the existing provider callback handler with a secret-manager-backed resolver,
-   PostgreSQL nonce store, provider registry/normalizers, monitoring, key rotation and
-   revocation. The framework-neutral ingress and its replay/authentication tests already exist.
-6. Add deployment, integration, abuse and privacy/retention reviews before public exposure.
+1. Add the application-side envelope-encryption/KMS integration and encrypted-secret
+   rotation. Until then, the API accepts ciphertext but does not create it.
+2. Add request timeouts, rate limiting, structured redacted logs, correlation IDs and
+   operational monitoring to the Worker adapter.
+3. Mount and configure the provider callback handler with its secret resolver, PostgreSQL
+   nonce store, provider registry and normalizers.
+4. Add cursor pagination if marketplace scale requires it.
+5. Complete adversarial and privacy/retention reviews before any production exposure.
+6. Keep the current Neon branch and Cloudflare Worker isolated for testing; production
+   resources and migration are a separate future milestone.
