@@ -149,6 +149,7 @@ function App() {
     return runMarketplace(() => callMarketplaceAcceptExchange(exchangeId.trim()));
   }
   function revealReferral() {
+    setReferralResult(null);
     return run(async () => {
       const result = await callMarketplaceGetReferral(exchangeId.trim());
       setMarketplaceResult(result);
@@ -164,6 +165,8 @@ function App() {
       if (result.error) throw new Error(result.error.message || "Wylogowanie nie powiodło się.");
       setSession(null);
       setTokenInfo(null);
+      setReferralResult(null);
+      setMarketplaceResult(null);
       setMessage("Wylogowano.");
     });
   }
