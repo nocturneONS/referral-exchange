@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { authClient, verifySessionToken } from "./auth.js";
+import { authClient, verifySessionToken, callMarketplaceMeExchanges } from "./auth.js";
 import "./style.css";
 
 function App() {
@@ -12,6 +12,7 @@ function App() {
   const [pendingVerification, setPendingVerification] = useState(false);
   const [session, setSession] = useState(null);
   const [tokenInfo, setTokenInfo] = useState(null);
+  const [apiResult, setApiResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -81,6 +82,18 @@ function App() {
     });
   }
 
+  function testMarketplaceApi() {
+    return run(async () => {
+      const result = await callMarketplaceMeExchanges();
+      setApiResult(result);
+      if (result.ok) {
+        setMessage("Worker zaakceptował JWT Neon Auth i zwrócił dane konta.");
+      } else {
+        setError(`Worker odrzucił żądanie (HTTP ${result.status}). Szczegóły poniżej.`);
+      }
+    });
+  }
+
   function signOut() {
     return run(async () => {
       const result = await authClient.signOut();
@@ -115,7 +128,7 @@ function App() {
         {session ? (
           <div className="session">
             <div><small>ZALOGOWANY UŻYTKOWNIK</small><strong>{session.name || "Referral Exchange member"}</strong><span>{session.email}</span><code>{session.id}</code></div>
-            <div className="actions"><button disabled={busy} onClick={checkToken}>Zweryfikuj JWT</button><button className="secondary" disabled={busy} onClick={signOut}>Wyloguj</button></div>
+            <div className="actions"><button disabled={busy} onClick={checkToken}>Zweryfikuj JWT</button><button disabled={busy} onClick={testMarketplaceApi}>Test API z JWT</button><button className="secondary" disabled={busy} onClick={signOut}>Wyloguj</button></div>
           </div>
         ) : (
           <>
@@ -151,6 +164,12 @@ function App() {
         <div className="panel-head"><div><p className="eyebrow">02 / TOKEN VALIDATION</p><h2>Weryfikacja JWT</h2></div><span className={tokenInfo ? "status good" : "status"}>{tokenInfo ? "VERIFIED" : "WAITING"}</span></div>
         <p className="helper">Po zalogowaniu kliknij „Zweryfikuj JWT”. Sprawdzimy podpis EdDSA przez JWKS Neona, issuer, audience, exp, iat, wiek tokenu i typ JWT. Surowy token nie będzie wyświetlany ani zapisywany przez ten panel.</p>
         {tokenInfo && <dl className="claims">{Object.entries(tokenInfo).map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value ?? "—"}</dd></div>)}</dl>}
+      </section>
+
+      <section className="panel">
+        <div className="panel-head"><div><p className="eyebrow">03 / WORKER AUTHENTICATION</p><h2>Test chronionego API</h2></div><span className={apiResult?.ok ? "status good" : "status"}>{apiResult ? `HTTP ${apiResult.status}` : "WAITING"}</span></div>
+        <p className="helper">Przycisk „Test API z JWT” pobiera krótkotrwały token bezpośrednio z Neon SDK i wywołuje GET /v1/me/exchanges. Token jest używany wyłącznie w nagłówku żądania — nie jest wyświetlany, logowany ani wysyłany do ChatGPT.</p>
+        {apiResult && <dl className="claims"><div><dt>HTTP status</dt><dd>{apiResult.status}</dd></div><div><dt>Wynik</dt><dd>{apiResult.ok ? "Uwierzytelnienie zaakceptowane" : "Żądanie odrzucone"}</dd></div><div><dt>Odpowiedź API</dt><dd><pre>{JSON.stringify(apiResult.body, null, 2)}</pre></dd></div></dl>}
       </section>
 
       <footer><span>Referral Exchange · Test-only utility</span><span>Brak publicznego API marketplace</span></footer>
