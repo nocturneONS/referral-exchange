@@ -237,6 +237,47 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     expect(audit.rows[0].count).toBe(4);
   });
 
+  it("serializes concurrent duplicate marketplace commands and rejects a conflicting replay", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const platformSource = "market-race-" + suffix;
+    await provisionPlatformSource(platformSource, ["account.created", "referral_offer.created"]);
+    const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
+    const owner = await service.provisionAccount({
+      authProvider: "market-race-test", verifiedSubjectId: "owner-" + suffix,
+      handle: "race_owner_" + suffix, displayName: "Race test owner",
+    });
+    const program = (await pool!.query(
+      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Concurrent command test') RETURNING program_id",
+      ["race-provider-" + suffix, "race-program-" + suffix],
+    )).rows[0].program_id as string;
+    const input = {
+      actorAccountId: owner,
+      idempotencyKey: "race-create-" + suffix,
+      programId: program,
+      title: "Concurrent offer",
+    };
+    const [first, second] = await Promise.all([
+      service.createOffer(input),
+      service.createOffer(input),
+    ]);
+    expect(first).toBe(second);
+    const persisted = await pool!.query(
+      "SELECT count(*)::int AS count FROM referral_offers WHERE offer_id = $1::uuid",
+      [first],
+    );
+    expect(persisted.rows[0].count).toBe(1);
+
+    await expect(service.createOffer({
+      ...input,
+      title: "Conflicting replay",
+    })).rejects.toThrow(/Idempotency key reused/);
+    const commands = await pool!.query(
+      "SELECT count(*)::int AS count FROM marketplace_command_idempotency WHERE actor_account_id = $1::uuid AND idempotency_key = $2",
+      [owner, input.idempotencyKey],
+    );
+    expect(commands.rows[0].count).toBe(1);
+  });
+
   it("enforces marketplace account, offer and exchange invariants in PostgreSQL", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
     const addAccount = async (prefix: string, handlePrefix: string, name: string) => {
