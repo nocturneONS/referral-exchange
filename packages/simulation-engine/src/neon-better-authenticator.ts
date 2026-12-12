@@ -57,7 +57,9 @@ function mapIdentity(payload: JWTPayload, issuer: string): VerifiedMarketplaceId
     ? "Referral Exchange member"
     : safeText(profileName, "Referral Exchange member", 80);
   return {
-    authProvider: `neon-managed-better-auth:${issuer}`,
+    // Keep the provider namespace within the database 80-character limit while
+    // retaining issuer isolation across Neon projects/branches.
+    authProvider: `neon-managed-better-auth:${createHash("sha256").update(issuer).digest("hex").slice(0, 16)}`,
     subjectId,
     handle: createStableHandle(payload, subjectId),
     displayName,
