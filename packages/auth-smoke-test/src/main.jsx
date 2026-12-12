@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { authClient, verifySessionToken, callMarketplaceMeExchanges, callMarketplaceEncryptReferral, callMarketplaceCreateEncryptedTestOffer } from "./auth.js";
+import { authClient, verifySessionToken, callMarketplaceMeExchanges, callMarketplaceEncryptReferral, callMarketplaceCreateEncryptedTestOffer, callMarketplaceListOffers, callMarketplacePublishOffer, callMarketplaceRequestExchange, callMarketplaceAcceptExchange, callMarketplaceGetReferral } from "./auth.js";
 import "./style.css";
 
 function App() {
@@ -16,7 +16,7 @@ function App() {
   const [referralUrl, setReferralUrl] = useState("https://example.com/ref/demo-campaign");
   const [referralCode, setReferralCode] = useState("DEMO-REF-2026");
   const [encryptionResult, setEncryptionResult] = useState(null);
-  const [storageResult, setStorageResult] = useState(null);
+  const [storageResult, setStorageResult] = useState(null);\n  const [offerId, setOfferId] = useState("");\n  const [exchangeId, setExchangeId] = useState("");\n  const [marketplaceResult, setMarketplaceResult] = useState(null);\n  const [referralResult, setReferralResult] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
@@ -118,6 +118,42 @@ function App() {
     });
   }
 
+  function runMarketplace(action) {
+    return run(async () => {
+      const result = await action();
+      setMarketplaceResult(result);
+      if (!result.ok) throw new Error(`Operacja marketplace nie powiodła się (HTTP ${result.status}): ${result.body?.error || "brak szczegółów"}`);
+      const id = result.body?.data?.offerId || result.body?.data?.exchangeId;
+      if (id) {
+        if (result.body?.data?.offerId) setOfferId(id);
+        if (result.body?.data?.exchangeId) setExchangeId(id);
+      }
+      setMessage(`Operacja zakończona poprawnie (HTTP ${result.status}).`);
+    });
+  }
+
+  function listOffers() {
+    return runMarketplace(() => callMarketplaceListOffers());
+  }
+  function publishOffer() {
+    return runMarketplace(() => callMarketplacePublishOffer(offerId.trim()));
+  }
+  function requestExchange() {
+    return runMarketplace(() => callMarketplaceRequestExchange(offerId.trim()));
+  }
+  function acceptExchange() {
+    return runMarketplace(() => callMarketplaceAcceptExchange(exchangeId.trim()));
+  }
+  function revealReferral() {
+    return run(async () => {
+      const result = await callMarketplaceGetReferral(exchangeId.trim());
+      setMarketplaceResult(result);
+      if (!result.ok) throw new Error(`Pobranie referralowego dostępu nie powiodło się (HTTP ${result.status}): ${result.body?.error || "brak szczegółów"}`);
+      setReferralResult(result.body?.data ?? {});
+      setMessage("Referral został odszyfrowany i zwrócony zalogowanemu requesterowi.");
+    });
+  }
+
   function signOut() {
     return run(async () => {
       const result = await authClient.signOut();
@@ -143,7 +179,7 @@ function App() {
 
       <section className="notice">
         <strong>To jest środowisko testowe.</strong>
-        <span>Nie używaj hasła z innych serwisów ani danych, których nie chcesz zachować w testowej bazie. Nie ma tu jeszcze operacji marketplace.</span>
+        <span>Nie używaj hasła z innych serwisów ani prawdziwych danych referralowych. Panel zawiera kontrolowane operacje marketplace wyłącznie dla syntetycznych testów.</span>
       </section>
 
       <section className="panel">
@@ -228,7 +264,27 @@ function App() {
         </dl>}
       </section>
 
-      <footer><span>Referral Exchange · Test-only utility</span><span>Brak publicznego API marketplace</span></footer>
+      <section className="panel">
+        <div className="panel-head"><div><p className="eyebrow">06 / TWO-ACCOUNT MARKETPLACE E2E</p><h2>Test wymiany między kontami</h2></div><span className={marketplaceResult?.ok ? "status good" : "status"}>{marketplaceResult ? `HTTP ${marketplaceResult.status}` : "WAITING"}</span></div>
+        <p className="helper">Pełny test wymaga dwóch różnych kont. Konto A: utwórz ofertę w sekcji 05, opublikuj ją tutaj i skopiuj Offer ID. Wyloguj się. Konto B: zaloguj się, odśwież publiczne oferty i zgłoś wymianę. Następnie konto A akceptuje Exchange ID. Na końcu konto B pobiera referral. Każdy krok używa JWT aktualnie zalogowanego użytkownika.</p>
+        <div className="encryption-form">
+          <label>Offer ID<input value={offerId} onChange={(e) => setOfferId(e.target.value)} placeholder="UUID of test offer" /></label>
+          <div className="actions">
+            <button disabled={busy || !session} onClick={listOffers}>Pokaż publiczne oferty</button>
+            <button disabled={busy || !session || !offerId.trim()} onClick={publishOffer}>Opublikuj ofertę (konto A)</button>
+            <button disabled={busy || !session || !offerId.trim()} onClick={requestExchange}>Zgłoś wymianę (konto B)</button>
+          </div>
+          <label>Exchange ID<input value={exchangeId} onChange={(e) => setExchangeId(e.target.value)} placeholder="UUID of exchange" /></label>
+          <div className="actions">
+            <button disabled={busy || !session || !exchangeId.trim()} onClick={acceptExchange}>Zaakceptuj (konto A)</button>
+            <button disabled={busy || !session || !exchangeId.trim()} onClick={revealReferral}>Pobierz referral (konto B)</button>
+          </div>
+        </div>
+        {marketplaceResult && <dl className="claims"><div><dt>HTTP status</dt><dd>{marketplaceResult.status}</dd></div><div><dt>Odpowiedź API</dt><dd><pre>{JSON.stringify(marketplaceResult.body, null, 2)}</pre></dd></div></dl>}
+        {referralResult && <dl className="claims"><div><dt>Referral URL (tylko konto B)</dt><dd>{referralResult.referralUrl || "Brak"}</dd></div><div><dt>Referral code (tylko konto B)</dt><dd>{referralResult.referralCode || "Brak"}</dd></div></dl>}
+      </section>
+
+      <footer><span>Referral Exchange · Test-only utility</span><span>Brak publicznego API produkcyjnego</span></footer>
     </main>
   );
 }
