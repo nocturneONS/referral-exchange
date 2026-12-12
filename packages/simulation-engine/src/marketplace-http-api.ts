@@ -198,7 +198,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       const referralRoute = path.match(/^\/v1\/me\/exchanges\/([0-9a-f-]{36})\/referral$/i);
       if (request.method === "GET" && referralRoute) {
         const authHeader = request.headers.get("authorization");
-        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
         let identity: VerifiedMarketplaceIdentity;
         try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
         catch { throw new HttpError(401, "Authentication failed"); }
