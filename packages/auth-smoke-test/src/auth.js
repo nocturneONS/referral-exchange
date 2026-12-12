@@ -129,3 +129,62 @@ export async function callMarketplaceEncryptReferral({ referralUrl, referralCode
     token = null;
   }
 }
+
+
+export async function callMarketplaceCreateEncryptedTestOffer({ referralUrl, referralCode }) {
+  let token;
+  try {
+    token = await neonAuth.getJWTToken();
+    if (!token || typeof token !== "string") throw new Error("Neon SDK nie zwrócił prawidłowego JWT.");
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
+    const encryptedResponse = await fetch(`${MARKETPLACE_API_URL}/v1/me/encrypt-referral`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        ...(referralUrl ? { referralUrl } : {}),
+        ...(referralCode ? { referralCode } : {}),
+      }),
+      cache: "no-store",
+    });
+    let encryptedBody;
+    try { encryptedBody = await encryptedResponse.json(); } catch { encryptedBody = null; }
+    if (!encryptedResponse.ok) {
+      return { encryptionStatus: encryptedResponse.status, createStatus: null, ok: false };
+    }
+    const encrypted = encryptedBody?.data ?? {};
+    if ((!encrypted.referralUrlCiphertext && !encrypted.referralCodeCiphertext) ||
+        typeof encrypted.encryptionKeyRef !== "string") {
+      throw new Error("Worker nie zwrócił kompletnego pakietu zaszyfrowanych danych.");
+    }
+    const createResponse = await fetch(`${MARKETPLACE_API_URL}/v1/offers`, {
+      method: "POST",
+      headers: { ...headers, "Idempotency-Key": `e2e-offer-${crypto.randomUUID()}` },
+      body: JSON.stringify({
+        programId: "5f17dcd1-f896-4b4d-a9df-c34a46290d0f",
+        title: "E2E encrypted referral storage test",
+        description: "Synthetic test offer created by the authenticated E2E smoke panel.",
+        rewardSummary: "Test-only; no real reward.",
+        ...(encrypted.referralUrlCiphertext ? { referralUrlCiphertext: encrypted.referralUrlCiphertext } : {}),
+        ...(encrypted.referralCodeCiphertext ? { referralCodeCiphertext: encrypted.referralCodeCiphertext } : {}),
+        encryptionKeyRef: encrypted.encryptionKeyRef,
+      }),
+      cache: "no-store",
+    });
+    let createBody;
+    try { createBody = await createResponse.json(); } catch { createBody = null; }
+    return {
+      encryptionStatus: encryptedResponse.status,
+      createStatus: createResponse.status,
+      ok: createResponse.ok,
+      offerId: typeof createBody?.data?.offerId === "string" ? createBody.data.offerId : null,
+    };
+  } catch (error) {
+    throw new Error(error?.message || "Nie udało się utworzyć testowej oferty.");
+  } finally {
+    token = null;
+  }
+}
