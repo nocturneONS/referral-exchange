@@ -406,7 +406,7 @@ function App() {
             <button className="form-submit" disabled={busy || !selectedVariantId}>{busy ? "Zapisuję…" : "Utwórz szkic oferty →"}</button>
             {createdOfferId && <div className="created-box"><b>Szkic utworzony</b><code>{createdOfferId}</code><button type="button" onClick={publishCreated} disabled={busy}>Opublikuj ofertę</button></div>}
             <small className="form-note">Oferta może dotyczyć wyłącznie wybranego, zatwierdzonego wariantu rynku.</small>
-          </> : <div className="empty-state"><h3>Brak zatwierdzonych programów</h3><p>Nie można jeszcze utworzyć oferty. Możesz zaproponować dostawcę — administrator zweryfikuje go przed dodaniem do katalogu.</p><button type="button" onClick={()=>setActiveTab("propose-provider")}>Zaproponuj nowego dostawcę</button></div>}
+          </> : <div className="empty-state"><span>🔒</span><h3>Brak zatwierdzonych wariantów rynku</h3><p>Nie można jeszcze utworzyć szkicu. W katalogu nie ma aktywnego programu z zatwierdzonym wariantem kraju i waluty. Stare, niezweryfikowane programy są celowo wyłączone.</p><p>Możesz zgłosić dostawcę. Po ręcznej akceptacji administracji program i jego wariant rynkowy pojawią się tutaj, a formularz tworzenia oferty zostanie odblokowany.</p><button type="button" onClick={()=>setActiveTab("propose-provider")}>Zaproponuj dostawcę do katalogu</button></div>}
         </form>
       </div>}
 
