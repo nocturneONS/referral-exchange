@@ -90,6 +90,32 @@ jobs:
         with:
           node-version: 24
       - run: npm install
+      - name: Audit dependencies (fail on high or critical findings)
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const audit = JSON.parse(fs.readFileSync("/tmp/npm-audit.json", "utf8"));
+            if (audit.error) {
+              console.error("npm audit could not complete:", audit.error);
+              process.exit(1);
+            }
+            const totals = audit.metadata?.vulnerabilities ?? {};
+            console.log("Dependency audit totals:", JSON.stringify(totals));
+            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+              console.log(JSON.stringify({
+                name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                fixAvailable: item.fixAvailable,
+                via: item.via.map(v => typeof v === "string" ? v : { title: v.title, url: v.url, range: v.range })
+              }));
+            }
+            const blocking = Object.entries(audit.vulnerabilities ?? {})
+              .filter(([, item]) => ["high", "critical"].includes(item.severity));
+            if (blocking.length) process.exit(1);
+          '
       - run: npm test
       - name: Run reliability evidence profile regression tests
         run: npx vitest run tests/reliability-evidence.test.ts
