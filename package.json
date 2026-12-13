@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "simulate": "tsx packages/simulation-engine/src/cli.ts"
+    "simulate": "tsx packages/simulation-engine/src/cli.ts",
+    "provision:provider-mapping": "tsx scripts/provision-provider-subject-mapping.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
