@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  directoryListReferrals, directoryCreateReferral, directoryMyReferrals,
+  directoryListReferrals, directoryGetReferral, directoryCreateReferral, directoryMyReferrals,
   directoryUpdateReferral, directoryReportReferral, directoryAdminQueue, directoryAdminDecision,
 } from "./auth.js";
 
@@ -16,6 +16,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
   const [category, setCategory] = useState("");
   const [form, setForm] = useState({ providerId: "", marketVariantId: "", title: "", category: "Finanse", description: "", referralUrl: "", referralCode: "" });
   const [reporting, setReporting] = useState(null);
+  const [detail, setDetail] = useState(null);
   const [report, setReport] = useState({ reason: "broken_link", details: "" });
   const [moderationNote, setModerationNote] = useState("");
   const [view, setView] = useState("browse");
@@ -56,6 +57,11 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
       setView("mine"); await loadMine();
     }
   }
+  async function openDetail(id) {
+    const result = await directoryGetReferral(id);
+    if (!result.ok) { setLocalError(result.body?.error || "Nie udało się otworzyć szczegółów."); return; }
+    setDetail(result.body?.data?.referral || null);
+  }
   async function pause(id, status) {
     const result = await runTask(() => directoryUpdateReferral(id, status), status === "paused" ? "Referral został wstrzymany." : "Referral ponownie wysłany do moderacji.");
     if (result?.ok) await loadMine();
@@ -94,8 +100,10 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
         <small>{item.providerName} · {item.category} · {item.locale}</small><h3>{item.title}</h3><p>{item.description || "Brak dodatkowego opisu."}</p>
         {item.referralCode && <div className="directory-code"><span>REFERRAL CODE</span><code>{item.referralCode}</code></div>}
         <div className="directory-card-bottom"><span>◉ {item.viewsCount || 0} views</span>{item.referralUrl && <a href={item.referralUrl} target="_blank" rel="noreferrer">Otwórz referral ↗</a>}</div>
+        <button className="directory-detail-button" onClick={()=>openDetail(item.referralId)}>Szczegóły wpisu ↗</button>
         {user ? <button className="directory-report" onClick={()=>setReporting(item.referralId)}>Zgłoś nieaktualny link</button> : <small className="directory-report">Zaloguj się, aby zgłosić wpis</small>}
       </article>)}</div> : <div className="directory-empty"><b>NO MATCHING NODES</b><span>Brak opublikowanych referralów dla tych filtrów.</span></div>}
+      {detail && <div className="directory-detail-panel"><button className="directory-detail-close" onClick={()=>setDetail(null)}>×</button><small>{detail.providerName} · {detail.category} · {detail.countryCode}</small><h3>{detail.title}</h3><p>{detail.description || "Brak dodatkowego opisu."}</p>{detail.referralCode && <code>{detail.referralCode}</code>}{detail.referralUrl && <a href={detail.referralUrl} target="_blank" rel="noreferrer">Przejdź do programu poleceń ↗</a>}</div>}
       {reporting && <form className="directory-report-form" onSubmit={sendReport}><b>ZGŁOŚ WPIS</b><select value={report.reason} onChange={e=>setReport({...report,reason:e.target.value})}><option value="broken_link">Link nie działa</option><option value="expired">Program wygasł</option><option value="misleading">Nieprawidłowe informacje</option><option value="abuse">Nadużycie</option><option value="other">Inne</option></select><textarea value={report.details} onChange={e=>setReport({...report,details:e.target.value})} maxLength="1000" placeholder="Dodatkowe informacje…"/><button disabled={busy}>Wyślij zgłoszenie</button><button type="button" className="quiet" onClick={()=>setReporting(null)}>Anuluj</button></form>}
     </>}
     {view === "add" && user && <div className="directory-add-layout">
