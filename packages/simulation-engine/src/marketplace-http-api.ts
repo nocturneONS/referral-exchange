@@ -72,9 +72,11 @@ function assertOnlyKeys(body: Record<string, unknown>, allowed: readonly string[
   if (unknown.length) throw new HttpError(400, "Request contains unsupported fields");
 }
 
+const UNSAFE_CONTROL_CHARACTERS = /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/;
+
 function requireString(body: Record<string, unknown>, key: string, max = 500): string {
   const value = body[key];
-  if (typeof value !== "string" || !value.trim() || value.length > max) {
+  if (typeof value !== "string" || !value.trim() || value.length > max || UNSAFE_CONTROL_CHARACTERS.test(value)) {
     throw new HttpError(400, `${key} is required and must be at most ${max} characters`);
   }
   return value;
@@ -82,7 +84,7 @@ function requireString(body: Record<string, unknown>, key: string, max = 500): s
 
 function editableString(body: Record<string, unknown>, key: string, max: number, min = 0): string {
   const value = body[key];
-  if (typeof value !== "string" || value.length > max || value.trim().length < min) {
+  if (typeof value !== "string" || value.length > max || value.trim().length < min || UNSAFE_CONTROL_CHARACTERS.test(value)) {
     throw new HttpError(400, `${key} must be a string between ${min} and ${max} characters`);
   }
   return value;
@@ -91,7 +93,9 @@ function editableString(body: Record<string, unknown>, key: string, max: number,
 function optionalString(body: Record<string, unknown>, key: string, max: number): string | undefined {
   const value = body[key];
   if (value === undefined || value === null) return undefined;
-  if (typeof value !== "string" || value.length > max) throw new HttpError(400, `${key} must be a string of at most ${max} characters`);
+  if (typeof value !== "string" || value.length > max || UNSAFE_CONTROL_CHARACTERS.test(value)) {
+    throw new HttpError(400, `${key} must be a string of at most ${max} characters`);
+  }
   return value;
 }
 
