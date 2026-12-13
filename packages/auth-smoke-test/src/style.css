@@ -325,3 +325,13 @@ body{background:#f7f8f6;color:#1e2932}
 .directory-report-form .quiet{border:0;background:none;color:#91b39e}
 .directory-error{padding:12px;border:1px solid rgba(255,120,120,.35);color:#ffaaaa;border-radius:8px}
 @media(max-width:760px){.directory-heading{display:block}.directory-live{display:inline-block;margin-top:12px}.directory-filters{grid-template-columns:1fr}.directory-add-layout{grid-template-columns:1fr}.directory-own-list>article{grid-template-columns:1fr}.directory-actions{grid-column:auto}}
+
+
+.directory-detail-button{display:block;margin:12px 0 0;padding:0;border:0;background:none;color:#80eaa8;font-size:11px;cursor:pointer}
+.directory-detail-panel{position:relative;margin:18px 0;padding:22px;border:1px solid rgba(92,255,161,.45);border-radius:12px;background:linear-gradient(130deg,rgba(13,46,29,.95),rgba(4,17,12,.98));box-shadow:0 0 34px rgba(65,255,143,.08)}
+.directory-detail-panel small{color:#85c69f;font:10px ui-monospace,monospace}
+.directory-detail-panel h3{margin:8px 0;color:#eafff1;font-size:24px}
+.directory-detail-panel p{color:#a7c8b3;line-height:1.6}
+.directory-detail-panel code{display:inline-block;margin:8px 8px 8px 0;padding:9px 12px;border:1px dashed rgba(102,255,163,.3);color:#8effb7}
+.directory-detail-panel>a{display:inline-block;margin:8px;color:#8effb7;font-weight:700}
+.directory-detail-close{position:absolute;right:12px;top:10px;border:0;background:none;color:#9ac8aa;font-size:22px;cursor:pointer}
