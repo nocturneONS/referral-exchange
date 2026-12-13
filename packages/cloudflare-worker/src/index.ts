@@ -16,6 +16,8 @@ export interface ReferralExchangeWorkerEnv {
   NEON_AUTH_JWKS_URL: string;
   MARKETPLACE_PLATFORM_SOURCE_ID: string;
   REFERRAL_EXCHANGE_ENCRYPTION_KEY?: CryptoKey;
+  /** Optional HMAC pepper; raw IP addresses are never persisted. */
+  ABUSE_SIGNAL_HMAC_SECRET?: string;
 }
 
 const ALLOWED_BROWSER_ORIGIN = "https://nocturneons.github.io";
@@ -62,6 +64,16 @@ function createPreflightResponse(request: Request): Response {
       "Cache-Control": "no-store",
     },
   });
+}
+
+
+async function fingerprintIp(ipAddress: string, secret: string): Promise<Buffer> {
+  const key = await crypto.subtle.importKey(
+    "raw", new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"],
+  );
+  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ipAddress));
+  return Buffer.from(new Uint8Array(digest));
 }
 
 function required(value: string | undefined, name: string): string {
@@ -140,6 +152,12 @@ export default {
         encryptReferral: (input) => {
           if (!env.REFERRAL_EXCHANGE_ENCRYPTION_KEY) throw new Error("Encryption key binding is unavailable");
           return encryptReferralSecrets(env.REFERRAL_EXCHANGE_ENCRYPTION_KEY, input);
+        },
+        observeAccountAccess: async ({ accountId, ipAddress }) => {
+          const secret = env.ABUSE_SIGNAL_HMAC_SECRET;
+          if (!secret || !ipAddress || ipAddress.length > 64 || /[\\s,]/.test(ipAddress)) return;
+          const ipFingerprint = await fingerprintIp(ipAddress, secret);
+          await service.recordAccountIpObservation({ accountId, ipFingerprint });
         },
         decryptReferral: (input) => {
           if (!env.REFERRAL_EXCHANGE_ENCRYPTION_KEY) throw new Error("Encryption key binding is unavailable");
