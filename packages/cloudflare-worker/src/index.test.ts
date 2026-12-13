@@ -74,4 +74,39 @@ describe("Referral Exchange Cloudflare Worker", () => {
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "Bearer authentication is required" });
   });
+
+
+  it("does not enable HSTS includeSubDomains on the shared workers.dev hostname", async () => {
+    const response = await worker.fetch(
+      new Request("https://referral-exchange-api-test.example/healthz"),
+      {} as never,
+    );
+    expect(response.headers.get("strict-transport-security")).toBe("max-age=31536000");
+  });
+
+  it("adds security headers to rejected-origin and rejected-preflight responses", async () => {
+    const rejectedOrigin = await worker.fetch(
+      new Request("https://referral-exchange-api-test.example/healthz", {
+        headers: { origin: "https://attacker.example" },
+      }),
+      {} as never,
+    );
+    expect(rejectedOrigin.status).toBe(403);
+    expect(rejectedOrigin.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(rejectedOrigin.headers.get("content-security-policy")).toContain("default-src 'none'");
+
+    const rejectedPreflight = await worker.fetch(
+      new Request("https://referral-exchange-api-test.example/v1/offers", {
+        method: "OPTIONS",
+        headers: {
+          origin: "https://nocturneons.github.io",
+          "access-control-request-headers": "authorization, x-unapproved-header",
+        },
+      }),
+      {} as never,
+    );
+    expect(rejectedPreflight.status).toBe(403);
+    expect(rejectedPreflight.headers.get("x-content-type-options")).toBe("nosniff");
+  });
+
 });
