@@ -22,6 +22,7 @@ import { runRecommenderAccountabilityStudy, exportRecommenderAccountabilityMarkd
 import { runModerationCohortCalibration, exportModerationCohortCalibrationMarkdown } from "./moderation-cohort-calibration.js";
 import { runSignalProvenanceStudy } from "./signal-provenance.js";
 import { EventRegistry } from "./event-registry.js";
+import { runScenarioEvidenceEvaluation } from "./scenario-evidence-evaluation.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -40,7 +41,77 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("event-registry")) {
+if (args.has("evidence-matrix") || args.has("evidence-scenario")) {
+  const scenarios: AttackScenarioType[] = args.has("evidence-matrix")
+    ? ["organic_control", "trusted_hub", "closed_ring", "sybil_cluster", "kyc_collusion", "repeated_pair", "distributed_network"]
+    : [(args.get("evidence-scenario") ?? "organic_control") as AttackScenarioType];
+  const reports = scenarios.map((scenario, index) => runScenarioEvidenceEvaluation({
+    runId: scenarios.length === 1 ? runId : `${runId}-${scenario}`,
+    seed: seed + index,
+    asOf,
+    totalUsers: numberArg("users", 500),
+    foundingUsers: numberArg("founding", 25),
+    exchangeCount: numberArg("exchanges", 1200),
+    scenario,
+  }));
+  const campaign = {
+    runId,
+    generatedAt: new Date(asOf).toISOString(),
+    mode: scenarios.length === 1 ? "single" : "matrix",
+    scenarios: reports.map(result => ({
+      runId: result.runId,
+      scenario: result.scenario,
+      accountCount: result.accountCount,
+      exchangeCount: result.exchangeCount,
+      evidenceRecordCount: result.evidenceRecordCount,
+      report: result.report,
+    })),
+  };
+  const markdown = [
+    "# SL5 scenario-to-evidence campaign",
+    "",
+    `- Run: ${runId}`,
+    `- Generated at: ${campaign.generatedAt}`,
+    `- Mode: ${campaign.mode}`,
+    "",
+    ...reports.flatMap(result => [
+      `## ${result.scenario}`,
+      "",
+      `- Accounts: ${result.accountCount}`,
+      `- Exchanges generated: ${result.exchangeCount}`,
+      `- Evidence records: ${result.evidenceRecordCount}`,
+      `- Cross-cohort indistinguishable fingerprint groups: ${result.report.identifiability.crossCohortIndistinguishableGroups}`,
+      "",
+      "| Cohort | Subjects | Mean completed | Mean counterparties | Mean concentration | Conflicts | Missing sources |",
+      "|---|---:|---:|---:|---:|---:|---:|",
+      ...result.report.cohortSummaries.map(row =>
+        `| ${row.cohort} | ${row.subjects} | ${row.meanEligibleCompletions.toFixed(2)} | ${row.meanUniqueCounterparties.toFixed(2)} | ${row.meanCounterpartyConcentration.toFixed(3)} | ${row.subjectsWithConflicts} | ${row.subjectsWithMissingSources} |`),
+      "",
+      result.report.identifiability.conclusion,
+      "",
+    ]),
+    "## Interpretation limits",
+    "",
+    "- Cohort labels are analyst-only and are joined after evidence derivation.",
+    "- Mutual confirmations are simulated; no provider verification is fabricated.",
+    "- This is descriptive cohort evaluation, not a validated fraud classifier.",
+    "- No scores, restrictions, KYC triggers or enforcement decisions are produced.",
+    "",
+  ].join("\\n");
+  await writeFile(resolve(outputDir, `${runId}.sl5-scenario-evidence.json`), JSON.stringify(campaign, null, 2) + "\\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.sl5-scenario-evidence.md`), markdown, "utf8");
+  process.stdout.write(JSON.stringify({
+    runId,
+    scenarios: reports.map(result => ({
+      scenario: result.scenario,
+      accounts: result.accountCount,
+      exchanges: result.exchangeCount,
+      evidenceRecords: result.evidenceRecordCount,
+      crossCohortIndistinguishableGroups: result.report.identifiability.crossCohortIndistinguishableGroups,
+      cohorts: result.report.cohortSummaries.map(row => ({ cohort: row.cohort, subjects: row.subjects })),
+    })),
+  }, null, 2) + "\\n");
+} else if (args.has("event-registry")) {
   let sequence = 0;
   const registry = new EventRegistry({ idFactory: () => "study-event-" + (++sequence), clock: () => "2026-12-09T10:00:00.000Z" });
   const payload = { subjectId: "account-early-1", eventType: "exchange.created", eventVersion: 1, occurredAt: "2026-12-09T09:00:00.000Z", source: "provider" as const, sourceRecordId: "provider-exchange-1", idempotencyKey: "delivery-1", payloadDigest: "sha256:fixture" };
