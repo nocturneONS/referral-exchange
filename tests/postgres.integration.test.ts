@@ -211,12 +211,12 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       encryptionKeyRef: "kms://integration/test-key",
     });
     expect(await service.createOffer({
-      actorAccountId: owner, idempotencyKey: createKey, programId: program,
+      actorAccountId: owner, idempotencyKey: createKey, programId: program, marketVariantId,
       title: "Marketplace service test", referralUrlCiphertext: Buffer.from("encrypted-test-payload"),
       encryptionKeyRef: "kms://integration/test-key",
     })).toBe(offerId);
     await expect(service.createOffer({
-      actorAccountId: owner, idempotencyKey: createKey, programId: program,
+      actorAccountId: owner, idempotencyKey: createKey, programId: program, marketVariantId,
       title: "Different payload", referralUrlCiphertext: Buffer.from("encrypted-test-payload"),
       encryptionKeyRef: "kms://integration/test-key",
     })).rejects.toThrow(/Idempotency key reused/);
