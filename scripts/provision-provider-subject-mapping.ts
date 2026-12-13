@@ -1,4 +1,7 @@
-import { providerSubjectMappingDigest, validateProviderSubjectMappingInput } from "../packages/simulation-engine/src/provider-subject-mapping-provisioning.js";
+import {
+  providerSubjectMappingDigest,
+  validateProviderSubjectMappingInput,
+} from "../packages/simulation-engine/src/provider-subject-mapping-provisioning.js";
 import { stdin } from "node:process";
 import { Client } from "pg";
 
@@ -9,10 +12,11 @@ async function readStdin(): Promise<string> {
 }
 
 async function main(): Promise<void> {
-  const apply = process.argv.includes("--apply");
-  if (process.argv.some((arg) => arg !== "--apply" && arg !== process.argv[0] && arg !== process.argv[1])) {
-    throw new Error("Usage: npm exec tsx -- scripts/provision-provider-subject-mapping.ts [--apply] < mapping.json");
+  const args = process.argv.slice(2);
+  if (args.some((arg) => arg !== "--apply") || args.filter((arg) => arg === "--apply").length > 1) {
+    throw new Error("Usage: npm run provision:provider-mapping [-- --apply] < mapping.json");
   }
+  const apply = args.includes("--apply");
 
   const databaseUrl = process.env.DATABASE_URL;
   const mappingKey = process.env.PROVIDER_SUBJECT_MAPPING_KEY;
@@ -21,14 +25,13 @@ async function main(): Promise<void> {
     throw new Error("PROVIDER_SUBJECT_MAPPING_KEY must contain at least 32 UTF-8 bytes");
   }
 
-  const input = validate(JSON.parse(await readStdin()));
-  const digest = createHmac("sha256", mappingKey)
-    .update(input.sourceId, "utf8")
-    .update("\n", "utf8")
-    .update(input.subjectReference, "utf8")
-    .digest();
+  const input = validateProviderSubjectMappingInput(JSON.parse(await readStdin()));
+  const digest = providerSubjectMappingDigest(mappingKey, input.sourceId, input.subjectReference);
 
-  const client = new Client({ connectionString: databaseUrl, application_name: "referral-exchange-provider-mapping-provisioner" });
+  const client = new Client({
+    connectionString: databaseUrl,
+    application_name: "referral-exchange-provider-mapping-provisioner",
+  });
   await client.connect();
   try {
     await client.query("BEGIN");
@@ -51,7 +54,9 @@ async function main(): Promise<void> {
        WHERE source_id = $1 AND external_subject_digest = $2`,
       [input.sourceId, digest],
     );
-    if (existing.rowCount) throw new Error("Mapping already exists; use a separately reviewed revoke/relink procedure");
+    if (existing.rowCount) {
+      throw new Error("Mapping already exists; use a separately reviewed revoke/relink procedure");
+    }
 
     if (apply) {
       await client.query(
@@ -61,10 +66,10 @@ async function main(): Promise<void> {
         [input.sourceId, digest, input.accountId],
       );
       await client.query("COMMIT");
-      process.stdout.write("Provider subject mapping created. Raw subject reference was not stored.\n");
+      process.stdout.write("Provider subject mapping created. Raw subject reference was not stored.\\n");
     } else {
       await client.query("ROLLBACK");
-      process.stdout.write("Dry run passed. No mapping was written. Re-run with --apply to commit.\n");
+      process.stdout.write("Dry run passed. No mapping was written. Re-run with -- --apply to commit.\\n");
     }
   } catch (error) {
     await client.query("ROLLBACK").catch(() => undefined);
@@ -76,6 +81,6 @@ async function main(): Promise<void> {
 
 main().catch((error: unknown) => {
   const message = error instanceof Error ? error.message : "Unknown provisioning error";
-  process.stderr.write(`${message}\n`);
+  process.stderr.write(`${message}\\n`);
   process.exitCode = 1;
 });
