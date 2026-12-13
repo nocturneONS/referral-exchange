@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import type { EvidenceSubjectResolver } from "./evidence-ingestion.js";
+import type { AsyncEvidenceSubjectResolver } from "./evidence-ingestion.js";
 import type { PgPool } from "./postgres-event-store.js";
 
 export interface ProviderSubjectMappingResolverOptions {
@@ -16,7 +16,7 @@ export interface ProviderSubjectMappingResolverOptions {
  * Mapping writes are intentionally not implemented here: linking/unlinking is
  * an operator-controlled workflow, never a provider callback operation.
  */
-export class PostgresProviderSubjectResolver implements EvidenceSubjectResolver {
+export class PostgresProviderSubjectResolver implements AsyncEvidenceSubjectResolver {
   private readonly mappingKey: string;
 
   constructor(private readonly options: ProviderSubjectMappingResolverOptions) {
