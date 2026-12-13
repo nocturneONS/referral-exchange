@@ -130,3 +130,36 @@ Cloudflare Worker. Migration 010 is committed to the feature branch only and
 has **not** been applied to Neon. Applying it requires separate explicit
 approval. A future provisioning utility and provider-specific normalizers are
 still required before a provider can be activated.
+
+
+## Trusted mapping provisioning utility
+
+The repository includes `scripts/provision-provider-subject-mapping.ts` for
+controlled operator provisioning. It reads a single JSON object from stdin
+(`sourceId`, `subjectReference`, `accountId`), computes the same
+source-scoped HMAC digest as the resolver, verifies that both the provider
+source and target account are active, and inserts only the digest. The raw
+subject reference is never written to PostgreSQL or printed.
+
+Set `DATABASE_URL` to a trusted operator connection and
+`PROVIDER_SUBJECT_MAPPING_KEY` to the dedicated mapping key (at least 32
+UTF-8 bytes). This key must match the Worker's resolver key and must not be a
+provider HMAC secret or the referral-encryption key. Do not put either value in
+source control, command arguments, or chat. Apply migration 010 first through
+the separately approved database migration process.
+
+The command is dry-run by default and rolls back after validation. Only an
+explicit `--apply` commits the mapping. Use a secure input pipe rather than
+typing a real provider subject into shell history. Example shape (with values
+supplied from a protected local source):
+
+```sh
+npm run provision:provider-mapping < /secure/path/mapping-input.json
+npm run provision:provider-mapping -- --apply < /secure/path/mapping-input.json
+```
+
+The input file contains a raw provider reference and must be protected and
+deleted according to the operator's data-handling policy after use. The tool
+does not support overwriting, reassigning, or revoking an existing mapping;
+those actions require a separately reviewed workflow. The provisioner has not
+been run against Neon, and migration 010 remains unapplied.
