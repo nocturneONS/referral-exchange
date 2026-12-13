@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS referral_providers (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   approved_at timestamptz,
-  approved_by uuid REFERENCES marketplace_admin_accounts(account_id) ON DELETE SET NULL,
+  approved_by uuid REFERENCES public.marketplace_admin_accounts(account_id) ON DELETE SET NULL,
   CHECK (official_website IS NULL OR (length(official_website) <= 2048 AND official_website ~ '^https://'))
 );
 INSERT INTO referral_providers (provider_key, display_name, status)
@@ -44,7 +44,7 @@ CREATE TABLE IF NOT EXISTS program_market_variants (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   approved_at timestamptz,
-  approved_by uuid REFERENCES marketplace_admin_accounts(account_id) ON DELETE SET NULL,
+  approved_by uuid REFERENCES public.marketplace_admin_accounts(account_id) ON DELETE SET NULL,
   UNIQUE (program_id, country_code, locale),
   UNIQUE (program_id, variant_id)
 );
@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS provider_proposals (
   status text NOT NULL DEFAULT 'pending_review'
     CHECK (status IN ('draft', 'pending_review', 'needs_changes', 'approved', 'rejected', 'withdrawn')),
   review_note text,
-  reviewed_by uuid REFERENCES marketplace_admin_accounts(account_id) ON DELETE SET NULL,
+  reviewed_by uuid REFERENCES public.marketplace_admin_accounts(account_id) ON DELETE SET NULL,
   reviewed_at timestamptz,
   resulting_provider_id uuid REFERENCES referral_providers(provider_id) ON DELETE RESTRICT,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
