@@ -30,6 +30,20 @@ CREATE INDEX IF NOT EXISTS abuse_admin_audit_log_created_idx
 CREATE INDEX IF NOT EXISTS abuse_admin_audit_log_target_idx
   ON abuse_admin_audit_log (target_account_id, created_at DESC);
 
+
+CREATE TABLE IF NOT EXISTS account_risk_assessment_history (
+  history_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  account_id uuid NOT NULL REFERENCES accounts(account_id) ON DELETE CASCADE,
+  risk_score smallint NOT NULL CHECK (risk_score BETWEEN 0 AND 100),
+  risk_level text NOT NULL CHECK (risk_level IN ('low', 'review', 'step_up')),
+  signals jsonb NOT NULL DEFAULT '{}'::jsonb,
+  evaluated_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+CREATE INDEX IF NOT EXISTS account_risk_assessment_history_account_idx
+  ON account_risk_assessment_history (account_id, evaluated_at DESC);
+GRANT SELECT, INSERT ON TABLE public.account_risk_assessment_history
+  TO referral_exchange_marketplace_runtime;
+
 GRANT SELECT ON TABLE public.marketplace_admin_accounts TO referral_exchange_marketplace_runtime;
 GRANT SELECT, UPDATE ON TABLE public.account_risk_assessments TO referral_exchange_marketplace_runtime;
 GRANT SELECT, INSERT ON TABLE public.abuse_admin_audit_log TO referral_exchange_marketplace_runtime;
