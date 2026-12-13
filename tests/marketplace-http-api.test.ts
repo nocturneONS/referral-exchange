@@ -345,6 +345,28 @@ describe("marketplace HTTP command API", () => {
     expect(service.createOffer).not.toHaveBeenCalled();
   });
 
+  it("rejects unsafe control characters in offer text while preserving ordinary SQL-looking text as data", async () => {
+    const { handler, service } = setup();
+    const base = {
+      programId: "44444444-4444-4444-8444-444444444444",
+      marketVariantId: "55555555-5555-4555-8555-555555555555",
+      referralCodeCiphertext: Buffer.from("encrypted-secret").toString("base64"),
+      encryptionKeyRef: "kms://test/key-v1",
+    };
+    const controlCharacter = await handler(request("/v1/offers", {
+      ...base, title: "Valid title\\u0000<script>",
+    }, { "idempotency-key": "control-test-0001" }));
+    expect(controlCharacter.status).toBe(400);
+    expect(service.createOffer).not.toHaveBeenCalled();
+
+    const sqlLookingTitle = "Referral'); DROP TABLE referral_offers; --";
+    const accepted = await handler(request("/v1/offers", {
+      ...base, title: sqlLookingTitle,
+    }, { "idempotency-key": "sql-text-test-0001" }));
+    expect(accepted.status).toBe(201);
+    expect(service.createOffer).toHaveBeenCalledWith(expect.objectContaining({ title: sqlLookingTitle }));
+  });
+
   it("routes offer publication and exchange lifecycle commands through the authenticated account", async () => {
     const { handler, service } = setup();
     expect((await handler(request(`/v1/offers/${offerId}/publish`))).status).toBe(200);
