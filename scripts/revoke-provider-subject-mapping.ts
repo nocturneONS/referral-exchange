@@ -1,6 +1,6 @@
 import {
   providerSubjectMappingDigest,
-  validateProviderSubjectMappingInput,
+  validateProviderSubjectReferenceInput,
 } from "../packages/simulation-engine/src/provider-subject-mapping-provisioning.js";
 import { stdin } from "node:process";
 import { Client } from "pg";
@@ -25,10 +25,7 @@ async function main(): Promise<void> {
     throw new Error("PROVIDER_SUBJECT_MAPPING_KEY must contain at least 32 UTF-8 bytes");
   }
 
-  const input = validateProviderSubjectMappingInput({
-    ...JSON.parse(await readStdin()),
-    accountId: "123e4567-e89b-42d3-a456-426614174000",
-  });
+  const input = validateProviderSubjectReferenceInput(JSON.parse(await readStdin()));
   const digest = providerSubjectMappingDigest(mappingKey, input.sourceId, input.subjectReference);
 
   const client = new Client({
