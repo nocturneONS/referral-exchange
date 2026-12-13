@@ -356,6 +356,9 @@ export class PostgresMarketplaceService {
            FROM referral_programs p
            WHERE o.offer_id = $1::uuid AND o.owner_account_id = $2::uuid
              AND o.program_id = p.program_id AND p.program_status = 'active'
+             AND EXISTS (SELECT 1 FROM referral_providers rp WHERE rp.provider_id = p.provider_id AND rp.status = 'active')
+             AND EXISTS (SELECT 1 FROM program_market_variants mv WHERE mv.program_id = p.program_id
+                         AND mv.variant_id = o.market_variant_id AND mv.status = 'active')
              AND o.has_referral_secret = true
              AND o.offer_status IN ('draft', 'paused')
            RETURNING owner_account_id`,
@@ -544,6 +547,9 @@ export class PostgresMarketplaceService {
                 o.created_at, o.published_at
          FROM referral_offers o
          JOIN referral_programs p ON p.program_id = o.program_id AND p.program_status = 'active'
+         JOIN referral_providers provider ON provider.provider_id = p.provider_id AND provider.status = 'active'
+         JOIN program_market_variants mv ON mv.program_id = p.program_id
+           AND mv.variant_id = o.market_variant_id AND mv.status = 'active'
          JOIN accounts a ON a.account_id = o.owner_account_id AND a.account_status = 'active'
          WHERE o.offer_status = 'active' AND ($1::uuid IS NULL OR o.program_id = $1::uuid)
          ORDER BY o.published_at DESC, o.offer_id
