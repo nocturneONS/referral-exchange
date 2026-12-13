@@ -14,17 +14,17 @@ on:
         default: "20261214,20261215,20261216,20261217,20261218"
         type: string
       users:
-        description: "Synthetic population size per topology (50-5000)"
+        description: "Synthetic population size per topology (50-1000)"
         required: true
         default: "500"
         type: string
       founding:
-        description: "Founding cohort size (1..users)"
+        description: "Founding cohort size (1..users-1)"
         required: true
         default: "25"
         type: string
       exchanges:
-        description: "Synthetic exchanges per topology (1-10000)"
+        description: "Synthetic exchanges per topology (1-5000)"
         required: true
         default: "1200"
         type: string
