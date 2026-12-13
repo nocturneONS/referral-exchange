@@ -290,3 +290,7 @@ export async function marketplaceVerifyEmail(email, otp) {
   if (result.error) throw new Error(result.error.message || "Kod OTP jest nieprawidłowy lub wygasł.");
   return result.data;
 }
+
+export async function marketplaceListMyOffers() {
+  return marketplaceRequest("/v1/me/offers?limit=50&offset=0");
+}
