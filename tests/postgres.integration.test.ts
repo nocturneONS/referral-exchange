@@ -536,7 +536,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       offerStatus: "active",
       closedAt: null,
     });
-    expect(ownerOffers.find(offer => offer.offerId === offerId)?.updatedAt).toMatch(/^\\d{4}-\\d{2}-\\d{2}T/);
+    expect(ownerOffers.find(offer => offer.offerId === offerId)?.updatedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     await expect(service.listMyOffers({ accountId: requester })).resolves.toEqual([]);
 
     await service.acceptExchange({
