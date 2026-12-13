@@ -153,12 +153,14 @@ export function runScenarioEvidenceEvaluation(config: ScenarioEvidenceEvaluation
   };
   const generated = generateAttackScenario(population.accounts, scenarioConfig);
   const coordinated = new Set(generated.oracle.coordinatedAccountIds);
+  const newcomerTargets = new Set(generated.oracle.targetAccountIds);
+  const organicControlExclusions = new Set([...coordinated, ...newcomerTargets]);
   const attackExchanges = generated.exchanges;
   // Every adversarial campaign receives a matched organic background of equal size.
   // Controls are drawn only from non-coordinated accounts, so their activity cannot
   // dilute the attack graph or give a coordinated operator an organic control label.
   const controlExchanges = config.scenario === "organic_control" ? [] : generateMatchedOrganicControls(
-    population.accounts, coordinated, config.exchangeCount, config.runId, config.seed, population.asOf,
+    population.accounts, organicControlExclusions, config.exchangeCount, config.runId, config.seed, population.asOf,
   );
   const exchanges = [...attackExchanges, ...controlExchanges]
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
