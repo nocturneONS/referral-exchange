@@ -412,3 +412,5 @@ body{background:#f7f8f6;color:#1e2932}
 .market-shell[data-theme="light"] .directory-report-form .quiet{color:#62736a}
 @media(max-width:900px){.market-header{align-items:flex-start;flex-wrap:wrap}.market-nav{order:3;width:100%;overflow-x:auto;padding-bottom:4px}.market-account{margin-left:auto}}
 @media(max-width:600px){.theme-toggle{padding:7px 9px}.theme-toggle span:last-child{display:none}}
+
+html[data-theme="light"],html[data-theme="light"] body{background:#f4f7f5!important;color:#17251e!important}html[data-theme="dark"],html[data-theme="dark"] body{background:#0d1218!important;color:#edf3f7!important}
