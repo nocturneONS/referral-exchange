@@ -153,7 +153,8 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     const platformSource = "market-platform-" + suffix;
     await provisionPlatformSource(platformSource, [
       "account.created", "referral_offer.created", "referral_offer.published", "exchange.requested",
-      "exchange.accepted", "exchange.started", "exchange.cancelled", "exchange.disputed", "exchange.completed", "referral_offer.updated",
+      "exchange.accepted", "exchange.started", "exchange.cancelled", "exchange.disputed", "exchange.completed",
+      "exchange.completion_confirmed", "referral_offer.updated",
     ]);
     const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
     const owner = await service.provisionAccount({
