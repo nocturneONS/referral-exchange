@@ -395,6 +395,49 @@ export class PostgresMarketplaceService {
     return this.transition(input, "start_exchange", "in_progress", ["accepted"], "exchange.started", "participant");
   }
 
+  async confirmExchangeCompletion(input: MarketplaceCommandInput): Promise<string> {
+    uuid(input.entityId, "exchangeId");
+    return this.command(input.actorAccountId, input.idempotencyKey, "confirm_exchange_completion", "exchange",
+      { exchangeId: input.entityId }, async client => {
+        const selected = await client.query<{
+          owner_account_id: string; requester_account_id: string; exchange_status: string;
+          owner_completion_confirmed_at: Date | string | null;
+          requester_completion_confirmed_at: Date | string | null;
+        }>(
+          `SELECT owner_account_id, requester_account_id, exchange_status,
+                  owner_completion_confirmed_at, requester_completion_confirmed_at
+           FROM exchanges WHERE exchange_id = $1::uuid FOR UPDATE`,
+          [input.entityId],
+        );
+        const row = selected.rows[0];
+        if (!row || ![row.owner_account_id, row.requester_account_id].includes(input.actorAccountId)) {
+          throw new Error("Exchange not found or actor is not a participant");
+        }
+        if (row.exchange_status !== "in_progress") {
+          throw new Error("Only an in-progress exchange can be completion-confirmed");
+        }
+        const isOwner = row.owner_account_id === input.actorAccountId;
+        const alreadyConfirmed = isOwner ? row.owner_completion_confirmed_at : row.requester_completion_confirmed_at;
+        if (alreadyConfirmed) throw new Error("This participant has already confirmed completion");
+        const ownerConfirmed = isOwner || Boolean(row.owner_completion_confirmed_at);
+        const requesterConfirmed = !isOwner || Boolean(row.requester_completion_confirmed_at);
+        const completed = ownerConfirmed && requesterConfirmed;
+        await client.query(
+          `UPDATE exchanges
+           SET owner_completion_confirmed_at = CASE WHEN $2::boolean THEN COALESCE(owner_completion_confirmed_at, clock_timestamp()) ELSE owner_completion_confirmed_at END,
+               requester_completion_confirmed_at = CASE WHEN $3::boolean THEN COALESCE(requester_completion_confirmed_at, clock_timestamp()) ELSE requester_completion_confirmed_at END,
+               exchange_status = CASE WHEN $4::boolean THEN 'completed' ELSE exchange_status END
+           WHERE exchange_id = $1::uuid`,
+          [input.entityId, isOwner, !isOwner, completed],
+        );
+        return { id: input.entityId, event: {
+          subjectId: input.actorAccountId, actorId: input.actorAccountId,
+          eventType: completed ? "exchange.completed" : "exchange.completion_confirmed",
+          details: { exchangeId: input.entityId, participantRole: isOwner ? "owner" : "requester", bothConfirmed: completed },
+        } };
+      });
+  }
+
   async cancelExchange(input: MarketplaceCommandInput): Promise<string> {
     return this.transition(input, "cancel_exchange", "cancelled", ["requested", "accepted", "in_progress", "disputed"], "exchange.cancelled", "participant");
   }
