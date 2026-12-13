@@ -874,7 +874,7 @@ export class PostgresMarketplaceService {
   }
 
   async listAbuseRiskAccounts(input: {
-    riskLevel?: "low" | "review" | "step_up";
+    riskLevel?: "low" | "review" | "step_up" | "elevated";
     reviewStatus?: "unreviewed" | "reviewed" | "false_positive" | "escalated";
     limit?: number;
   } = {}): Promise<Array<{
@@ -927,7 +927,7 @@ export class PostgresMarketplaceService {
              LIMIT 10
            ) grouped
          ) rel ON true
-         WHERE ($1::text IS NULL OR r.risk_level = $1)
+         WHERE ($1::text IS NULL OR ($1 = 'elevated' AND r.risk_score >= 20) OR ($1 <> 'elevated' AND r.risk_level = $1))
            AND ($2::text IS NULL OR r.review_status = $2)
          ORDER BY r.risk_score DESC, r.evaluated_at DESC
          LIMIT $3`,
