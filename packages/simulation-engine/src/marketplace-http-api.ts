@@ -1,4 +1,5 @@
 import type { PostgresMarketplaceService } from "./postgres-marketplace-service.js";
+import type { IpRiskThresholds } from "./abuse-risk.js";
 
 import type {
   MarketplaceAuthenticator,
