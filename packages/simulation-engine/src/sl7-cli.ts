@@ -41,9 +41,10 @@ if (seeds.some(seed => !Number.isSafeInteger(seed) || seed > 0xffffffff) ||
   throw new Error("Invalid --seeds: values must be unique 32-bit unsigned integers");
 }
 
-const users = integerArg("users", 500, 50, 5000);
-const founding = integerArg("founding", 25, 1, users);
-const exchanges = integerArg("exchanges", 1200, 1, 10000);
+// Keep CLI limits aligned with the scenario generator's own hard limits.
+const users = integerArg("users", 500, 50, 1000);
+const founding = integerArg("founding", 25, 1, users - 1);
+const exchanges = integerArg("exchanges", 1200, 1, 5000);
 const out = resolve(args.get("out") ?? "reports");
 const reportDirectory = resolve("reports");
 const outputRelative = relative(reportDirectory, out);
