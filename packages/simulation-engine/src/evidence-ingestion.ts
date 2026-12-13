@@ -20,12 +20,14 @@ export interface NormalizedSourceEvidence {
 }
 export interface EvidenceSourceNormalizer { normalize(payload: unknown): NormalizedSourceEvidence }
 export interface EvidenceSubjectResolver { resolve(sourceId: string, subjectReference: string): string | null }
+export interface AsyncEvidenceSubjectResolver { resolve(sourceId: string, subjectReference: string): Promise<string | null> }
 export interface EvidenceIngestionDependencies {
   registry: Pick<EventRegistry, "ingest">; authenticator: EvidenceSourceAuthenticator;
   normalizerFor(sourceId: string): EvidenceSourceNormalizer | null; subjectResolver: EvidenceSubjectResolver;
 }
-export interface AsyncEvidenceIngestionDependencies extends Omit<EvidenceIngestionDependencies, "registry" | "authenticator"> {
+export interface AsyncEvidenceIngestionDependencies extends Omit<EvidenceIngestionDependencies, "registry" | "authenticator" | "subjectResolver"> {
   authenticator: EvidenceSourceAuthenticator | AsyncEvidenceSourceAuthenticator;
+  subjectResolver: EvidenceSubjectResolver | AsyncEvidenceSubjectResolver;
   registry: { ingest(input: EventIngestionInput): Promise<IngestResult> };
 }
 export interface EvidenceIngestionResult { sourceId: string; source: EventSource; result: IngestResult; payloadDigest: string }
@@ -93,8 +95,15 @@ export function ingestAuthenticatedEvidence(dependencies: EvidenceIngestionDepen
 export async function ingestAuthenticatedEvidenceAsync(dependencies: AsyncEvidenceIngestionDependencies, request: EvidenceDeliveryRequest): Promise<EvidenceIngestionResult> {
   const authenticated = await dependencies.authenticator.authenticate(request);
   if (!authenticated || authenticated.active !== true) throw new Error("Evidence source is not authenticated or active");
+  const normalizer = dependencies.normalizerFor(authenticated.sourceId);
+  if (!normalizer) throw new Error("No normalizer configured for authenticated source");
+  const normalized = normalizer.normalize(request.payload);
+  if (!normalized || typeof normalized !== "object") throw new Error("Normalizer returned invalid evidence");
+  const resolvedSubjectId = await dependencies.subjectResolver.resolve(authenticated.sourceId, normalized.subjectReference);
+  required(resolvedSubjectId, "resolved subjectId");
   const prepared = prepareAuthenticatedEvidence({
     ...dependencies,
+    subjectResolver: { resolve: () => resolvedSubjectId },
     authenticator: { authenticate: () => authenticated },
   }, request, authenticated);
   const result = await dependencies.registry.ingest(prepared.input);
