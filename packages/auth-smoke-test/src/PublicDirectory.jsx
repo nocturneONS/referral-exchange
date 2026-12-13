@@ -52,7 +52,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
       title: form.title, category: form.category, description: form.description, referralUrl: form.referralUrl, referralCode: form.referralCode,
     }), "Referral wysłany do moderacji. Po zatwierdzeniu pojawi się publicznie.");
     if (result?.ok) {
-      setForm({ providerId: "", marketVariantId: "", title: "", description: "", referralUrl: "", referralCode: "" });
+      setForm({ providerId: "", marketVariantId: "", title: "", category: "Finanse", description: "", referralUrl: "", referralCode: "" });
       setView("mine"); await loadMine();
     }
   }
