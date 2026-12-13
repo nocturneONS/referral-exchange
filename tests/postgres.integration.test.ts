@@ -662,7 +662,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
   it("keeps provider proposals private until admin approval, then exposes only approved variants for offers", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
     const platformSource = "provider-proposal-platform-" + suffix;
-    await provisionPlatformSource(platformSource, ["account.created"]);
+    await provisionPlatformSource(platformSource, ["account.created", "referral_offer.created", "referral_offer.published"]);
     const marketplace = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
     const submitter = await marketplace.provisionAccount({
       authProvider: "provider-proposal-test", verifiedSubjectId: "submitter-" + suffix,
