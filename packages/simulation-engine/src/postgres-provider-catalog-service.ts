@@ -149,7 +149,7 @@ export class PostgresProviderCatalogService {
          WHERE lower(regexp_replace(regexp_replace(split_part(regexp_replace(official_website, '^https?://', ''), '/', 1), '^www\\.', ''), ':[0-9]+$', '')) = $1
            AND status IN ('pending_review', 'needs_changes', 'approved')
          LIMIT 1`,
-        [host.replace(/^www\\./, "")],
+        [host.replace(/^www\./, "")],
       );
       if (duplicate.rows.length) throw new Error("This provider domain is already listed or has a proposal under review");
       const result = await client.query<{ proposal_id: string }>(
