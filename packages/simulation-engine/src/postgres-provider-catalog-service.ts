@@ -230,7 +230,8 @@ export class PostgresProviderCatalogService {
         terms_url: string | null; status: string;
       }>(
         `SELECT submitter_account_id, proposed_provider_name, provider_category, official_website,
-                proposed_program_name, country_codes, reward_details, status
+                proposed_program_name, country_codes, reward_details, eligibility_and_conditions,
+                terms_url, status
          FROM provider_proposals WHERE proposal_id = $1::uuid FOR UPDATE`,
         [input.proposalId],
       );
