@@ -333,6 +333,36 @@ function App() {
 
     {(notice || error) && <div className={error ? "market-alert alert-error" : "market-alert"}>{error || notice}<button onClick={() => {setError("");setNotice("");}}>×</button></div>}
 
+    {activeTab === "account" && !user && <div className="create-layout account-layout">
+      <div>
+        <p className="market-kicker">TWOJE KONTO</p>
+        <h2>{pendingVerification ? "Potwierdź adres e-mail" : mode === "signin" ? "Zaloguj się" : "Utwórz konto"}</h2>
+        <p>{pendingVerification
+          ? "Wpisz jednorazowy kod OTP wysłany przez Neon na podany adres e-mail."
+          : mode === "signin"
+            ? "Zaloguj się, aby zarządzać ofertami i wymianami."
+            : "Rejestracja wymaga potwierdzenia adresu e-mail."}</p>
+        {!pendingVerification && <div className="hero-actions">
+          <button type="button" className={mode === "signin" ? "" : "button-quiet"} onClick={() => {setMode("signin");setError("");setNotice("");}}>Logowanie</button>
+          <button type="button" className={mode === "signup" ? "" : "button-quiet"} onClick={() => {setMode("signup");setError("");setNotice("");}}>Rejestracja</button>
+        </div>}
+      </div>
+      <form className="market-form create-card" onSubmit={pendingVerification ? (e) => {e.preventDefault(); verifyEmail();} : mode === "signin" ? signIn : signUp}>
+        {pendingVerification ? <>
+          <label>Adres e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} /></label>
+          <label>Kod weryfikacyjny OTP<input required inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={e=>setOtp(e.target.value)} placeholder="Kod z wiadomości e-mail" /></label>
+          <button className="form-submit" disabled={busy || !email.trim() || !otp.trim()}>{busy ? "Weryfikuję…" : "Potwierdź e-mail →"}</button>
+          <button type="button" className="text-button" disabled={busy} onClick={() => {setPendingVerification(false);setOtp("");setMode("signup");}}>Wróć</button>
+        </> : <>
+          {mode === "signup" && <label>Nazwa wyświetlana<input required minLength="2" maxLength="80" autoComplete="name" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Jak mamy Cię wyświetlać?" /></label>}
+          <label>Adres e-mail<input type="email" required autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com" /></label>
+          <label>Hasło<input type="password" required minLength={8} autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Co najmniej 8 znaków" /></label>
+          <button className="form-submit" disabled={busy || !email.trim() || !password}>{busy ? "Proszę czekać…" : mode === "signin" ? "Zaloguj się →" : "Utwórz konto →"}</button>
+        </>}
+        <small className="form-note">Środowisko testowe. Nie używaj hasła wykorzystywanego w innych serwisach.</small>
+      </form>
+    </div>}
+
     <section className="market-content">
       {activeTab === "discover" && <div className="market-section">
         <div className="section-heading"><div><p className="market-kicker">MARKETPLACE</p><h2>Odkrywaj oferty</h2><p>Aktywne propozycje od społeczności.</p></div><button className="outline-button" disabled={busy} onClick={() => task(refreshOffers, "Lista ofert odświeżona.")}>↻ Odśwież</button></div>
