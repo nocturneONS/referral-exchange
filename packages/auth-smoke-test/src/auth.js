@@ -299,3 +299,28 @@ export async function marketplaceVerifyEmail(email, otp) {
 export async function marketplaceListMyOffers() {
   return marketplaceRequest("/v1/me/offers?limit=50&offset=0");
 }
+
+
+export async function marketplaceAdminOverview() {
+  return marketplaceRequest("/v1/admin/abuse/overview");
+}
+export async function marketplaceAdminAccounts({ riskLevel = "", reviewStatus = "" } = {}) {
+  const params = new URLSearchParams();
+  if (riskLevel) params.set("riskLevel", riskLevel);
+  if (reviewStatus) params.set("reviewStatus", reviewStatus);
+  return marketplaceRequest(`/v1/admin/abuse/accounts${params.size ? "?" + params.toString() : ""}`);
+}
+export async function marketplaceAdminAudit() {
+  return marketplaceRequest("/v1/admin/abuse/audit");
+}
+export async function marketplaceAdminRiskHistory(accountId) {
+  return marketplaceRequest(`/v1/admin/abuse/accounts/${encodeURIComponent(accountId)}/history`);
+}
+export async function marketplaceAdminUpdateConfig(config) {
+  return marketplaceRequest("/v1/admin/abuse/config", { method: "PATCH", body: config });
+}
+export async function marketplaceAdminReviewAccount(accountId, reviewStatus, note = null) {
+  return marketplaceRequest(`/v1/admin/abuse/accounts/${encodeURIComponent(accountId)}/review`, {
+    method: "PATCH", body: { reviewStatus, note },
+  });
+}
