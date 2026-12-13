@@ -59,6 +59,18 @@ function eventInput(sourceId: string, subjectId = "account-integration-1", suffi
     idempotencyKey: "delivery-" + suffix, payloadDigest: "sha256:" + suffix,
   };
 }
+async function createTestProgram(providerKey: string, programKey: string, programName: string): Promise<string> {
+  const provider = await pool!.query(
+    "INSERT INTO referral_providers (provider_key, display_name, status) VALUES ($1, $1, 'active') RETURNING provider_id",
+    [providerKey],
+  );
+  const program = await pool!.query(
+    "INSERT INTO referral_programs (provider_id, provider_key, program_key, program_name) VALUES ($1, $2, $3, $4) RETURNING program_id",
+    [provider.rows[0].provider_id, providerKey, programKey, programName],
+  );
+  return program.rows[0].program_id as string;
+}
+
 async function createOutboxEvent(sourceId: string) {
   // Keep each worker test isolated: only its newly-created event may be pending.
   await pool!.query(`UPDATE event_outbox
@@ -180,10 +192,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       authProvider: "market-test", verifiedSubjectId: "owner-subject-" + suffix,
       handle: "ignored_handle_" + suffix, displayName: "Changed name is not applied on replay",
     })).toBe(owner);
-    const program = (await pool!.query(
-      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Service test program') RETURNING program_id",
-      ["market-provider-" + suffix, "market-program-" + suffix],
-    )).rows[0].program_id as string;
+    const program = await createTestProgram("market-provider-" + suffix, "market-program-" + suffix, "Service test program");
     const createKey = "create-offer-" + suffix;
     const offerId = await service.createOffer({
       actorAccountId: owner, idempotencyKey: createKey, programId: program,
@@ -262,10 +271,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       authProvider: "market-race-test", verifiedSubjectId: "owner-" + suffix,
       handle: "race_owner_" + suffix, displayName: "Race test owner",
     });
-    const program = (await pool!.query(
-      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Concurrent command test') RETURNING program_id",
-      ["race-provider-" + suffix, "race-program-" + suffix],
-    )).rows[0].program_id as string;
+    const program = await createTestProgram("race-provider-" + suffix, "race-program-" + suffix, "Concurrent command test");
     const input = {
       actorAccountId: owner,
       idempotencyKey: "race-create-" + suffix,
@@ -305,10 +311,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     };
     const owner = await addAccount("owner-", "owner_", "Offer owner");
     const requester = await addAccount("requester-", "requester_", "Requester");
-    const program = (await pool!.query(
-      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Test program') RETURNING program_id",
-      ["provider-" + suffix, "program-" + suffix],
-    )).rows[0].program_id as string;
+    const program = await createTestProgram("provider-" + suffix, "program-" + suffix, "Test program");
     const offer = (await pool!.query(
       "INSERT INTO referral_offers (owner_account_id, program_id, title, offer_status, published_at, referral_url_ciphertext, encryption_key_ref) VALUES ($1, $2, 'Test offer', 'active', clock_timestamp(), decode('aabbcc', 'hex'), 'kms://test/key') RETURNING offer_id",
       [owner, program],
@@ -347,10 +350,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     };
     const owner = await addAccount("attr-owner-", "attr_owner_", "Attribution owner");
     const requester = await addAccount("attr-requester-", "attr_requester_", "Attribution requester");
-    const program = (await pool!.query(
-      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Attribution program') RETURNING program_id",
-      ["attr-provider-" + suffix, "attr-program-" + suffix],
-    )).rows[0].program_id as string;
+    const program = await createTestProgram("attr-provider-" + suffix, "attr-program-" + suffix, "Attribution program");
     const offer = (await pool!.query(
       "INSERT INTO referral_offers (owner_account_id, program_id, title, offer_status, published_at) VALUES ($1, $2, 'Attribution offer', 'active', clock_timestamp()) RETURNING offer_id",
       [owner, program],
@@ -527,10 +527,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       authProvider: "limited-market-test", verifiedSubjectId: "requester-" + suffix,
       handle: "limited_req_" + suffix, displayName: "Limited requester",
     });
-    const program = (await pool!.query(
-      "INSERT INTO referral_programs (provider_key, program_key, program_name) VALUES ($1, $2, 'Limited role program') RETURNING program_id",
-      ["limited-provider-" + suffix, "limited-program-" + suffix],
-    )).rows[0].program_id as string;
+    const program = await createTestProgram("limited-provider-" + suffix, "limited-program-" + suffix, "Limited role program");
     const offerId = await service.createOffer({
       actorAccountId: owner, idempotencyKey: "limited-create-" + suffix, programId: program,
       title: "Limited role offer", referralUrlCiphertext: Buffer.from("ciphertext"),
