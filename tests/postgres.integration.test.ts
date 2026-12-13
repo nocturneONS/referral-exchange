@@ -574,6 +574,31 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       evidenceEventId: evidence.event.eventId,
     });
 
+    // A second exchange exercises manual two-party completion under the restricted runtime role.
+    const manualExchangeId = await service.requestExchange({
+      actorAccountId: requester, idempotencyKey: "manual-request-" + suffix, entityId: offerId,
+    });
+    await service.acceptExchange({
+      actorAccountId: owner, idempotencyKey: "manual-accept-" + suffix, entityId: manualExchangeId,
+    });
+    await service.startExchange({
+      actorAccountId: requester, idempotencyKey: "manual-start-" + suffix, entityId: manualExchangeId,
+    });
+    await service.confirmExchangeCompletion({
+      actorAccountId: owner, idempotencyKey: "manual-owner-confirm-" + suffix, entityId: manualExchangeId,
+    });
+    const afterOwnerConfirmation = await service.listMyExchanges({ accountId: requester });
+    expect(afterOwnerConfirmation.find(exchange => exchange.exchangeId === manualExchangeId)).toMatchObject({
+      exchangeStatus: "in_progress", ownerCompletionConfirmed: true, requesterCompletionConfirmed: false,
+    });
+    await service.confirmExchangeCompletion({
+      actorAccountId: requester, idempotencyKey: "manual-requester-confirm-" + suffix, entityId: manualExchangeId,
+    });
+    const afterBothConfirmations = await service.listMyExchanges({ accountId: requester });
+    expect(afterBothConfirmations.find(exchange => exchange.exchangeId === manualExchangeId)).toMatchObject({
+      exchangeStatus: "completed", ownerCompletionConfirmed: true, requesterCompletionConfirmed: true,
+    });
+
     const offers = await service.listActiveOffers({ programId: program });
     expect(offers.some(offer => offer.offerId === offerId)).toBe(true);
     const exchanges = await service.listMyExchanges({ accountId: requester });
