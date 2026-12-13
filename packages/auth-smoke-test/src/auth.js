@@ -343,3 +343,42 @@ export async function marketplaceAdminDecideProviderProposal(proposalId, decisio
     method: "POST", body: { decision, note, ...(mergeProviderId ? { mergeProviderId } : {}) },
   });
 }
+
+// Public referral directory — separate from exchange offers and their lifecycle.
+export async function directoryListReferrals({ q = "", country = "", provider = "", category = "" } = {}) {
+  const params = new URLSearchParams({ limit: "50", offset: "0" });
+  if (q) params.set("q", q);
+  if (country) params.set("country", country);
+  if (provider) params.set("provider", provider);
+  if (category) params.set("category", category);
+  return marketplaceRequest(`/v1/directory/referrals?${params.toString()}`, { authenticated: false });
+}
+export async function directoryCreateReferral(body) {
+  return marketplaceRequest("/v1/directory/referrals", { method: "POST", body });
+}
+export async function directoryMyReferrals() {
+  return marketplaceRequest("/v1/directory/me/referrals");
+}
+export async function directoryUpdateReferral(referralId, status) {
+  return marketplaceRequest(`/v1/directory/me/referrals/${encodeURIComponent(referralId)}`, { method: "PATCH", body: { status } });
+}
+export async function directoryReportReferral(body) {
+  return marketplaceRequest("/v1/directory/reports", { method: "POST", body });
+}
+export async function directoryAdminQueue() {
+  return marketplaceRequest("/v1/admin/directory/referrals");
+}
+export async function directoryAdminDecision(referralId, decision, note = "") {
+  return marketplaceRequest(`/v1/admin/directory/referrals/${encodeURIComponent(referralId)}/decision`, { method: "POST", body: { decision, note } });
+}
+
+export async function directoryGetReferral(referralId) {
+  return marketplaceRequest(`/v1/directory/referrals/${encodeURIComponent(referralId)}`, { authenticated: false });
+}
+
+export async function directoryAdminReports() {
+  return marketplaceRequest("/v1/admin/directory/reports");
+}
+export async function directoryAdminResolveReport(reportId, status) {
+  return marketplaceRequest(`/v1/admin/directory/reports/${encodeURIComponent(reportId)}`, { method: "PATCH", body: { status } });
+}
