@@ -23,6 +23,11 @@ type MarketplaceCommands = Pick<
   | "confirmExchangeCompletion"
   | "cancelExchange"
   | "disputeExchange"
+  | "isMarketplaceAdmin"
+  | "getAbuseAdminOverview"
+  | "listAbuseRiskAccounts"
+  | "updateAbuseRiskConfig"
+  | "reviewAbuseAccount"
 >;
 
 export interface MarketplaceApiOptions {
