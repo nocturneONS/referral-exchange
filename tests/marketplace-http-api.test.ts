@@ -332,6 +332,7 @@ describe("marketplace HTTP command API", () => {
     expect((await handler(request(`/v1/offers/${offerId}/exchanges`))).status).toBe(201);
     expect((await handler(request(`/v1/exchanges/${exchangeId}/accept`))).status).toBe(200);
     expect((await handler(request(`/v1/exchanges/${exchangeId}/start`))).status).toBe(200);
+    expect((await handler(request(`/v1/exchanges/${exchangeId}/confirm-completion`))).status).toBe(200);
     expect((await handler(request(`/v1/exchanges/${exchangeId}/cancel`))).status).toBe(200);
     expect((await handler(request(`/v1/exchanges/${exchangeId}/dispute`))).status).toBe(200);
     expect(service.publishOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
