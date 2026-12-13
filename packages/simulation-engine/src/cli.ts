@@ -50,15 +50,31 @@ if (args.has("sl6-robustness")) {
       totalUsers: numberArg("users", 500), foundingUsers: numberArg("founding", 25),
       exchangeCount: numberArg("exchanges", 1200), scenario,
     });
-    return { scenario, source, report: buildSl6RobustnessReport(source.observableProfiles, source.analystOracle, { generatedAt: asOf }) };
+    if (scenario === "organic_control") {
+      const organicSubjects = source.analystOracle.filter(row => row.cohort === "organic_control").length;
+      if (organicSubjects !== source.accountCount || source.analystOracle.some(row => row.cohort === "coordinated_abuse")) {
+        throw new Error("Organic baseline must contain only organic_control subjects");
+      }
+      return { scenario, source, report: null, baseline: {
+        accountCount: source.accountCount,
+        exchangeCount: source.exchangeCount,
+        organicControlSubjects: organicSubjects,
+        evidenceRecordCount: source.evidenceRecordCount,
+      } };
+    }
+    const report = buildSl6RobustnessReport(source.observableProfiles, source.analystOracle, { generatedAt: asOf });
+    if (report.baselineAttackSubjects < 1 || report.organicControlSubjects < 1) {
+      throw new Error(`SL6 scenario ${scenario} is missing attack or matched organic control subjects`);
+    }
+    return { scenario, source, report, baseline: null };
   });
   const campaign = {
     runId, generatedAt: new Date(asOf).toISOString(),
     mode: "seven-scenario-robustness-matrix",
-    scenarios: reports.map(({ scenario, source, report }) => ({
+    scenarios: reports.map(({ scenario, source, report, baseline }) => ({
       scenario, accounts: source.accountCount, exchanges: source.exchangeCount,
       attackExchanges: source.attackExchangeCount, matchedOrganicControls: source.controlExchangeCount,
-      evidenceRecords: source.evidenceRecordCount, report,
+      evidenceRecords: source.evidenceRecordCount, report, baseline,
     })),
   };
   const markdown = [
@@ -68,22 +84,35 @@ if (args.has("sl6-robustness")) {
     `- Synthetic accounts per scenario: ${numberArg("users", 500)}`,
     `- Attack exchanges per adversarial scenario: ${numberArg("exchanges", 1200)}`,
     "",
-    ...reports.flatMap(({ scenario, report }) => [
-      `## ${scenario}`, "",
-      `- Baseline coordinated subjects: ${report.baselineAttackSubjects}`,
-      `- Organic control subjects: ${report.organicControlSubjects}`,
-      `- Camouflaged attack subjects: ${report.camouflagedAttackSubjects}`,
-      `- Legitimate recurring-pair counterfactuals: ${report.legitimateRecurringPairControls}`,
-      `- Cross-cohort identical fingerprint groups: ${report.crossCohortIdenticalFingerprintGroups}`,
-      "",
-      "| Min completed | Max counterparties | Min concentration | Baseline recall | Camouflaged recall | Benign false-positive rate |",
-      "|---:|---:|---:|---:|---:|---:|",
-      ...report.thresholds.map(row => `| ${row.minCompleted} | ${row.maxCounterparties} | ${row.minConcentration.toFixed(2)} | ${(row.baselineRecall ?? 0).toFixed(3)} | ${(row.camouflagedRecall ?? 0).toFixed(3)} | ${(row.benignFalsePositiveRate ?? 0).toFixed(3)} |`),
-      "",
-      ...report.interpretation.map(row => `- ${row}`), "",
-    ]),
+    ...reports.flatMap(({ scenario, report, baseline }) => {
+      if (scenario === "organic_control" && baseline) return [
+        "## organic_control — pure baseline", "",
+        `- Accounts: ${baseline.accountCount}`,
+        `- Exchanges: ${baseline.exchangeCount}`,
+        `- Organic control subjects: ${baseline.organicControlSubjects}`,
+        `- Evidence records: ${baseline.evidenceRecordCount}`,
+        "- No coordinated-abuse cohort is expected in this scenario.",
+        "",
+      ];
+      if (!report) throw new Error(`Missing SL6 report for adversarial scenario ${scenario}`);
+      return [
+        `## ${scenario}`, "",
+        `- Baseline coordinated subjects: ${report.baselineAttackSubjects}`,
+        `- Organic control subjects: ${report.organicControlSubjects}`,
+        `- Camouflaged attack subjects: ${report.camouflagedAttackSubjects}`,
+        `- Legitimate recurring-pair counterfactuals: ${report.legitimateRecurringPairControls}`,
+        `- Cross-cohort identical fingerprint groups: ${report.crossCohortIdenticalFingerprintGroups}`,
+        "",
+        "| Min completed | Max counterparties | Min concentration | Baseline recall | Camouflaged recall | Benign false-positive rate |",
+        "|---:|---:|---:|---:|---:|---:|",
+        ...report.thresholds.map(row => `| ${row.minCompleted} | ${row.maxCounterparties} | ${row.minConcentration.toFixed(2)} | ${(row.baselineRecall ?? 0).toFixed(3)} | ${(row.camouflagedRecall ?? 0).toFixed(3)} | ${(row.benignFalsePositiveRate ?? 0).toFixed(3)} |`),
+        "",
+        ...report.interpretation.map(row => `- ${row}`), "",
+      ];
+    }),
     "## Safety and limitations", "",
     "- Synthetic local-only research; no Neon, auth, Marketplace or provider integration.",
+    "- The pure organic baseline is reported separately and is not relabeled as an attack cohort.",
     "- Thresholds are probes, not a validated classifier or production policy.",
     "- Identical observable histories cannot establish intent.",
     "",
@@ -92,12 +121,15 @@ if (args.has("sl6-robustness")) {
   await writeFile(resolve(outputDir, `${runId}.sl6-robustness.md`), markdown, "utf8");
   process.stdout.write(JSON.stringify({
     runId,
-    scenarios: reports.map(({ scenario, report }) => ({
-      scenario, baselineAttackSubjects: report.baselineAttackSubjects,
-      camouflagedAttackSubjects: report.camouflagedAttackSubjects,
-      recurringPairControls: report.legitimateRecurringPairControls,
-      fingerprintCollisions: report.crossCohortIdenticalFingerprintGroups,
-      thresholds: report.thresholds,
+    scenarios: reports.map(({ scenario, report, baseline }) => scenario === "organic_control" ? ({
+      scenario, baseline: true, organicControlSubjects: baseline!.organicControlSubjects,
+    }) : ({
+      scenario,
+      baselineAttackSubjects: report!.baselineAttackSubjects,
+      camouflagedAttackSubjects: report!.camouflagedAttackSubjects,
+      recurringPairControls: report!.legitimateRecurringPairControls,
+      fingerprintCollisions: report!.crossCohortIdenticalFingerprintGroups,
+      thresholds: report!.thresholds,
     })),
   }, null, 2) + "\n");
 } else if (args.has("evidence-matrix") || args.has("evidence-scenario")) {
@@ -280,48 +312,39 @@ if (args.has("sl6-robustness")) {
 } else if (args.has("short-term")) {
   const report = runShortTermFarmingSimulation({
     runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
-    totalUsers: numberArg("users", 100), foundingUsers: numberArg("founding", 12), asOf,
+    totalUsers: numberArg("users", 100), foundingUsers: numberArg("founding", 10),
+    exchangeCount: numberArg("exchanges", 120), asOf,
   });
   await writeFile(resolve(outputDir, `${runId}.short-term.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.short-term.md`), exportShortTermMarkdown(report), "utf8");
-  process.stdout.write(JSON.stringify({ runId: report.runId, rows: report.rows.length, seeds: report.seeds }, null, 2) + "\n");
+  process.stdout.write(JSON.stringify({ runId, scenarios: report.scenarios.map(s => ({ name: s.name, completed: s.completedExchangeCount, avgPayout: s.averagePayout })) }, null, 2) + "\n");
 } else if (args.has("long-term")) {
   const report = runLongTermSimulation({
     runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
-    horizonsDays: (args.get("horizons") ?? "90,180,365").split(",").map(Number),
-    totalUsers: numberArg("users", 240), foundingUsers: numberArg("founding", 12),
-    exchangesPerAttack: numberArg("exchanges", 240), asOf,
+    totalUsers: numberArg("users", 200), foundingUsers: numberArg("founding", 10), asOf,
   });
   await writeFile(resolve(outputDir, `${runId}.long-term.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.long-term.md`), exportLongTermMarkdown(report), "utf8");
-  process.stdout.write(JSON.stringify({ runId: report.runId, rows: report.rows.length, horizons: report.horizonsDays }, null, 2) + "\n");
-} else if (args.has("red-team")) {
+  process.stdout.write(JSON.stringify({ runId, scenarios: report.scenarios.map(s => ({ name: s.name, completed: s.completedExchangeCount, avgPayout: s.averagePayout })) }, null, 2) + "\n");
+} else if (args.has("parameter-search")) {
   const report = runParameterSearch({
-    runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
-    totalUsers: numberArg("users", 240), foundingUsers: numberArg("founding", 12),
-    exchangesToGenerate: numberArg("exchanges", 240), asOf,
+    runId, totalUsers: numberArg("users", 120), foundingUsers: numberArg("founding", 10),
+    exchangeCount: numberArg("exchanges", 100), seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
   });
-  await writeFile(resolve(outputDir, `${runId}.red-team.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
-  await writeFile(resolve(outputDir, `${runId}.red-team.md`), exportParameterSearchMarkdown(report), "utf8");
-  process.stdout.write(JSON.stringify({ runId: report.runId, policies: [...new Set(report.rows.map(row => row.policyId))], scenarios: report.scenarios, rows: report.rows.length }, null, 2) + "\n");
+  await writeFile(resolve(outputDir, `${runId}.parameter-search.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.parameter-search.md`), exportParameterSearchMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId, rows: report.rows.length, recommended: report.recommended }, null, 2) + "\n");
 } else if (args.has("matrix")) {
-  const matrix = runExperimentMatrix({
-    runId, seed, totalUsers: numberArg("users", 500), foundingUsers: numberArg("founding", 25),
-    exchangesToGenerate: numberArg("exchanges", 1200), asOf,
-  });
-  await writeFile(resolve(outputDir, `${runId}.json`), JSON.stringify(matrix, null, 2) + "\n", "utf8");
-  await writeFile(resolve(outputDir, `${runId}.md`), exportMatrixMarkdown(matrix), "utf8");
-  process.stdout.write(`${JSON.stringify({ matrixId: matrix.matrixId, scenarios: matrix.rows.length, rows: matrix.rows.map(r => ({ scenario: r.scenario, users: r.summary.users, exchanges: r.summary.exchanges, components: r.network.connectedComponents, largestComponentShare: r.network.largestComponentShare, clustering: r.network.averageLocalClustering, repeatedExchangeShare: r.network.repeatedExchangeShare, topAccountExchangeShare: r.network.topAccountExchangeShare })) }, null, 2)}\n`);
+  const matrix = runExperimentMatrix({ runId });
+  await writeFile(resolve(outputDir, `${runId}.matrix.json`), JSON.stringify(matrix, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.matrix.md`), exportMatrixMarkdown(matrix), "utf8");
+  process.stdout.write(JSON.stringify({ runId, scenarios: matrix.scenarios.length }, null, 2) + "\n");
 } else {
-  const scenario = args.get("scenario") as AttackScenarioType | undefined;
-  const result = runSimulation({
-    runId, seed, totalUsers: numberArg("users", 500),
-    foundingUsers: numberArg("founding", 25), exchangesToGenerate: numberArg("exchanges", 1200),
-    asOf, ...(scenario ? { scenario } : {}),
-  });
-  await writeFile(resolve(outputDir, `${runId}.json`), exportJson(result), "utf8");
-  await writeFile(resolve(outputDir, `${runId}.md`), exportMarkdown(result), "utf8");
-  const features = extractBehaviorFeatures(result.population.accounts, result.exchanges, asOf);
-  await writeFile(resolve(outputDir, `${runId}.features.json`), JSON.stringify(features, null, 2) + "\n", "utf8");
-  process.stdout.write(`${JSON.stringify({ ...result.summary, scenario: result.oracle?.scenario ?? "organic_random_baseline" }, null, 2)}\n`);
+  const results = runSimulation({ seed, runId, totalUsers: numberArg("users", 100), foundingUsers: numberArg("founding", 10), exchangeCount: numberArg("exchanges", 120), scenario: args.get("scenario") as AttackScenarioType | undefined });
+  const features = extractBehaviorFeatures(results);
+  const json = exportJson(results, features);
+  const markdown = exportMarkdown(results, features);
+  await writeFile(resolve(outputDir, `${runId}.json`), json, "utf8");
+  await writeFile(resolve(outputDir, `${runId}.md`), markdown, "utf8");
+  process.stdout.write(JSON.stringify({ runId, summary: results.summary, features: features.length }, null, 2) + "\n");
 }
