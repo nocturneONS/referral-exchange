@@ -509,6 +509,45 @@ export class PostgresMarketplaceService {
     } finally { client.release(); }
   }
 
+  async listMyOffers(input: { accountId: string; limit?: number; offset?: number }): Promise<Array<{
+    offerId: string; title: string; description: string; rewardSummary: string;
+    programId: string; programName: string; providerKey: string; offerStatus: string;
+    createdAt: string; updatedAt: string; publishedAt: string | null; closedAt: string | null;
+  }>> {
+    uuid(input.accountId, "accountId");
+    const limit = Math.max(1, Math.min(50, Math.trunc(input.limit ?? 20)));
+    const offset = Math.max(0, Math.min(10_000, Math.trunc(input.offset ?? 0)));
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{
+        offer_id: string; title: string; description: string; reward_summary: string;
+        program_id: string; program_name: string; provider_key: string; offer_status: string;
+        created_at: Date | string; updated_at: Date | string;
+        published_at: Date | string | null; closed_at: Date | string | null;
+      }>(
+        `SELECT o.offer_id, o.title, o.description, o.reward_summary, p.program_id,
+                p.program_name, p.provider_key, o.offer_status, o.created_at, o.updated_at,
+                o.published_at, o.closed_at
+         FROM referral_offers o
+         JOIN referral_programs p ON p.program_id = o.program_id
+         WHERE o.owner_account_id = $1::uuid
+         ORDER BY o.updated_at DESC, o.offer_id
+         LIMIT $2 OFFSET $3`,
+        [input.accountId, limit, offset],
+      );
+      const iso = (value: Date | string | null): string | null =>
+        value === null ? null : new Date(value).toISOString();
+      return result.rows.map(row => ({
+        offerId: row.offer_id, title: row.title, description: row.description,
+        rewardSummary: row.reward_summary, programId: row.program_id,
+        programName: row.program_name, providerKey: row.provider_key,
+        offerStatus: row.offer_status, createdAt: iso(row.created_at)!,
+        updatedAt: iso(row.updated_at)!, publishedAt: iso(row.published_at),
+        closedAt: iso(row.closed_at),
+      }));
+    } finally { client.release(); }
+  }
+
   async listMyExchanges(input: { accountId: string; limit?: number; offset?: number }): Promise<Array<{
     exchangeId: string; offerId: string; offerTitle: string; exchangeStatus: string;
     role: "owner" | "requester"; counterpartyHandle: string; createdAt: string; updatedAt: string;
