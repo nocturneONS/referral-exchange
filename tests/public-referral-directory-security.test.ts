@@ -42,14 +42,14 @@ const valid = {
 describe("public directory input security", () => {
   it("rejects unknown object properties instead of silently accepting mass assignment", async () => {
     const { deps, db } = setup();
-    const response = await handlePublicReferralDirectory(post(JSON.stringify({ ...valid, ownerAccountId: accountId })), deps);
+    const response = await handlePublicReferralDirectory(post(JSON.stringify({ ...valid, ownerAccountId: accountId })), deps as Parameters<typeof handlePublicReferralDirectory>[1]);
     expect(response?.status).toBe(400);
     expect(db.query).not.toHaveBeenCalled();
   });
 
   it("rejects control characters in text fields", async () => {
     const { deps, db } = setup();
-    const response = await handlePublicReferralDirectory(post(JSON.stringify({ ...valid, title: "safe\u0000<script>" })), deps);
+    const response = await handlePublicReferralDirectory(post(JSON.stringify({ ...valid, title: "safe\u0000<script>" })), deps as Parameters<typeof handlePublicReferralDirectory>[1]);
     expect(response?.status).toBe(400);
     expect(db.query).not.toHaveBeenCalled();
   });
@@ -64,7 +64,7 @@ describe("public directory input security", () => {
       // Node's Request implementation requires duplex for stream bodies.
       duplex: "half",
     } as RequestInit);
-    const response = await handlePublicReferralDirectory(request, deps);
+    const response = await handlePublicReferralDirectory(request, deps as Parameters<typeof handlePublicReferralDirectory>[1]);
     expect(response?.status).toBe(413);
     expect(db.query).not.toHaveBeenCalled();
   });
