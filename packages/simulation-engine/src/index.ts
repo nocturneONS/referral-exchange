@@ -41,3 +41,7 @@ export * from "./hmac-authenticator.js";
 export * from "./postgres-evidence-nonce-store.js";
 export * from "./postgres-outbox-worker.js";
 export * from "./postgres-marketplace-service.js";
+
+export * from "./sl4-trust-evaluation.js";
+export * from "./scenario-evidence-evaluation.js";
+export * from "./sl6-robustness-evaluation.js";
