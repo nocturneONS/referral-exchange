@@ -6,6 +6,7 @@ import { PostgresEventStore } from "../packages/simulation-engine/src/postgres-e
 import { PostgresEvidenceNonceStore } from "../packages/simulation-engine/src/postgres-evidence-nonce-store.js";
 import { PostgresOutboxWorker } from "../packages/simulation-engine/src/postgres-outbox-worker.js";
 import { PostgresMarketplaceService } from "../packages/simulation-engine/src/postgres-marketplace-service.js";
+import { PostgresProviderCatalogService } from "../packages/simulation-engine/src/postgres-provider-catalog-service.js";
 import type { EventIngestionInput } from "../packages/simulation-engine/src/event-registry.js";
 import type { PgPool } from "../packages/simulation-engine/src/postgres-event-store.js";
 
@@ -656,6 +657,106 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     await assertDenied("DELETE FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
     await assertDenied("SELECT * FROM event_outbox WHERE event_id = $1::uuid", [evidence.event.eventId]);
     await assertDenied("UPDATE event_outbox SET topic = 'changed' WHERE event_id = $1::uuid", [evidence.event.eventId]);
+  });
+
+  it("keeps provider proposals private until admin approval, then exposes only approved variants for offers", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const platformSource = "provider-proposal-platform-" + suffix;
+    await provisionPlatformSource(platformSource, ["account.created"]);
+    const marketplace = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
+    const submitter = await marketplace.provisionAccount({
+      authProvider: "provider-proposal-test", verifiedSubjectId: "submitter-" + suffix,
+      handle: "proposal_submit_" + suffix, displayName: "Proposal submitter",
+    });
+    const viewer = await marketplace.provisionAccount({
+      authProvider: "provider-proposal-test", verifiedSubjectId: "viewer-" + suffix,
+      handle: "proposal_viewer_" + suffix, displayName: "Other user",
+    });
+    const admin = await marketplace.provisionAccount({
+      authProvider: "provider-proposal-test", verifiedSubjectId: "admin-" + suffix,
+      handle: "proposal_admin_" + suffix, displayName: "Catalog admin",
+    });
+    await pool!.query(
+      "INSERT INTO marketplace_admin_accounts (account_id) VALUES ($1::uuid)",
+      [admin],
+    );
+    const catalog = new PostgresProviderCatalogService(pg);
+    const hostname = "referral-" + suffix + ".example.com";
+    const proposalId = await catalog.submitProposal({
+      accountId: submitter,
+      providerName: "Example Referral " + suffix,
+      providerCategory: "Financial services",
+      officialWebsite: "https://" + hostname + "/referral-program",
+      programName: "Invite friends " + suffix,
+      countryMarkets: [{
+        countryCode: "PL", locale: "pl-PL", currency: "PLN",
+        rewardType: "cash", rewardValue: "50 PLN",
+        rewardDescription: "Bonus after a qualifying referral",
+      }],
+      companyDescription: "A test provider used to validate the private approval workflow.",
+      referralMechanics: "An invited customer registers through a referral link and completes the required qualifying action.",
+      eligibilityAndConditions: "New customers only; reward is granted after verification.",
+      termsUrl: "https://" + hostname + "/terms",
+      evidenceUrls: ["https://" + hostname + "/help/referrals"],
+      submitterNote: "Automated integration test proposal",
+    });
+
+    expect(await catalog.listMyProposals(submitter)).toHaveLength(1);
+    expect(await catalog.listMyProposals(viewer)).toHaveLength(0);
+    expect(await catalog.listAdminProposals()).toEqual(
+      expect.arrayContaining([expect.objectContaining({ proposalId, status: "pending_review" })]),
+    );
+    expect((await catalog.listCatalog()).some(provider => provider.providerName === "Example Referral " + suffix)).toBe(false);
+
+    const decision = await catalog.decideProposal({
+      actorAccountId: admin, proposalId, decision: "approve",
+      note: "Verified by automated integration test",
+    });
+    expect(decision.providerId).toBeTruthy();
+    const approvedCatalog = await catalog.listCatalog();
+    const approvedProvider = approvedCatalog.find(provider => provider.providerId === decision.providerId);
+    expect(approvedProvider?.programs).toHaveLength(1);
+    const approvedProgram = approvedProvider!.programs[0]!;
+    expect(approvedProgram.variants).toHaveLength(1);
+    expect(approvedProgram.variants[0]).toMatchObject({
+      countryCode: "PL", locale: "pl-PL", currency: "PLN",
+      eligibilitySummary: "New customers only; reward is granted after verification.",
+    });
+
+    const offerId = await marketplace.createOffer({
+      actorAccountId: submitter,
+      idempotencyKey: "proposal-offer-" + suffix,
+      programId: approvedProgram.programId,
+      marketVariantId: approvedProgram.variants[0]!.variantId,
+      title: "Approved provider offer",
+      referralUrlCiphertext: Buffer.from("encrypted-referral-url"),
+      encryptionKeyRef: "kms://integration/provider-proposal-key",
+    });
+    await marketplace.publishOffer({
+      actorAccountId: submitter, idempotencyKey: "publish-proposal-offer-" + suffix, entityId: offerId,
+    });
+    const activeOffers = await marketplace.listActiveOffers({ programId: approvedProgram.programId });
+    expect(activeOffers.some(offer => offer.offerId === offerId)).toBe(true);
+
+    const secondSubmitter = await marketplace.provisionAccount({
+      authProvider: "provider-proposal-test", verifiedSubjectId: "second-submitter-" + suffix,
+      handle: "proposal_second_" + suffix, displayName: "Second submitter",
+    });
+    await expect(catalog.submitProposal({
+      accountId: secondSubmitter,
+      providerName: "Duplicate domain " + suffix,
+      providerCategory: "Financial services",
+      officialWebsite: "https://www." + hostname + "/another/path",
+      programName: "Different program " + suffix,
+      countryMarkets: [{
+        countryCode: "PL", locale: "pl-PL", currency: "PLN",
+        rewardType: "cash", rewardValue: "10 PLN", rewardDescription: "Test reward",
+      }],
+      companyDescription: "Another test provider using an already approved domain.",
+      referralMechanics: "A customer signs up through the referral link and completes a qualifying purchase.",
+      eligibilityAndConditions: "New customers only; identity verification is required.",
+      evidenceUrls: [],
+    })).rejects.toThrow(/domain is already listed/i);
   });
 });
 
