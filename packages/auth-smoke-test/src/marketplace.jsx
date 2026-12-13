@@ -104,6 +104,25 @@ function App() {
     }
   }, [user]);
 
+  const providers = useMemo(() => {
+    const grouped = new Map();
+    for (const offer of offers) {
+      const key = String(offer.providerKey || offer.programName || "Inny dostawca");
+      const current = grouped.get(key) || {
+        key,
+        name: offer.programName || key,
+        activeOffers: 0,
+        latestPublishedAt: offer.publishedAt || null,
+      };
+      current.activeOffers += 1;
+      if (offer.publishedAt && (!current.latestPublishedAt || offer.publishedAt > current.latestPublishedAt)) {
+        current.latestPublishedAt = offer.publishedAt;
+      }
+      grouped.set(key, current);
+    }
+    return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name, "pl"));
+  }, [offers]);
+
   const filteredOffers = useMemo(() => offers.filter(o =>
     [o.title, o.description, o.programName, o.providerKey, o.ownerHandle]
       .join(" ").toLowerCase().includes(query.toLowerCase())
@@ -213,6 +232,7 @@ function App() {
       <a className="market-brand" href="#"><span className="market-mark">R</span><span><b>REFERRAL EXCHANGE</b><small>COMMUNITY MARKETPLACE</small></span></a>
       <nav className="market-nav">
         <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Odkrywaj</button>
+        <button className={activeTab === "providers" ? "nav-active" : ""} onClick={() => setActiveTab("providers")}>Dostawcy</button>
         {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>Dodaj ofertę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty <span className="nav-count">{myOffers.length}</span></button>{adminAccess && <button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}>Antyfraud</button>}</>}
       </nav>
       <div className="market-account">{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <button onClick={() => setActiveTab("account")}>Zaloguj się</button>}</div>
@@ -237,6 +257,16 @@ function App() {
           {offer.rewardSummary && <div className="reward-box"><small>CO ZYSKUJESZ</small><b>{offer.rewardSummary}</b></div>}
           <div className="offer-card-footer"><span>od <b>@{offer.ownerHandle}</b></span><button disabled={busy || !user} onClick={() => requestExchange(offer.offerId)}>{user ? "Poproś o wymianę →" : "Zaloguj się, aby dołączyć"}</button></div>
         </article>)}</div> : <div className="empty-state"><span>⌕</span><h3>Nie znaleziono ofert</h3><p>Spróbuj zmienić wyszukiwaną frazę lub odśwież listę.</p></div>}
+      </div>}
+
+      {activeTab === "providers" && <div className="market-section">
+        <div className="section-heading"><div><p className="market-kicker">KATALOG</p><h2>Dostawcy programów</h2><p>Lista tworzona na podstawie aktywnych ofert dostępnych w marketplace.</p></div><button className="outline-button" disabled={busy} onClick={() => task(refreshOffers, "Katalog dostawców odświeżony.")}>↻ Odśwież</button></div>
+        {providers.length ? <div className="provider-grid">{providers.map(provider => <article className="provider-card" key={provider.key}>
+          <div className="provider-card-mark">{provider.name.slice(0,1).toUpperCase()}</div>
+          <div className="provider-card-info"><span className="provider-tag">DOSTAWCA</span><h3>{provider.name}</h3><p>{provider.key}</p></div>
+          <div className="provider-card-meta"><b>{provider.activeOffers}</b><span>{provider.activeOffers === 1 ? "aktywna oferta" : "aktywne oferty"}</span></div>
+          <button className="outline-button" onClick={() => { setQuery(provider.key); setActiveTab("discover"); }}>Zobacz oferty →</button>
+        </article>)}</div> : <div className="empty-state"><span>◇</span><h3>Katalog jest jeszcze pusty</h3><p>Dostawcy pojawią się tutaj, gdy zostaną opublikowane pierwsze oferty.</p><button onClick={() => setActiveTab(user ? "create" : "account")}>{user ? "Dodaj ofertę" : "Zaloguj się"}</button></div>}
       </div>}
 
       {activeTab === "account" && <div className="auth-layout"><div><p className="market-kicker">TWOJE KONTO</p><h2>{mode === "signin" ? "Witaj ponownie." : "Dołącz do wymiany."}</h2><p>Zaloguj się, aby publikować oferty i zarządzać swoimi wymianami.</p></div><form className="market-form auth-card" onSubmit={mode === "signin" ? signIn : signUp}>
