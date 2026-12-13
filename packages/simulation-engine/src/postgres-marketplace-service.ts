@@ -459,10 +459,13 @@ export class PostgresMarketplaceService {
       { exchangeId: input.entityId }, async client => {
         const ownership = permission === "owner" ? "owner_account_id = $2::uuid" :
           "(owner_account_id = $2::uuid OR requester_account_id = $2::uuid)";
+        const completionGuard = commandType === "cancel_exchange"
+          ? "AND owner_completion_confirmed_at IS NULL AND requester_completion_confirmed_at IS NULL"
+          : "";
         const result = await client.query<{ owner_account_id: string; requester_account_id: string }>(
           `UPDATE exchanges SET exchange_status = $3
            WHERE exchange_id = $1::uuid AND ${ownership}
-             AND exchange_status = ANY($4::text[])
+             AND exchange_status = ANY($4::text[]) ${completionGuard}
            RETURNING owner_account_id, requester_account_id`,
           [input.entityId, input.actorAccountId, nextStatus, fromStatuses],
         );
