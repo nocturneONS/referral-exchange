@@ -178,8 +178,3 @@ export function runScenarioEvidenceEvaluation(
   };
 }
 
-// Kept as a static module reference to avoid a second copy of profile logic.
-function requireObservableAdapter(): typeof import("./sl4-trust-evaluation.js") {
-  return sl4Adapter;
-}
-import * as sl4Adapter from "./sl4-trust-evaluation.js";
