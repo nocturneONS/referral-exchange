@@ -263,7 +263,7 @@ export async function marketplaceListExchanges() {
   return marketplaceRequest("/v1/me/exchanges?limit=50&offset=0");
 }
 
-export async function marketplaceCreateOffer({ programId, title, description, rewardSummary, referralUrl, referralCode }) {
+export async function marketplaceCreateOffer({ programId, marketVariantId, title, description, rewardSummary, referralUrl, referralCode }) {
   const encryptedResponse = await marketplaceRequest("/v1/me/encrypt-referral", {
     method: "POST", body: { ...(referralUrl ? { referralUrl } : {}), ...(referralCode ? { referralCode } : {}) },
   });
@@ -272,7 +272,7 @@ export async function marketplaceCreateOffer({ programId, title, description, re
   return marketplaceRequest("/v1/offers", {
     method: "POST",
     body: {
-      programId, title, description, rewardSummary,
+      programId, marketVariantId, title, description, rewardSummary,
       ...(encrypted.referralUrlCiphertext ? { referralUrlCiphertext: encrypted.referralUrlCiphertext } : {}),
       ...(encrypted.referralCodeCiphertext ? { referralCodeCiphertext: encrypted.referralCodeCiphertext } : {}),
       encryptionKeyRef: encrypted.encryptionKeyRef,
