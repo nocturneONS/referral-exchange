@@ -18,6 +18,7 @@ This is an incremental security review of the Marketplace API, public referral d
 - React renders user-provided text as text nodes; no `dangerouslySetInnerHTML` is used for referral content.
 - API Worker responses include `nosniff`, frame denial, restrictive API-only CSP, referrer and permissions policies, and HSTS without `includeSubDomains` on the shared `workers.dev` parent domain.
 - CORS permits only the configured GitHub Pages origin and a narrow set of methods and headers. Bearer verification and server-side authorization remain the security boundary; CORS is not authentication.
+- Neon Managed Better Auth JWT verification checks the EdDSA signature, configured issuer, subject, issued-at and expiry claims, and the 15-minute token age. It does not require an `aud` claim: Neon's official Worker-authentication example validates the Managed Better Auth issuer without imposing an audience claim. A regression test covers tokens without `aud`.
 - Automatic test-Worker deployment on ordinary pushes has been disabled. Deployment now requires an explicit `workflow_dispatch`.
 - The Vitest dependency was upgraded to patched 4.1.12 while retaining `describe.sequential`. A separate SL7 CI run confirmed zero npm audit findings.
 
