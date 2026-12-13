@@ -284,3 +284,9 @@ export async function marketplaceOfferAction(offerId, action) {
 export async function marketplaceExchangeAction(exchangeId, action) {
   return marketplaceRequest(`/v1/exchanges/${encodeURIComponent(exchangeId)}/${action}`, { method: "POST", body: {} });
 }
+
+export async function marketplaceVerifyEmail(email, otp) {
+  const result = await authClient.emailOtp.verifyEmail({ email: email.trim(), otp: otp.trim() });
+  if (result.error) throw new Error(result.error.message || "Kod OTP jest nieprawidłowy lub wygasł.");
+  return result.data;
+}
