@@ -591,6 +591,9 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     expect(afterOwnerConfirmation.find(exchange => exchange.exchangeId === manualExchangeId)).toMatchObject({
       exchangeStatus: "in_progress", ownerCompletionConfirmed: true, requesterCompletionConfirmed: false,
     });
+    await expect(service.cancelExchange({
+      actorAccountId: requester, idempotencyKey: "manual-cancel-after-confirm-" + suffix, entityId: manualExchangeId,
+    })).rejects.toThrow();
     await service.confirmExchangeCompletion({
       actorAccountId: requester, idempotencyKey: "manual-requester-confirm-" + suffix, entityId: manualExchangeId,
     });
