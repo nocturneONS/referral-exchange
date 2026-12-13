@@ -108,3 +108,44 @@ body{background:var(--mx-bg);color:var(--mx-text)}
 .provider-card-meta{display:grid;justify-items:end;gap:2px}.provider-card-meta b{font:700 19px Manrope;color:#d9eee1}.provider-card-meta span{font-size:9px;color:var(--mx-muted)}
 .provider-card>.outline-button{grid-column:1/-1;justify-self:start}
 @media(max-width:620px){.provider-grid{grid-template-columns:1fr}.provider-card{grid-template-columns:42px minmax(0,1fr) auto}.provider-card-mark{width:40px;height:40px}}
+
+/* Referral Exchange — finishing pass for the approved marketplace visual system */
+.market-header{position:sticky;top:0;z-index:20;background:rgba(13,18,24,.94);backdrop-filter:blur(16px);padding:12px 0 16px}
+.market-nav{align-items:center;flex-wrap:wrap}
+.market-nav button{white-space:nowrap;border:1px solid transparent;border-radius:8px;transition:background .16s ease,color .16s ease,border-color .16s ease}
+.market-nav button:hover:not(:disabled){background:#1b2928;border-color:#29483b;transform:none;filter:none}
+.market-nav button.nav-active{border-color:#315644}
+.market-account .text-button{border:1px solid #3b4b55;border-radius:8px}
+.market-account .text-button:hover:not(:disabled){background:#1a252d;transform:none}
+.market-content{scroll-margin-top:90px}
+.market-section{animation:market-enter .22s ease both}
+@keyframes market-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.offer-card,.exchange-card,.provider-card,.abuse-panel{box-shadow:0 12px 34px #00000018;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}
+.offer-card:hover,.provider-card:hover{border-color:#466454;transform:translateY(-2px);box-shadow:0 18px 38px #0000002a}
+.offer-card h3,.exchange-card h3,.provider-card-info h3{overflow-wrap:anywhere}
+.provider-program-line{display:grid;gap:4px;padding:10px 0;border-top:1px solid #293744;margin-top:8px;min-width:0}
+.provider-program-line b{font-size:11px;color:#dce8e2;overflow-wrap:anywhere}
+.provider-program-line small{font-size:9px;color:#91a99b;letter-spacing:.04em;line-height:1.6}
+.provider-program-line p{font-size:10px;color:#aab8c2;line-height:1.6;margin:3px 0 0}
+.provider-card>a{grid-column:1/-1;justify-self:start;color:#a8dfbf;font-size:10px;text-decoration:none}
+.provider-card>a:hover{text-decoration:underline}
+.create-card{max-width:none;min-width:0}
+.create-card .form-divider{margin:5px 0}
+.create-card select,.market-form select{width:100%;padding:12px 13px;border:1px solid #344451;border-radius:8px;background:#0f171f;color:#e8eff3;font:12px "DM Sans";outline:none}
+.create-card select:focus,.market-form select:focus{border-color:#83c6a4;box-shadow:0 0 0 3px #82c7a61c}
+.create-card input:disabled,.create-card select:disabled{opacity:.55}
+.market-form button:focus-visible,.market-nav button:focus-visible,.market-account button:focus-visible,.market-section a:focus-visible{outline:2px solid #a4e2c1;outline-offset:3px}
+.market-form input,.market-form textarea,.market-form select{min-width:0}
+.market-form label{line-height:1.45}
+.market-form .form-note{letter-spacing:0}
+.market-alert{position:sticky;top:74px;z-index:15;box-shadow:0 10px 30px #0003}
+.market-alert button{min-width:28px;min-height:28px;border-radius:6px}
+.market-alert button:hover{background:#ffffff12;transform:none}
+.created-box button{min-height:40px}
+.exchange-confirmation-state{padding:10px 12px;margin-top:12px!important;border-left:2px solid #79b995;background:#172720;color:#b6c8bc!important;line-height:1.6}
+.abuse-panel label,.provider-admin label{max-width:100%}
+.provider-admin textarea,.market-section>label textarea{width:100%;padding:11px 12px;border:1px solid #344451;border-radius:8px;background:#0f171f;color:#e8eff3;font:12px "DM Sans";resize:vertical}
+.market-footer{align-items:center}
+@media(max-width:850px){.market-header{position:relative;top:auto}.market-nav{gap:4px}.market-nav button{font-size:11px}.market-alert{position:relative;top:auto}}
+@media(max-width:620px){.market-header{padding-bottom:10px}.market-nav{padding-bottom:4px}.market-nav button{font-size:10px}.market-account .text-button{padding:8px 10px}.market-alert{margin:0 0 22px}.create-card{padding:17px}.provider-card{align-items:start}.provider-card-meta{padding-top:4px}}
+@media(prefers-reduced-motion:reduce){.market-section{animation:none}.offer-card,.provider-card,.market-nav button{transition:none}}
