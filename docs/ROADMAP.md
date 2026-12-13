@@ -92,10 +92,10 @@
 - [x] Add a framework-neutral authenticated marketplace HTTP command API with account identity resolved only from an injected verified identity (provider verifier and deployment remain pending).
 - [x] Select and enable Neon Managed Better Auth on the dedicated test project; require verified email for email/password sign-in.
 - [x] Implement a JWKS-backed JWT verifier with issuer, audience, expiry, required-claim and token-purpose checks plus cryptographic regression tests.
-- [ ] Complete a live sign-in/token smoke test against Neon Auth and confirm actual issuer/audience/header claims.
-- [ ] Mount the API in a hosting runtime.
+- [x] Complete a live sign-in/token smoke test against Neon Auth and confirm actual issuer/audience/header claims (dedicated test branch; browser flow verified).
+- [x] Mount the API in the isolated Cloudflare test Worker and verify it through the browser E2E panel (not a production deployment).
 - [x] Provision the column-scoped `referral_exchange_marketplace_runtime` NOLOGIN role in the dedicated Neon test project; validate the same grants with a disposable login on an isolated Neon branch.
-- [ ] Create the application login principal, grant it membership in the marketplace runtime role, and verify the app connects using that non-owner principal.
+- [x] Create the application login principal, grant it membership in the marketplace runtime role, and verify the app connects using that non-owner principal on the dedicated E2E branch.
 - [x] Add owner-authorized offer pause/close commands with transactional event-ledger records.
 - [x] Add public active-offer discovery and authenticated account-scoped exchange reads with bounded pagination.
 - [x] Add owner-authorized offer metadata editing with idempotent commands and event-ledger records.
@@ -105,7 +105,7 @@
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
 
-## Milestone 3 — Red Team
+## Marketplace frontend (next implementation milestone)\n- [ ] Replace the temporary auth/E2E smoke panel with a user-facing marketplace shell.\n- [ ] Add offer discovery, filters, offer detail and authenticated account navigation.\n- [ ] Add seller offer creation/editing and publish/pause/close lifecycle UI.\n- [ ] Add buyer exchange request, status tracking, accept/start/cancel/dispute actions.\n- [ ] Add requester-only referral reveal with explicit no-store handling and no secret persistence in browser storage.\n- [ ] Add loading, empty, validation and recoverable error states; responsive accessibility pass.\n- [ ] Add component/API contract tests and browser E2E coverage using isolated synthetic accounts.\n\n## Milestone 3 — Red Team
 - [x] Initial attack scenario templates.
 - [x] Deterministic scenario-only parameter sweep across strict, baseline, permissive and time-window variants.
 - [ ] Exploit-to-regression-test workflow.
@@ -124,7 +124,7 @@
 - [ ] Validate long-horizon results with expanded seeds and organic churn models.
 
 ## Milestone 6 — Production readiness
-- [ ] API and integration contracts.
+- [x] API and integration contracts for the current test implementation. Production contract review remains open.
 - [ ] Privacy, security, and abuse-operation review.
 - [ ] KYC provider due diligence and data-retention design.
 - [ ] Human moderation workflow, evidence log and appeal process.
