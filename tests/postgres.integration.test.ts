@@ -71,6 +71,15 @@ async function createTestProgram(providerKey: string, programKey: string, progra
   return program.rows[0].program_id as string;
 }
 
+async function createTestMarketVariant(programId: string): Promise<string> {
+  const variant = await pool!.query(
+    `INSERT INTO program_market_variants (program_id, country_code, locale, currency, status)
+     VALUES ($1::uuid, 'PL', 'pl-PL', 'PLN', 'active') RETURNING variant_id`,
+    [programId],
+  );
+  return variant.rows[0].variant_id as string;
+}
+
 async function createOutboxEvent(sourceId: string) {
   // Keep each worker test isolated: only its newly-created event may be pending.
   await pool!.query(`UPDATE event_outbox
@@ -129,10 +138,11 @@ beforeAll(async () => {
   await pool.query(`GRANT USAGE ON SCHEMA public TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (account_id, account_status, auth_provider, auth_subject_id, handle_normalized),
     INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${marketplaceRoleName}`);
-  await pool.query(`GRANT SELECT (program_id, program_status, program_name, provider_key) ON referral_programs TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (program_id, program_status, program_name, provider_key, provider_id) ON referral_programs TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT ON referral_providers, program_market_variants TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (offer_id, owner_account_id, program_id, offer_status, title, description, reward_summary,
-    created_at, updated_at, published_at, closed_at, has_referral_secret, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
-    INSERT (owner_account_id, program_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
+    created_at, updated_at, published_at, closed_at, has_referral_secret, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref, market_variant_id),
+    INSERT (owner_account_id, program_id, market_variant_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
     UPDATE (title, description, reward_summary, offer_status, published_at, closed_at, updated_at)
     ON referral_offers TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (exchange_id, offer_id, owner_account_id, requester_account_id, exchange_status, created_at, updated_at,
@@ -193,9 +203,10 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       handle: "ignored_handle_" + suffix, displayName: "Changed name is not applied on replay",
     })).toBe(owner);
     const program = await createTestProgram("market-provider-" + suffix, "market-program-" + suffix, "Service test program");
+    const marketVariantId = await createTestMarketVariant(program);
     const createKey = "create-offer-" + suffix;
     const offerId = await service.createOffer({
-      actorAccountId: owner, idempotencyKey: createKey, programId: program,
+      actorAccountId: owner, idempotencyKey: createKey, programId: program, marketVariantId,
       title: "Marketplace service test", referralUrlCiphertext: Buffer.from("encrypted-test-payload"),
       encryptionKeyRef: "kms://integration/test-key",
     });
@@ -528,8 +539,9 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       handle: "limited_req_" + suffix, displayName: "Limited requester",
     });
     const program = await createTestProgram("limited-provider-" + suffix, "limited-program-" + suffix, "Limited role program");
+    const marketVariantId = await createTestMarketVariant(program);
     const offerId = await service.createOffer({
-      actorAccountId: owner, idempotencyKey: "limited-create-" + suffix, programId: program,
+      actorAccountId: owner, idempotencyKey: "limited-create-" + suffix, programId: program, marketVariantId,
       title: "Limited role offer", referralUrlCiphertext: Buffer.from("ciphertext"),
       encryptionKeyRef: "kms://integration/limited-key",
     });
