@@ -1,5 +1,6 @@
 import type { PostgresMarketplaceService } from "./postgres-marketplace-service.js";
 import type { IpRiskThresholds } from "./abuse-risk.js";
+import type { PostgresProviderCatalogService } from "./postgres-provider-catalog-service.js";
 
 import type {
   MarketplaceAuthenticator,
@@ -35,6 +36,7 @@ type MarketplaceCommands = Pick<
 
 export interface MarketplaceApiOptions {
   service: MarketplaceCommands;
+  providerCatalog: PostgresProviderCatalogService;
   authenticator: MarketplaceAuthenticator;
   maxBodyBytes?: number;
   /** Optional risk telemetry. IP is sourced only from Cloudflare's edge header. */
@@ -280,6 +282,56 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         }
       }
 
+      if (request.method === "POST" && path === "/v1/me/provider-proposals") {
+        const authHeader = request.headers.get("authorization");
+        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        let identity: VerifiedMarketplaceIdentity;
+        try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
+        catch { throw new HttpError(401, "Authentication failed"); }
+        if (!identity || !identity.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
+          throw new HttpError(401, "Authentication did not provide a verified account identity");
+        }
+        idempotencyKey(request);
+        const body = await readJson(request, maxBodyBytes);
+        assertOnlyKeys(body, ["providerName", "providerCategory", "officialWebsite", "programName", "countryMarkets",
+          "companyDescription", "referralMechanics", "eligibilityAndConditions", "termsUrl", "evidenceUrls", "submitterNote"]);
+        if (!Array.isArray(body.countryMarkets) || body.countryMarkets.length < 1 || body.countryMarkets.length > 30) {
+          throw new HttpError(400, "countryMarkets must contain between 1 and 30 market variants");
+        }
+        const countryMarkets = body.countryMarkets.map((item, index) => {
+          const market = objectBody(item);
+          assertOnlyKeys(market, ["countryCode", "locale", "currency", "rewardType", "rewardValue", "rewardDescription"]);
+          return {
+            countryCode: requireString(market, "countryCode", 2),
+            locale: requireString(market, "locale", 20),
+            currency: requireString(market, "currency", 3),
+            rewardType: requireString(market, "rewardType", 60),
+            rewardValue: optionalString(market, "rewardValue", 160) ?? "",
+            rewardDescription: requireString(market, "rewardDescription", 1000),
+          };
+        });
+        if (!Array.isArray(body.evidenceUrls) || body.evidenceUrls.length > 10 ||
+            body.evidenceUrls.some(value => typeof value !== "string" || value.length > 2048)) {
+          throw new HttpError(400, "evidenceUrls must be an array of at most 10 URLs");
+        }
+        const accountId = await provisionAuthenticatedAccount(options, identity, request);
+        const proposalId = await options.providerCatalog.submitProposal({
+          accountId,
+          providerName: requireString(body, "providerName", 160),
+          providerCategory: requireString(body, "providerCategory", 80),
+          officialWebsite: requireString(body, "officialWebsite", 2048),
+          programName: requireString(body, "programName", 160),
+          countryMarkets,
+          companyDescription: requireString(body, "companyDescription", 3000),
+          referralMechanics: requireString(body, "referralMechanics", 4000),
+          eligibilityAndConditions: requireString(body, "eligibilityAndConditions", 3000),
+          termsUrl: optionalString(body, "termsUrl", 2048),
+          evidenceUrls: body.evidenceUrls as string[],
+          submitterNote: optionalString(body, "submitterNote", 2000),
+        });
+        return json(201, { data: { proposalId, status: "pending_review" } });
+      }
+
       if (request.method === "POST" && path === "/v1/me/encrypt-referral") {
         const authHeader = request.headers.get("authorization");
         if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
@@ -308,6 +360,57 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       }
 
 
+
+      if (request.method === "GET" && path === "/v1/providers") {
+        return json(200, { data: { providers: await options.providerCatalog.listCatalog() } });
+      }
+      if (request.method === "GET" && path === "/v1/me/provider-proposals") {
+        const authHeader = request.headers.get("authorization");
+        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        let identity: VerifiedMarketplaceIdentity;
+        try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
+        catch { throw new HttpError(401, "Authentication failed"); }
+        if (!identity || !identity.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
+          throw new HttpError(401, "Authentication did not provide a verified account identity");
+        }
+        const accountId = await provisionAuthenticatedAccount(options, identity, request);
+        return json(200, { data: { proposals: await options.providerCatalog.listMyProposals(accountId) } });
+      }
+
+      const adminProposalListRoute = request.method === "GET" && path === "/v1/admin/provider-proposals";
+      const adminProposalDecisionRoute = request.method === "POST"
+        ? path.match(/^\\/v1\\/admin\\/provider-proposals\\/([0-9a-f-]{36})\\/decision$/i)
+        : null;
+      if (adminProposalListRoute || adminProposalDecisionRoute) {
+        const authHeader = request.headers.get("authorization");
+        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        let identity: VerifiedMarketplaceIdentity;
+        try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
+        catch { throw new HttpError(401, "Authentication failed"); }
+        if (!identity || !identity.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
+          throw new HttpError(401, "Authentication did not provide a verified account identity");
+        }
+        const adminAccountId = await provisionAuthenticatedAccount(options, identity, request);
+        if (!await options.service.isMarketplaceAdmin(adminAccountId)) throw new HttpError(403, "Administrator access is required");
+        if (adminProposalListRoute) {
+          return json(200, { data: { proposals: await options.providerCatalog.listAdminProposals() } });
+        }
+        const body = await readJson(request, maxBodyBytes);
+        assertOnlyKeys(body, ["decision", "note", "mergeProviderId"]);
+        const decision = requireString(body, "decision", 32);
+        if (!["approve", "needs_changes", "reject"].includes(decision)) throw new HttpError(400, "decision is invalid");
+        const note = optionalString(body, "note", 2000) ?? "";
+        const mergeProviderId = optionalString(body, "mergeProviderId", 36);
+        if (mergeProviderId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(mergeProviderId)) {
+          throw new HttpError(400, "mergeProviderId must be a UUID");
+        }
+        const result = await options.providerCatalog.decideProposal({
+          actorAccountId: adminAccountId, proposalId: adminProposalDecisionRoute![1]!,
+          decision: decision as "approve" | "needs_changes" | "reject", note,
+          ...(mergeProviderId ? { mergeProviderId } : {}),
+        });
+        return json(200, { data: result });
+      }
 
       const adminAuditRoute = request.method === "GET" && path === "/v1/admin/abuse/audit";
       const adminHistoryRoute = request.method === "GET"
