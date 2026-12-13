@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   directoryListReferrals, directoryGetReferral, directoryCreateReferral, directoryMyReferrals,
   directoryUpdateReferral, directoryReportReferral, directoryAdminQueue, directoryAdminDecision,
+  directoryAdminReports, directoryAdminResolveReport,
 } from "./auth.js";
 
 const statusLabel = { pending_review: "Weryfikacja", published: "Opublikowany", paused: "Wstrzymany", rejected: "Odrzucony" };
@@ -10,6 +11,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
   const [items, setItems] = useState([]);
   const [mine, setMine] = useState([]);
   const [queue, setQueue] = useState([]);
+  const [reports, setReports] = useState([]);
   const [search, setSearch] = useState("");
   const [country, setCountry] = useState("");
   const [provider, setProvider] = useState("");
@@ -38,9 +40,11 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
     setMine(r.body?.data?.referrals || []);
   }
   async function loadQueue() {
-    const r = await directoryAdminQueue();
+    const [r, rr] = await Promise.all([directoryAdminQueue(), directoryAdminReports()]);
     if (!r.ok) throw new Error(r.body?.error || "Nie udało się pobrać kolejki moderacji.");
+    if (!rr.ok) throw new Error(rr.body?.error || "Nie udało się pobrać zgłoszeń.");
     setQueue(r.body?.data?.referrals || []);
+    setReports(rr.body?.data?.reports || []);
   }
   useEffect(() => { load().catch(e => setLocalError(e.message)); }, [search, country, provider, category]);
   useEffect(() => { if (user && view === "mine") loadMine().catch(e => setLocalError(e.message)); }, [user, view]);
@@ -73,6 +77,10 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
   }
   async function decide(id, decision) {
     const result = await runTask(() => directoryAdminDecision(id, decision, moderationNote), decision === "publish" ? "Referral opublikowany." : "Referral odrzucony.");
+    if (result?.ok) await loadQueue();
+  }
+  async function resolveReport(id, status) {
+    const result = await runTask(() => directoryAdminResolveReport(id, status), status === "resolved" ? "Zgłoszenie oznaczone jako rozwiązane." : "Zgłoszenie odrzucone.");
     if (result?.ok) await loadQueue();
   }
 
@@ -120,6 +128,6 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
       </form>
     </div>}
     {view === "mine" && user && <div className="directory-own-list">{mine.length ? mine.map(item=><article key={item.referralId}><div><small>{item.providerName} · {item.countryCode}</small><h3>{item.title}</h3><p>{item.viewsCount} wyświetleń</p>{item.moderationNote && <p className="directory-note">{item.moderationNote}</p>}</div><span className={"directory-status state-"+item.status}>{statusLabel[item.status] || item.status}</span><div className="directory-actions">{item.status === "published" && <button onClick={()=>pause(item.referralId,"paused")} disabled={busy}>Wstrzymaj</button>}{["paused","rejected"].includes(item.status) && <button onClick={()=>pause(item.referralId,"pending_review")} disabled={busy}>Wyślij ponownie</button>}</div></article>) : <div className="directory-empty"><b>YOUR DIRECTORY IS EMPTY</b><span>Dodaj pierwszy wpis, aby udostępnić referral społeczności.</span><button onClick={()=>setView("add")}>Dodaj referral</button></div>}</div>}
-    {view === "moderation" && adminAccess && <div className="directory-own-list"><label className="directory-note-field">Notatka moderacji<textarea value={moderationNote} onChange={e=>setModerationNote(e.target.value)} maxLength="1000"/></label>{queue.length ? queue.map(item=><article key={item.referralId}><div><small>{item.providerName} · {item.countryCode}</small><h3>{item.title}</h3><p>{item.description}</p></div><span className="directory-status state-pending_review">Do sprawdzenia</span><div className="directory-actions"><button onClick={()=>decide(item.referralId,"publish")} disabled={busy}>Publikuj</button><button className="reject" onClick={()=>decide(item.referralId,"reject")} disabled={busy}>Odrzuć</button></div></article>) : <div className="directory-empty"><b>QUEUE CLEAR</b><span>Brak wpisów oczekujących na moderację.</span></div>}</div>}
+    {view === "moderation" && adminAccess && <div className="directory-own-list"><h3 className="directory-admin-subhead">ZGŁOSZENIA SPOŁECZNOŚCI · {reports.length}</h3>{reports.length ? reports.map(report=><article key={report.reportId}><div><small>{report.providerName} · {report.reason}</small><h3>{report.title}</h3><p>{report.details || "Bez dodatkowego opisu."}</p></div><div className="directory-actions"><button onClick={()=>resolveReport(report.reportId,"resolved")} disabled={busy}>Rozwiązano</button><button className="reject" onClick={()=>resolveReport(report.reportId,"dismissed")} disabled={busy}>Odrzuć zgłoszenie</button></div></article>) : <div className="directory-empty"><b>REPORT QUEUE CLEAR</b><span>Brak otwartych zgłoszeń.</span></div>}<label className="directory-note-field">Notatka moderacji<textarea value={moderationNote} onChange={e=>setModerationNote(e.target.value)} maxLength="1000"/></label>{queue.length ? queue.map(item=><article key={item.referralId}><div><small>{item.providerName} · {item.countryCode}</small><h3>{item.title}</h3><p>{item.description}</p></div><span className="directory-status state-pending_review">Do sprawdzenia</span><div className="directory-actions"><button onClick={()=>decide(item.referralId,"publish")} disabled={busy}>Publikuj</button><button className="reject" onClick={()=>decide(item.referralId,"reject")} disabled={busy}>Odrzuć</button></div></article>) : <div className="directory-empty"><b>QUEUE CLEAR</b><span>Brak wpisów oczekujących na moderację.</span></div>}</div>}
   </div>;
 }
