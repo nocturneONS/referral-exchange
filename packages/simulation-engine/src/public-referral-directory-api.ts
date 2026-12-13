@@ -30,7 +30,7 @@ function textField(body: Record<string, unknown>, key: string, max: number, requ
   // Reject NUL and non-whitespace control characters before values reach persistence.
   // Newlines and tabs remain valid in descriptions and moderation notes.
   if (typeof value !== "string" || value.length > max ||
-      (required && !value.trim()) || /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/.test(value)) {
+      (required && !value.trim()) || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value)) {
     throw new DirectoryError(400, `${key} is invalid`);
   }
   return value;
@@ -110,13 +110,13 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       const limit = pageNumber(url, "limit", 20, 50);
       const offset = pageNumber(url, "offset", 0, 10000);
       const q = (url.searchParams.get("q") || "").trim();
-      if (q.length > 120 || /[\\u0000-\\u001F\\u007F]/.test(q)) throw new DirectoryError(400, "q is invalid or too long");
+      if (q.length > 120 || /[\u0000-\u001F\u007F]/.test(q)) throw new DirectoryError(400, "q is invalid or too long");
       const country = (url.searchParams.get("country") || "").toUpperCase();
       if (country && !/^[A-Z]{2}$/.test(country)) throw new DirectoryError(400, "country must be an ISO alpha-2 code");
       const provider = url.searchParams.get("provider") || "";
-      if (provider.length > 80 || /[\\u0000-\\u001F\\u007F]/.test(provider)) throw new DirectoryError(400, "provider is invalid or too long");
+      if (provider.length > 80 || /[\u0000-\u001F\u007F]/.test(provider)) throw new DirectoryError(400, "provider is invalid or too long");
       const category = (url.searchParams.get("category") || "").trim();
-      if (category.length > 60 || /[\\u0000-\\u001F\\u007F]/.test(category)) throw new DirectoryError(400, "category is invalid or too long");
+      if (category.length > 60 || /[\u0000-\u001F\u007F]/.test(category)) throw new DirectoryError(400, "category is invalid or too long");
       const result = await deps.db.query(`
         SELECT r.referral_id AS "referralId", r.title, r.category, r.description, r.status,
                r.views_count AS "viewsCount", r.clicks_count AS "clicksCount",
