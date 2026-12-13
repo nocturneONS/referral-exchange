@@ -13,6 +13,10 @@ describe("Referral Exchange Cloudflare Worker", () => {
       service: "referral-exchange-api-test",
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
+    expect(response.headers.get("content-security-policy")).toContain("default-src 'none'");
+    expect(response.headers.get("strict-transport-security")).toContain("max-age=31536000");
   });
 
   it("fails closed when the isolated database binding is missing", async () => {
@@ -24,6 +28,8 @@ describe("Referral Exchange Cloudflare Worker", () => {
     expect(await response.json()).toEqual({
       error: "Marketplace service is temporarily unavailable",
     });
+    expect(response.headers.get("x-content-type-options")).toBe("nosniff");
+    expect(response.headers.get("x-frame-options")).toBe("DENY");
   });
 
   it("rejects unauthenticated marketplace commands before touching PostgreSQL", async () => {
