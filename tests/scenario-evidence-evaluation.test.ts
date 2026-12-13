@@ -22,6 +22,9 @@ describe("SL5 scenario-to-evidence evaluation", () => {
     expect(result.observableProfiles[0]).not.toHaveProperty("cohort");
     expect(result.observableProfiles[0]).not.toHaveProperty("controllerByAccount");
     expect(result.evidenceRecordCount).toBeGreaterThan(0);
+    expect(result.attackExchangeCount).toBe(120);
+    expect(result.controlExchangeCount).toBe(120);
+    expect(result.exchangeCount).toBe(240);
   });
 
   it("is deterministic for a fixed seed, run configuration and evaluation timestamp", () => {
@@ -33,6 +36,20 @@ describe("SL5 scenario-to-evidence evaluation", () => {
     expect(a.report).toEqual(b.report);
   });
 
+  it("keeps matched organic activity outside coordinated accounts", () => {
+    const result = runScenarioEvidenceEvaluation({ ...base, scenario: "sybil_cluster" });
+    const coordinated = new Set(result.attackOracle.coordinatedAccountIds);
+    const controls = result.exchanges.filter(exchange => result.attackOracle.controlExchangeIds.includes(exchange.id));
+    expect(controls).toHaveLength(base.exchangeCount);
+    expect(controls.every(exchange => !coordinated.has(exchange.participantA) && !coordinated.has(exchange.participantB))).toBe(true);
+    const organic = result.report.cohortSummaries.find(row => row.cohort === "organic_control");
+    expect(organic).toBeDefined();
+    // The control cohort should have a non-trivial history comparable to the
+    // standalone organic baseline, rather than a structurally empty profile.
+    expect(organic!.meanEligibleCompletions).toBeGreaterThan(2.5);
+    expect(organic!.meanEligibleCompletions).toBeLessThan(6.5);
+  });
+
   it("does not label the trusted hub's unrelated newcomers as coordinated operators", () => {
     const result = runScenarioEvidenceEvaluation({ ...base, scenario: "trusted_hub" });
     const hubIds = new Set(result.attackOracle.coordinatedAccountIds);
@@ -41,12 +58,15 @@ describe("SL5 scenario-to-evidence evaluation", () => {
     expect(targetIds.size).toBeGreaterThan(0);
     expect(result.analystOracle.filter(row => row.cohort === "coordinated_abuse").every(row => hubIds.has(row.subjectId))).toBe(true);
     expect(result.analystOracle.filter(row => row.cohort === "newcomer").every(row => targetIds.has(row.subjectId))).toBe(true);
+    expect(result.attackOracle.controlExchangeIds).toHaveLength(base.exchangeCount);
   });
 
   it("does not count proposed or accepted exchanges as completed evidence", () => {
     const result = runScenarioEvidenceEvaluation({ ...base, scenario: "organic_control" });
     const completedOrDisputed = result.exchanges.filter(row => row.status === "completed" || row.status === "disputed").length;
     expect(result.evidenceRecordCount).toBe(completedOrDisputed * 2);
+    expect(result.controlExchangeCount).toBe(0);
+    expect(result.attackExchangeCount).toBe(base.exchangeCount);
     expect(result.reputationProfiles.reduce((sum, row) => sum + row.eligibleCompletedExchanges + row.unresolvedDisputes, 0)).toBeGreaterThan(0);
   });
 
