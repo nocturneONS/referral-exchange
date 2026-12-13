@@ -8,14 +8,20 @@ Cloudflare account.
 
 - Worker name: `referral-exchange-api-test`
 - Hyperdrive binding: `REFERRAL_EXCHANGE_DB`
-- Dedicated Hyperdrive config name: `referral-exchange-test-db`
+- Dedicated Hyperdrive config name: `referral-exchange-e2e-20261211`
 - Neon project: `referral-exchange-test` only
+- Neon branch: `referral-exchange-e2e-20261211` (`br-dawn-firefly-bdk9nqlx`), forked from `production`
 - No custom domain, DNS route, cron trigger, queue, or binding to another project.
 - Never reuse an existing Worker or Hyperdrive configuration.
 
 The Worker does not provision infrastructure. Bind the dedicated Hyperdrive
 configuration only after a dedicated least-privilege LOGIN principal has been
 created in the test Neon database. Do not use the Neon owner connection string.
+
+The E2E branch is a point-in-time child of the production branch. It therefore
+contains production-derived data from the fork timestamp as well as subsequent
+test records. Treat inherited rows as production-sensitive; do not assume the
+branch contains synthetic-only data or use it for destructive tests.
 
 ## Runtime settings
 
@@ -49,13 +55,7 @@ Do not deploy or expose the Marketplace API until all of these are complete:
 5. Verify real Neon-issued JWTs server-side and run database integration tests.
 6. Obtain separate explicit approval before deploying a publicly reachable API.
 
-The private test deployment is performed only by a manually dispatched GitHub
-Actions run. It generates an ephemeral Wrangler configuration for the single
-Worker named above and uses Cloudflare's Workers bundler with
-`nodejs_compat`. The configuration explicitly keeps `workers_dev` and
-`preview_urls` disabled. Normal pushes build a diagnostic bundle but do not
-deploy. The deploy step requires the repository Actions secret
-`CLOUDFLARE_API_TOKEN`; never put that token in source control or chat.
+The test API is publicly reachable through its existing `workers.dev` hostname because the GitHub Pages beta frontend calls that endpoint directly. This is not a private deployment. Deployments are performed only by a manually dispatched GitHub Actions run; ordinary pushes build a diagnostic bundle but do not deploy. The Wrangler configuration keeps `workers_dev` enabled for the existing API hostname and disables preview URLs. The deploy step requires the repository Actions secret `CLOUDFLARE_API_TOKEN`; never put that token in source control or chat. Do not treat CORS as authentication or as a request-rate control.
 
 The runtime database grants are tracked in
 `migrations/007_marketplace_runtime_grants.sql`, narrowed for updates by
@@ -67,9 +67,7 @@ them for an eligible requester. These grants do not replace requester checks in
 the application service. They are assigned to the NOLOGIN
 `referral_exchange_marketplace_runtime` group inherited by the dedicated test
 login. The runtime cannot delete records, mutate the append-only event ledger,
-or modify evidence-source registries. Keep the Worker private; a separate
-explicit approval is required before adding any public URL, route, or custom
-domain.
+or modify evidence-source registries. Keep the existing beta endpoint limited to test data and the dedicated test database. A separate explicit approval is required before promoting it to production, adding a custom domain, or broadening access.
 
 The esbuild artifact produced on ordinary pushes is a diagnostic bundle only;
 the actual deploy uses Wrangler's Cloudflare-aware bundler so Node compatibility
