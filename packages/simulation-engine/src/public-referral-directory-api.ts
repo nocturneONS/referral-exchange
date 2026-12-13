@@ -24,19 +24,21 @@ function bodyObject(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new DirectoryError(400, "Invalid JSON body");
   return value as Record<string, unknown>;
 }
+function textField(body: Record<string, unknown>, key: string, max: number, required = true): string | undefined {
+  const value = body[key];
+  if (value === undefined && !required) return undefined;
+  // Reject NUL and non-whitespace control characters before values reach persistence.
+  // Newlines and tabs remain valid in descriptions and moderation notes.
+  if (typeof value !== "string" || value.length > max ||
+      (required && !value.trim()) || /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(value)) {
+    throw new DirectoryError(400, `${key} is invalid`);
+  }
+  return value;
+}
 function assertOnlyKeys(body: Record<string, unknown>, allowed: readonly string[]): void {
   if (Object.keys(body).some(key => !allowed.includes(key))) {
     throw new DirectoryError(400, "Request contains unsupported fields");
   }
-}
-function textField(body: Record<string, unknown>, key: string, max: number, required = true): string | undefined {
-  const value = body[key];
-  if (value === undefined && !required) return undefined;
-  if (typeof value !== "string" || value.length > max || (required && !value.trim()) ||
-      (typeof value === "string" && /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/.test(value))) {
-    throw new DirectoryError(400, `${key} is invalid`);
-  }
-  return value;
 }
 function pageNumber(url: URL, key: string, fallback: number, max: number): number {
   const raw = url.searchParams.get(key);
@@ -50,8 +52,9 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) {
     throw new DirectoryError(415, "Content-Type must be application/json");
   }
+  const maxBytes = 16_384;
   const declaredLength = Number(request.headers.get("content-length") ?? 0);
-  if (declaredLength > 16_384) throw new DirectoryError(413, "Request body is too large");
+  if (declaredLength > maxBytes) throw new DirectoryError(413, "Request body is too large");
   if (!request.body) throw new DirectoryError(400, "Request body is required");
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];
@@ -61,7 +64,7 @@ async function readBody(request: Request): Promise<Record<string, unknown>> {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > 16_384) {
+      if (total > maxBytes) {
         await reader.cancel();
         throw new DirectoryError(413, "Request body is too large");
       }
@@ -101,19 +104,20 @@ function safeUuid(value: string): boolean {
 export async function handlePublicReferralDirectory(request: Request, deps: Dependencies): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/$/, "") || "/";
-  if (!path.startsWith("/v1/directory")) return null;
+  if (!(path === "/v1/directory" || path.startsWith("/v1/directory/") ||
+        path === "/v1/admin/directory" || path.startsWith("/v1/admin/directory/"))) return null;
   try {
     if (request.method === "GET" && path === "/v1/directory/referrals") {
       const limit = pageNumber(url, "limit", 20, 50);
       const offset = pageNumber(url, "offset", 0, 10000);
-      const q = (url.searchParams.get("q") || "").trim().slice(0, 120);
+      const q = (url.searchParams.get("q") || "").trim();
+      if (q.length > 120 || /[\u0000-\u001F\u007F]/.test(q)) throw new DirectoryError(400, "q is invalid or too long");
       const country = (url.searchParams.get("country") || "").toUpperCase();
       if (country && !/^[A-Z]{2}$/.test(country)) throw new DirectoryError(400, "country must be an ISO alpha-2 code");
       const provider = url.searchParams.get("provider") || "";
-      if (provider.length > 120 || (provider && !/^[a-z0-9-]+$/i.test(provider))) {
-        throw new DirectoryError(400, "provider is invalid");
-      }
-      const category = (url.searchParams.get("category") || "").trim().slice(0, 60);
+      if (provider.length > 80 || /[\u0000-\u001F\u007F]/.test(provider)) throw new DirectoryError(400, "provider is invalid or too long");
+      const category = (url.searchParams.get("category") || "").trim();
+      if (category.length > 60 || /[\u0000-\u001F\u007F]/.test(category)) throw new DirectoryError(400, "category is invalid or too long");
       const result = await deps.db.query(`
         SELECT r.referral_id AS "referralId", r.title, r.category, r.description, r.status,
                r.views_count AS "viewsCount", r.clicks_count AS "clicksCount",
@@ -224,10 +228,10 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
     }
     const own = path.match(/^\/v1\/directory\/me\/referrals\/([0-9a-f-]{36})$/i);
     if (request.method === "PATCH" && own) {
+      if (!safeUuid(own[1]!)) throw new DirectoryError(400, "Invalid referral id");
       const { accountId } = await identityFor(request, deps);
       const body = await readBody(request);
       assertOnlyKeys(body, ["status"]);
-      if (!safeUuid(own[1]!)) throw new DirectoryError(400, "Invalid referral id");
       const status = textField(body, "status", 20)!;
       if (!["paused", "pending_review"].includes(status)) throw new DirectoryError(400, "Only pause or resubmit is allowed");
       const result = await deps.db.query(`
@@ -279,11 +283,11 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
     }
     const reportDecision = path.match(/^\/v1\/admin\/directory\/reports\/([0-9a-f-]{36})$/i);
     if (request.method === "PATCH" && reportDecision) {
+      if (!safeUuid(reportDecision[1]!)) throw new DirectoryError(400, "Invalid report id");
       const { accountId } = await identityFor(request, deps);
       if (!(await deps.marketplace.isMarketplaceAdmin(accountId))) throw new DirectoryError(403, "Administrator access required");
       const body = await readBody(request);
       assertOnlyKeys(body, ["status"]);
-      if (!safeUuid(reportDecision[1]!)) throw new DirectoryError(400, "Invalid report id");
       const status = textField(body, "status", 20)!;
       if (!["resolved", "dismissed"].includes(status)) throw new DirectoryError(400, "Invalid report status");
       const result = await deps.db.query(`
@@ -295,11 +299,11 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
     }
     const review = path.match(/^\/v1\/admin\/directory\/referrals\/([0-9a-f-]{36})\/decision$/i);
     if (request.method === "POST" && review) {
+      if (!safeUuid(review[1]!)) throw new DirectoryError(400, "Invalid referral id");
       const { accountId } = await identityFor(request, deps);
       if (!(await deps.marketplace.isMarketplaceAdmin(accountId))) throw new DirectoryError(403, "Administrator access required");
       const body = await readBody(request);
       assertOnlyKeys(body, ["decision", "note"]);
-      if (!safeUuid(review[1]!)) throw new DirectoryError(400, "Invalid referral id");
       const decision = textField(body, "decision", 20)!;
       const note = textField(body, "note", 1000, false) || "";
       if (!["publish", "reject"].includes(decision)) throw new DirectoryError(400, "Invalid moderation decision");
