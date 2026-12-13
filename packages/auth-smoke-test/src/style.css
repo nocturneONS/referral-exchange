@@ -149,3 +149,115 @@ body{background:var(--mx-bg);color:var(--mx-text)}
 @media(max-width:850px){.market-header{position:relative;top:auto}.market-nav{gap:4px}.market-nav button{font-size:11px}.market-alert{position:relative;top:auto}}
 @media(max-width:620px){.market-header{padding-bottom:10px}.market-nav{padding-bottom:4px}.market-nav button{font-size:10px}.market-account .text-button{padding:8px 10px}.market-alert{margin:0 0 22px}.create-card{padding:17px}.provider-card{align-items:start}.provider-card-meta{padding-top:4px}}
 @media(prefers-reduced-motion:reduce){.market-section{animation:none}.offer-card,.provider-card,.market-nav button{transition:none}}
+
+
+/* Referral Exchange visual system ported from the Lovable reference.
+   Keep the existing component/API contract; this layer changes presentation only. */
+:root{
+  color-scheme:light;
+  --mx-bg:#f7f8f6;
+  --mx-panel:#ffffff;
+  --mx-line:#e4e9e4;
+  --mx-text:#1e2932;
+  --mx-muted:#65736e;
+  --mx-green:#26765a;
+  --mx-green-dark:#e8f3ed;
+}
+body{background:#f7f8f6;color:#1e2932}
+.market-shell{max-width:1280px;width:calc(100% - 48px);padding:18px 0 42px}
+.market-header{position:sticky;top:0;z-index:20;margin:0 -24px 24px;padding:12px 24px;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border:1px solid #e8ede8;border-radius:0 0 14px 14px;box-shadow:0 4px 18px rgba(27,52,39,.045)}
+.market-brand{color:#1e2932}
+.market-mark{background:#26765a;color:#fff;border:0;border-radius:9px;box-shadow:0 3px 8px #26765a24}
+.market-brand b{font-size:12px;letter-spacing:.045em}
+.market-brand small{color:#718078;letter-spacing:.08em}
+.market-nav{gap:4px}
+.market-nav button,.text-button{color:#5f6e67;border-radius:8px;font-size:12px;font-weight:600}
+.market-nav button:hover,.text-button:hover{background:#f0f5f1;color:#245d47}
+.market-nav button.nav-active{background:#e8f3ed;color:#216b4e}
+.nav-count{background:#dcece2;color:#216b4e}
+.market-account{color:#53645b}
+.market-account>button:not(.text-button){background:#26765a;color:#fff;border:1px solid #26765a;border-radius:8px}
+.account-dot{background:#29966a;box-shadow:0 0 0 3px #e2f2e8}
+.market-hero{min-height:320px;padding:48px 6%;margin:20px 0 34px;border:1px solid #dce9df;border-radius:20px;background:radial-gradient(ellipse at 82% 50%,#e0f0e5 0%,#edf5ef 36%,#fff 78%);box-shadow:0 12px 32px rgba(31,82,55,.055)}
+.market-kicker{color:#287453}
+.market-hero h1{color:#1d3028}
+.market-lead{color:#607169}
+.hero-actions button{background:#26765a;color:#fff;border-color:#26765a;border-radius:9px}
+.hero-actions .button-quiet{background:#fff;color:#315b47;border-color:#d6e4da}
+.hero-art .orbit{border-color:#9bbda7}
+.hero-art .orbit-core{background:#26765a;border-color:#26765a;color:#fff;box-shadow:0 0 42px #26765a25}
+.hero-art .orbit-node{background:#fff;color:#26765a;border-color:#a9cbb5}
+.market-alert{border-color:#cfe5d6;background:#edf7f0;color:#246044}
+.alert-error{background:#fff0ef;border-color:#f0d0cc;color:#9e3f39}
+.section-heading h2,.auth-layout h2,.create-layout h2{color:#1e3028}
+.section-heading p:not(.market-kicker),.auth-layout>div>p:not(.market-kicker),.create-layout>div>p:not(.market-kicker){color:#68776f}
+.outline-button{background:#fff;color:#345a47;border:1px solid #d6e2d9;border-radius:8px}
+.outline-button:hover{background:#f1f7f2;border-color:#a9cbb5}
+.search-row{border-color:#e1e9e2;border-radius:10px;background:#fff;color:#6b8876;box-shadow:0 2px 8px rgba(25,60,39,.025)}
+.search-row input{color:#25372e!important}
+.search-row input::placeholder{color:#99a69f}
+.offer-grid{gap:16px}
+.offer-card,.exchange-card{border:1px solid #e3eae4;border-radius:14px;background:#fff;padding:20px;box-shadow:0 3px 14px rgba(31,60,43,.035);transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease}
+.offer-card:hover,.exchange-card:hover{transform:translateY(-2px);border-color:#c7ddce;box-shadow:0 10px 24px rgba(31,60,43,.08)}
+.provider-tag{background:#e8f3ed;color:#286849}
+.offer-date{color:#89958e}
+.program-name{color:#6e8b79}
+.offer-card h3,.exchange-card h3{color:#24362d}
+.offer-description{color:#6d7b73}
+.reward-box{border-left-color:#3a9169;background:#f0f7f2}
+.reward-box small{color:#54836a}
+.reward-box b{color:#2c4537}
+.offer-card-footer{border-color:#edf0ed;color:#718078}
+.offer-card-footer button{background:#26765a;color:white;border:1px solid #26765a;border-radius:8px}
+.empty-state{border-color:#dce6de;color:#748179;background:rgba(255,255,255,.65);border-radius:14px}
+.empty-state>span{color:#31805c}
+.empty-state h3{color:#26392f}
+.empty-state p{color:#748179}
+.auth-layout,.create-layout{gap:52px}
+.market-form{border-color:#e1e9e2;border-radius:15px;background:#fff;box-shadow:0 8px 26px rgba(31,60,43,.055)}
+.market-form label{color:#45594d}
+.market-form input,.market-form textarea,.market-form select{border-color:#d9e3db;border-radius:8px;background:#fbfcfb;color:#26382e}
+.market-form input:focus,.market-form textarea:focus,.market-form select:focus{border-color:#69a784;box-shadow:0 0 0 3px #26765a16}
+.market-form input::placeholder,.market-form textarea::placeholder{color:#9aa69e}
+.market-form button:not(.outline-button){background:#26765a;color:#fff;border-color:#26765a;border-radius:8px}
+.form-tabs{border-color:#e3eae4}
+.form-tabs button{color:#78877e}
+.form-tabs button.selected{color:#26765a;border-color:#26765a}
+.form-note{color:#7b8980}
+.security-note{border-color:#d4e8d9;background:#f0f7f2;border-radius:10px}
+.security-note b{color:#286849}
+.security-note span{color:#61776a}
+.form-divider{border-color:#e5ebe6}
+.form-divider span{color:#538568}
+.form-divider small{color:#8b9890}
+.created-box{border-color:#cfe2d4;background:#f0f7f2;color:#315b43}
+.created-box code{color:#547c62}
+.exchange-role{color:#4d8665}
+.exchange-card p{color:#748179}
+.exchange-status{background:#edf1ee;color:#52645a}
+.status-requested{background:#fff4dc;color:#88621b}
+.status-accepted,.status-in_progress{background:#e8f3ed;color:#286849}
+.status-disputed{background:#fff0ef;color:#a44742}
+.status-completed{background:#e6f4f3;color:#286b67}
+.exchange-actions{border-color:#e9eeea}
+.danger-button{color:#a34845;border-color:#e7c7c4}
+.provider-card{border-color:#e3eae4!important;border-radius:14px!important;background:#fff!important;box-shadow:0 3px 14px rgba(31,60,43,.035)}
+.provider-card-mark{background:#e8f3ed!important;color:#26765a!important;border-color:#d7e9dc!important}
+.provider-card-info h3{color:#24362d}
+.provider-card-info p,.provider-program-line small{color:#718078}
+.provider-program-line{border-color:#edf1ed}
+.provider-card>a{color:#26765a}
+.abuse-stats>div,.abuse-panel,.abuse-account,.abuse-threshold-grid>div{background:#fff;border-color:#e3eae4;box-shadow:0 2px 8px rgba(31,60,43,.025)}
+.abuse-stats small,.abuse-panel-heading>span,.abuse-account-main small,.abuse-muted{color:#748179}
+.abuse-stats b,.abuse-panel-heading h3,.abuse-account-main b,.abuse-reasons>b,.abuse-related>b,.abuse-history>b{color:#26392f}
+.abuse-account{color:#26392f}
+.abuse-account.selected{background:#edf7f0;border-color:#8fbea0}
+.abuse-filters select,.abuse-note textarea,.abuse-threshold-grid input{background:#fbfcfb;border-color:#d9e3db;color:#26382e}
+.abuse-threshold-grid>div>b{color:#397b57}
+.abuse-audit-row{border-color:#e5ebe6}
+.abuse-audit-row b{color:#40584a}
+.abuse-audit-row span,.abuse-audit-row small{color:#7b8980}
+.market-footer{border-color:#e4eae5;color:#8a968e}
+@media(max-width:850px){.market-header{margin-left:-12px;margin-right:-12px;padding:12px}.market-nav{scrollbar-width:thin}}
+@media(max-width:620px){.market-shell{width:calc(100% - 26px)}.market-header{border-radius:0 0 12px 12px}.market-hero{border-radius:15px}.market-account>span:not(.account-dot){display:none}.market-nav button{background:#fff;border:1px solid #e3eae4}.market-nav button.nav-active{border-color:#c5ddcd}}
+@media(prefers-reduced-motion:reduce){.offer-card,.exchange-card{transition:none}.offer-card:hover,.exchange-card:hover{transform:none}}
