@@ -47,4 +47,6 @@ GRANT SELECT, INSERT ON TABLE public.account_risk_assessment_history
 GRANT SELECT ON TABLE public.marketplace_admin_accounts TO referral_exchange_marketplace_runtime;
 GRANT SELECT, UPDATE ON TABLE public.account_risk_assessments TO referral_exchange_marketplace_runtime;
 GRANT SELECT, INSERT ON TABLE public.abuse_admin_audit_log TO referral_exchange_marketplace_runtime;
+GRANT USAGE, SELECT ON SEQUENCE public.abuse_admin_audit_log_audit_id_seq TO referral_exchange_marketplace_runtime;
+GRANT USAGE, SELECT ON SEQUENCE public.account_risk_assessment_history_history_id_seq TO referral_exchange_marketplace_runtime;
 GRANT UPDATE ON TABLE public.abuse_detection_config TO referral_exchange_marketplace_runtime;
