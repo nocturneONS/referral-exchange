@@ -1,0 +1,187 @@
+import type { SyntheticExchange } from "../../domain/src/types.js";
+import { generateAttackScenario, type AttackScenarioConfig, type AttackScenarioOracle, type AttackScenarioType } from "../../attack-library/src/index.js";
+import { generatePopulation } from "./population.js";
+import { SeededRandom } from "./prng.js";
+import { deriveReputationEvidenceProfile, type TrustedExchangeEvidence } from "./reputation-evidence.js";
+import { deriveReliabilityEvidenceProfile, type ReliabilityEvidenceRecord } from "./reliability-evidence.js";
+import {
+  buildSl4EvaluationReportFromEvidenceProfiles,
+  type AnalystOracleEntry,
+  type Sl4EvaluationReport,
+  type ObservableTrustProfile,
+} from "./sl4-trust-evaluation.js";
+
+export interface ScenarioEvidenceEvaluationConfig {
+  runId: string;
+  seed: number;
+  asOf: string;
+  totalUsers: number;
+  foundingUsers: number;
+  exchangeCount: number;
+  scenario: AttackScenarioType;
+}
+
+export interface ScenarioEvidenceEvaluationResult {
+  runId: string;
+  scenario: AttackScenarioType;
+  asOf: string;
+  accountCount: number;
+  exchangeCount: number;
+  evidenceRecordCount: number;
+  population: ReturnType<typeof generatePopulation>;
+  exchanges: SyntheticExchange[];
+  reputationProfiles: ReturnType<typeof deriveReputationEvidenceProfile>[];
+  reliabilityProfiles: ReturnType<typeof deriveReliabilityEvidenceProfile>[];
+  observableProfiles: ObservableTrustProfile[];
+  analystOracle: AnalystOracleEntry[];
+  attackOracle: AttackScenarioOracle;
+  report: Sl4EvaluationReport;
+}
+
+function validateConfig(config: ScenarioEvidenceEvaluationConfig): void {
+  if (!config || typeof config.runId !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/.test(config.runId)) {
+    throw new Error("runId must be a safe 1-80 character identifier");
+  }
+  if (!Number.isInteger(config.seed) || config.seed < 0 || config.seed > 0xffffffff) throw new RangeError("seed must be an unsigned 32-bit integer");
+  if (!Number.isFinite(Date.parse(config.asOf))) throw new Error("asOf must be a valid timestamp");
+  if (!Number.isInteger(config.totalUsers) || config.totalUsers < 3 || config.totalUsers > 1000) throw new RangeError("totalUsers must be between 3 and 1000");
+  if (!Number.isInteger(config.foundingUsers) || config.foundingUsers < 1 || config.foundingUsers >= config.totalUsers) throw new RangeError("foundingUsers must be at least 1 and less than totalUsers");
+  if (!Number.isInteger(config.exchangeCount) || config.exchangeCount < 1 || config.exchangeCount > 5000) throw new RangeError("exchangeCount must be between 1 and 5000");
+}
+
+function makeEvidence(
+  exchanges: SyntheticExchange[],
+  subjectIds: string[],
+  asOf: string,
+  seed: number,
+): { reputation: Map<string, TrustedExchangeEvidence[]>; reliability: Map<string, ReliabilityEvidenceRecord[]>; count: number } {
+  const reputation = new Map(subjectIds.map(id => [id, [] as TrustedExchangeEvidence[]]));
+  const reliability = new Map(subjectIds.map(id => [id, [] as ReliabilityEvidenceRecord[]]));
+  const now = Date.parse(asOf);
+  const rng = new SeededRandom(seed ^ 0x5f3759df);
+  let count = 0;
+
+  for (const exchange of exchanges) {
+    // Proposed and accepted exchanges are intentionally excluded: neither is completed evidence.
+    if (exchange.status !== "completed" && exchange.status !== "disputed") continue;
+    const started = Date.parse(exchange.createdAt);
+    if (!Number.isFinite(started) || started > now) throw new Error("Scenario exchange is outside the evaluation window");
+    const isCompleted = exchange.status === "completed";
+    const completedAt = isCompleted
+      ? new Date(Math.min(now, started + 60 * 60 * 1000)).toISOString()
+      : null;
+    const occurredAt = completedAt ?? exchange.createdAt;
+    const recordedAt = new Date(Math.min(now, Date.parse(occurredAt) + 5 * 60 * 1000)).toISOString();
+    // Simulated evidence is mutual confirmation only. This harness does not impersonate a provider.
+    const verification = "mutual_confirmation" as const;
+    const sourceCompleteness = rng.bool(0.96) ? "complete" as const : "partial" as const;
+    const confirmationConsistency = isCompleted
+      ? (rng.bool(0.985) ? "consistent" as const : "conflicting" as const)
+      : "incomplete" as const;
+    for (const [subjectId, counterpartyId] of [
+      [exchange.participantA, exchange.participantB],
+      [exchange.participantB, exchange.participantA],
+    ]) {
+      const repRows = reputation.get(subjectId);
+      const relRows = reliability.get(subjectId);
+      if (!repRows || !relRows) throw new Error("Exchange references an account outside this run");
+      repRows.push({
+        exchangeId: exchange.id,
+        subjectId,
+        counterpartyId,
+        startedAt: exchange.createdAt,
+        completedAt,
+        verification,
+        status: isCompleted ? "completed" : "disputed",
+        disputeResolution: isCompleted ? null : "unresolved",
+      });
+      relRows.push({
+        exchangeId: exchange.id,
+        subjectId,
+        verification,
+        sourceCompleteness,
+        confirmationConsistency,
+        status: isCompleted ? "completed" : "disputed",
+        disputeResolution: isCompleted ? null : "unresolved",
+        occurredAt,
+        recordedAt,
+        correctionCount: 0,
+      });
+      count++;
+    }
+  }
+  return { reputation, reliability, count };
+}
+
+/**
+ * Executes one fully local synthetic scenario and derives the same evidence
+ * profiles consumed by SL4. Analyst ground truth is joined only after derivation.
+ * No database, auth, network, provider callback or Marketplace adapter is used.
+ */
+export function runScenarioEvidenceEvaluation(
+  config: ScenarioEvidenceEvaluationConfig,
+): ScenarioEvidenceEvaluationResult {
+  validateConfig(config);
+  const population = generatePopulation({
+    seed: config.seed,
+    totalUsers: config.totalUsers,
+    foundingUsers: config.foundingUsers,
+    asOf: config.asOf,
+  });
+  const scenarioConfig: AttackScenarioConfig = {
+    runId: config.runId,
+    seed: config.seed,
+    asOf: config.asOf,
+    exchangeCount: config.exchangeCount,
+    scenario: config.scenario,
+  };
+  const generated = generateAttackScenario(population.accounts, scenarioConfig);
+  const subjectIds = population.accounts.map(account => account.id).sort();
+  const evidence = makeEvidence(generated.exchanges, subjectIds, population.asOf, config.seed);
+  const reputationProfiles = subjectIds.map(subjectId =>
+    deriveReputationEvidenceProfile(subjectId, evidence.reputation.get(subjectId)!, population.asOf));
+  const reliabilityProfiles = subjectIds.map(subjectId =>
+    deriveReliabilityEvidenceProfile(subjectId, evidence.reliability.get(subjectId)!, population.asOf));
+
+  // Ground truth is deliberately introduced only after both evidence derivations.
+  const coordinated = new Set(generated.oracle.coordinatedAccountIds);
+  const targets = new Set(generated.oracle.targetAccountIds);
+  const analystOracle: AnalystOracleEntry[] = subjectIds.map(subjectId => ({
+    subjectId,
+    cohort: coordinated.has(subjectId) ? "coordinated_abuse"
+      : targets.has(subjectId) ? "newcomer"
+      : "organic_control",
+  }));
+  const report = buildSl4EvaluationReportFromEvidenceProfiles(
+    reputationProfiles,
+    reliabilityProfiles,
+    analystOracle,
+    population.asOf,
+  );
+  return {
+    runId: config.runId,
+    scenario: config.scenario,
+    asOf: population.asOf,
+    accountCount: population.accounts.length,
+    exchangeCount: generated.exchanges.length,
+    evidenceRecordCount: evidence.count,
+    population,
+    exchanges: generated.exchanges,
+    reputationProfiles,
+    reliabilityProfiles,
+    observableProfiles: report.profileCount ? subjectIds.map(id => {
+      // The public SL4 adapter is used again to expose evaluator-visible rows, never oracle labels.
+      const { buildSl4ObservableProfiles } = requireObservableAdapter();
+      return buildSl4ObservableProfiles(reputationProfiles, reliabilityProfiles).find(row => row.subjectId === id)!;
+    }) : [],
+    analystOracle,
+    attackOracle: generated.oracle,
+    report,
+  };
+}
+
+// Kept as a static module reference to avoid a second copy of profile logic.
+function requireObservableAdapter(): typeof import("./sl4-trust-evaluation.js") {
+  return sl4Adapter;
+}
+import * as sl4Adapter from "./sl4-trust-evaluation.js";
