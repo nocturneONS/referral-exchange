@@ -48,3 +48,4 @@ export * from "./provider-callback-http-api.js";
 
 export * from "./neon-better-authenticator.js";
 export * from "./postgres-provider-subject-resolver.js";
+export * from "./provider-normalizer-registry.js";
