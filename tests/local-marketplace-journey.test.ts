@@ -37,7 +37,7 @@ describe("local Marketplace journey adapter", () => {
     expect(result.accounts.every(account => account.synthetic && account.runId === config.runId)).toBe(true);
     expect(result.offer.status).toBe("active");
     expect(result.exchange.status).toBe("completed");
-    expect(result.commandCount).toBe(5);
+    expect(result.commandCount).toBe(6);
     expect(result.events.map(event => event.type)).toEqual([
       "referral_offer.created",
       "referral_offer.published",
@@ -72,6 +72,9 @@ describe("local Marketplace journey adapter", () => {
       actorAccountId: requester.id, idempotencyKey: "accept-before-request",
       entityId: "missing-exchange",
     })).rejects.toThrow();
+    await adapter.publishOffer({
+      actorAccountId: owner.id, idempotencyKey: "publish-offer-0001", entityId: offerId,
+    });
     await expect(adapter.requestExchange({
       actorAccountId: owner.id, idempotencyKey: "request-own-offer-0001", entityId: offerId,
     })).rejects.toThrow(/own offer/);
