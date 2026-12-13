@@ -85,7 +85,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       const provider = url.searchParams.get("provider") || "";
       const category = (url.searchParams.get("category") || "").trim().slice(0, 60);
       const result = await deps.db.query(`
-        SELECT r.referral_id AS "referralId", r.title, r.description, r.status,
+        SELECT r.referral_id AS "referralId", r.title, r.category, r.description, r.status,
                r.views_count AS "viewsCount", r.clicks_count AS "clicksCount",
                r.created_at AS "createdAt", p.display_name AS "providerName",
                p.provider_key AS "providerKey", v.country_code AS "countryCode",
@@ -96,7 +96,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         JOIN referral_providers p ON p.provider_id = r.provider_id AND p.status = 'active'
         JOIN program_market_variants v ON v.variant_id = r.market_variant_id AND v.status = 'active'
         WHERE r.status = 'published'
-          AND ($1 = '' OR to_tsvector('simple', r.title || ' ' || r.description || ' ' || p.display_name) @@ plainto_tsquery('simple', $1))
+          AND ($1 = '' OR to_tsvector('simple', r.title || ' ' || r.category || ' ' || r.description || ' ' || p.display_name) @@ plainto_tsquery('simple', $1))
           AND ($2 = '' OR v.country_code = $2)
           AND ($3 = '' OR p.provider_key = $3)
           AND ($4 = '' OR r.category = $4)
@@ -144,6 +144,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       const providerId = textField(body, "providerId", 36)!;
       const marketVariantId = textField(body, "marketVariantId", 36)!;
       const title = textField(body, "title", 140)!;
+      const category = textField(body, "category", 60)!;
       const description = textField(body, "description", 2000, false) || "";
       const referralUrl = textField(body, "referralUrl", 4096, false);
       const referralCode = textField(body, "referralCode", 512, false);
@@ -156,15 +157,15 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       }
       const encrypted = await deps.encryptReferral({ ...(referralUrl ? { referralUrl } : {}), ...(referralCode ? { referralCode } : {}) });
       const inserted = await deps.db.query(`
-        INSERT INTO public_referrals (owner_account_id, provider_id, market_variant_id, title, description,
+        INSERT INTO public_referrals (owner_account_id, provider_id, market_variant_id, title, category, description,
           referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref)
-        SELECT $1, p.provider_id, v.variant_id, $4, $5, $6, $7, $8
+        SELECT $1, p.provider_id, v.variant_id, $4, $5, $6, $7, $8, $9
         FROM referral_providers p
         JOIN referral_programs rp ON rp.provider_id=p.provider_id AND rp.program_status='active'
         JOIN program_market_variants v ON v.program_id=rp.program_id AND v.variant_id=$3 AND v.status='active'
         WHERE p.provider_id=$2 AND p.status='active'
         RETURNING referral_id AS "referralId", status`,
-        [accountId, providerId, marketVariantId, title, description,
+        [accountId, providerId, marketVariantId, title, category, description,
          encrypted.referralUrlCiphertext ? Buffer.from(encrypted.referralUrlCiphertext, "base64") : null,
          encrypted.referralCodeCiphertext ? Buffer.from(encrypted.referralCodeCiphertext, "base64") : null,
          encrypted.encryptionKeyRef]);
