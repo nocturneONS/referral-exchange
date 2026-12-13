@@ -3,7 +3,8 @@ import { createRoot } from "react-dom/client";
 import {
   marketplaceGetSession, marketplaceSignIn, marketplaceSignUp, marketplaceSignOut,
   marketplaceListOffers, marketplaceListExchanges, marketplaceCreateOffer,
-  marketplaceOfferAction, marketplaceExchangeAction, callMarketplaceGetReferral,\n  marketplaceVerifyEmail, callMarketplaceRequestExchange,
+  marketplaceOfferAction, marketplaceExchangeAction, callMarketplaceGetReferral,
+  marketplaceVerifyEmail, callMarketplaceRequestExchange,
 } from "./auth.js";
 import "./style.css";
 
@@ -19,7 +20,9 @@ function App() {
   const [user, setUser] = useState(null);
   const [mode, setMode] = useState("signin");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");\n  const [otp, setOtp] = useState("");\n  const [pendingVerification, setPendingVerification] = useState(false);
+  const [password, setPassword] = useState("");
+  const [otp, setOtp] = useState("");
+  const [pendingVerification, setPendingVerification] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [offers, setOffers] = useState([]);
   const [exchanges, setExchanges] = useState([]);
