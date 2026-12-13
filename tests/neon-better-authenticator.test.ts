@@ -8,27 +8,27 @@ import {
 import { createNeonBetterAuthAuthenticator } from "../packages/simulation-engine/src/neon-better-authenticator.js";
 
 const issuer = "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech";
-const audience = issuer;
 let privateKey: CryptoKey;
 let authenticator: ReturnType<typeof createNeonBetterAuthAuthenticator>;
 
 async function token(overrides: {
   issuer?: string;
-  audience?: string;
+  withoutAudience?: boolean;
   typ?: string;
   subject?: string;
   expiration?: string;
   withoutUsername?: boolean;
   usernameClaim?: string;
 } = {}) {
-  return new SignJWT({
+  const jwt = new SignJWT({
     name: "Test User",
     email: "test.user@example.com",
     ...(overrides.withoutUsername ? {} : { preferred_username: overrides.usernameClaim ?? "Test.User" }),
   })
     .setProtectedHeader({ alg: "EdDSA", kid: "test-key", typ: overrides.typ ?? "JWT" })
-    .setIssuer(overrides.issuer ?? issuer)
-    .setAudience(overrides.audience ?? audience)
+    .setIssuer(overrides.issuer ?? issuer);
+  if (!overrides.withoutAudience) jwt.setAudience(issuer);
+  return jwt
     .setSubject(overrides.subject ?? "user-subject-123456")
     .setIssuedAt()
     .setExpirationTime(overrides.expiration ?? "5m")
@@ -45,7 +45,6 @@ beforeAll(async () => {
   authenticator = createNeonBetterAuthAuthenticator({
     jwksUrl: `${issuer}/.well-known/jwks.json`,
     issuer,
-    audience,
     jwks,
   });
 });
@@ -77,15 +76,17 @@ describe("Neon Managed Better Auth authenticator", () => {
     await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ issuer: "https://attacker.example" })}`)).rejects.toThrow();
   });
 
-  it("rejects a token intended for a different audience", async () => {
-    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ audience: "https://other-api.example" })}`)).rejects.toThrow();
+  it("accepts a Neon Managed Better Auth token without an audience claim", async () => {
+    const jwt = await token({ withoutAudience: true });
+    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${jwt}`)).resolves.toMatchObject({
+      subjectId: "user-subject-123456",
+    });
   });
 
   it("accepts a signed Neon JWT when the optional typ header is omitted", async () => {
     const jwt = await new SignJWT({ name: "Test User", preferred_username: "Test.User" })
       .setProtectedHeader({ alg: "EdDSA", kid: "test-key" })
       .setIssuer(issuer)
-      .setAudience(audience)
       .setSubject("user-subject-123456")
       .setIssuedAt()
       .setExpirationTime("5m")
