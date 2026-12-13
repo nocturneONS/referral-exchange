@@ -177,7 +177,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       }
       if (request.method === "GET" && path === "/v1/me/offers") {
         const authHeader = request.headers.get("authorization");
-        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
         let identity: VerifiedMarketplaceIdentity;
         try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
         catch { throw new HttpError(401, "Authentication failed"); }
@@ -187,7 +187,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         const parsePage = (name: string, fallback: number, max: number): number => {
           const raw = url.searchParams.get(name);
           if (raw === null) return fallback;
-          if (!/^\\d+$/.test(raw)) throw new HttpError(400, `${name} must be a non-negative integer`);
+          if (!/^\d+$/.test(raw)) throw new HttpError(400, `${name} must be a non-negative integer`);
           const value = Number(raw);
           if (!Number.isSafeInteger(value) || value > max) throw new HttpError(400, `${name} is outside the allowed range`);
           return value;
