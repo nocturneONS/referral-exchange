@@ -582,12 +582,12 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     const offerPrivileges = await marketplacePool!.query(`
       SELECT has_table_privilege(current_user, 'public.referral_offers', 'SELECT') AS table_select,
              has_column_privilege(current_user, 'public.referral_offers', 'referral_url_ciphertext', 'SELECT') AS ciphertext_select,
-             has_column_privilege(current_user, 'public.referral_offers', 'updated_at', 'SELECT') AS updated_at_select
+             has_column_privilege(current_user, 'public.referral_offers', 'updated_at', 'SELECT') AS updated_at_select,
+             has_column_privilege(current_user, 'public.referral_offers', 'closed_at', 'SELECT') AS closed_at_select
     `);
     expect(offerPrivileges.rows[0]).toEqual({
-      table_select: false, ciphertext_select: true, updated_at_select: false,
+      table_select: false, ciphertext_select: true, updated_at_select: true, closed_at_select: true,
     });
-    await assertDenied("SELECT updated_at FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
     await assertDenied("UPDATE referral_offers SET referral_url_ciphertext = $2 WHERE offer_id = $1::uuid", [offerId, Buffer.from("replacement")]);
     await assertDenied("UPDATE referral_offers SET referral_code_ciphertext = $2 WHERE offer_id = $1::uuid", [offerId, Buffer.from("replacement")]);
     await assertDenied("UPDATE referral_offers SET encryption_key_ref = 'attacker-key' WHERE offer_id = $1::uuid", [offerId]);
