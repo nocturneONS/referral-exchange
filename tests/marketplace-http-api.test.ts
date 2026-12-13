@@ -30,6 +30,19 @@ function setup() {
     confirmExchangeCompletion: vi.fn().mockResolvedValue(exchangeId),
     cancelExchange: vi.fn().mockResolvedValue(exchangeId),
     disputeExchange: vi.fn().mockResolvedValue(exchangeId),
+    isMarketplaceAdmin: vi.fn().mockResolvedValue(false),
+    getAbuseAdminOverview: vi.fn().mockResolvedValue({
+      totalAccounts: 8, activeAccounts: 8, assessedAccounts: 1,
+      riskCounts: { low: 0, review: 1, step_up: 0 },
+      reviewCounts: { unreviewed: 1, reviewed: 0, false_positive: 0, escalated: 0 },
+      config: { review_accounts_1h: 3, step_up_accounts_1h: 5, review_accounts_24h: 5, step_up_accounts_24h: 8, review_accounts_7d: 8, step_up_accounts_7d: 12 },
+      configUpdatedAt: "2026-12-13T00:00:00.000Z",
+    }),
+    listAbuseRiskAccounts: vi.fn().mockResolvedValue([]),
+    updateAbuseRiskConfig: vi.fn().mockImplementation(async ({ config }) => config),
+    reviewAbuseAccount: vi.fn().mockResolvedValue(undefined),
+    listAbuseRiskHistory: vi.fn().mockResolvedValue([]),
+    listAbuseAdminAuditLog: vi.fn().mockResolvedValue([]),
   };
   const authenticator = {
     verifyAuthorizationHeader: vi.fn().mockResolvedValue(identity),
@@ -397,6 +410,82 @@ describe("marketplace HTTP command API", () => {
     expect(observeAccountAccess).toHaveBeenCalledWith({
       accountId,
       ipAddress: "203.0.113.8",
+    });
+  });
+
+
+  it("denies abuse administration to authenticated non-admin accounts", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/admin/abuse/overview", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(403);
+    expect(service.isMarketplaceAdmin).toHaveBeenCalledWith(accountId);
+    expect(service.getAbuseAdminOverview).not.toHaveBeenCalled();
+  });
+
+  it("serves abuse administration only after the server-side admin check", async () => {
+    const { service, authenticator } = setup();
+    service.isMarketplaceAdmin.mockResolvedValue(true);
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator,
+    });
+    const overview = await handler(new Request("https://marketplace.test/v1/admin/abuse/overview", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(overview.status).toBe(200);
+    expect((await overview.json()).data.totalAccounts).toBe(8);
+    const accounts = await handler(new Request("https://marketplace.test/v1/admin/abuse/accounts?riskLevel=review&reviewStatus=unreviewed", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(accounts.status).toBe(200);
+    expect(service.listAbuseRiskAccounts).toHaveBeenCalledWith({ riskLevel: "review", reviewStatus: "unreviewed" });
+    const audit = await handler(new Request("https://marketplace.test/v1/admin/abuse/audit", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(audit.status).toBe(200);
+    const history = await handler(new Request("https://marketplace.test/v1/admin/abuse/accounts/22222222-2222-4222-8222-222222222222/history", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(history.status).toBe(200);
+    expect(service.listAbuseRiskHistory).toHaveBeenCalledWith(offerId);
+  });
+
+  it("validates and audits admin threshold updates and account review actions", async () => {
+    const { service, authenticator } = setup();
+    service.isMarketplaceAdmin.mockResolvedValue(true);
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator,
+    });
+    const config = {
+      review_accounts_1h: 4, step_up_accounts_1h: 6,
+      review_accounts_24h: 6, step_up_accounts_24h: 9,
+      review_accounts_7d: 9, step_up_accounts_7d: 13,
+    };
+    const saved = await handler(new Request("https://marketplace.test/v1/admin/abuse/config", {
+      method: "PATCH",
+      headers: { authorization: "Bearer signed-token", "content-type": "application/json" },
+      body: JSON.stringify(config),
+    }));
+    expect(saved.status).toBe(200);
+    expect(service.updateAbuseRiskConfig).toHaveBeenCalledWith({ actorAccountId: accountId, config });
+    const invalid = await handler(new Request("https://marketplace.test/v1/admin/abuse/config", {
+      method: "PATCH",
+      headers: { authorization: "Bearer signed-token", "content-type": "application/json" },
+      body: JSON.stringify({ ...config, step_up_accounts_1h: 4 }),
+    }));
+    expect(invalid.status).toBe(400);
+    const reviewed = await handler(new Request(`https://marketplace.test/v1/admin/abuse/accounts/${offerId}/review`, {
+      method: "PATCH",
+      headers: { authorization: "Bearer signed-token", "content-type": "application/json" },
+      body: JSON.stringify({ reviewStatus: "false_positive", note: "Shared household connection" }),
+    }));
+    expect(reviewed.status).toBe(200);
+    expect(service.reviewAbuseAccount).toHaveBeenCalledWith({
+      actorAccountId: accountId, targetAccountId: offerId,
+      reviewStatus: "false_positive", note: "Shared household connection",
     });
   });
 
