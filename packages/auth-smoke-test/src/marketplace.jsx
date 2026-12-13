@@ -7,10 +7,11 @@ import {
   marketplaceVerifyEmail, callMarketplaceRequestExchange,
   marketplaceAdminOverview, marketplaceAdminAccounts, marketplaceAdminAudit,
   marketplaceAdminRiskHistory, marketplaceAdminUpdateConfig, marketplaceAdminReviewAccount,
+  marketplaceListProviders, marketplaceSubmitProviderProposal, marketplaceListMyProviderProposals,
+  marketplaceAdminProviderProposals, marketplaceAdminDecideProviderProposal,
 } from "./auth.js";
 import "./style.css";
 
-const TEST_PROGRAM_ID = "5f17dcd1-f896-4b4d-a9df-c34a46290d0f";
 const statusNames = {
   requested: "Oczekuje na akceptację", accepted: "Zaakceptowana",
   in_progress: "W trakcie", completed: "Zakończona", disputed: "Spór",
@@ -27,6 +28,20 @@ function App() {
   const [pendingVerification, setPendingVerification] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [offers, setOffers] = useState([]);
+  const [providerCatalog, setProviderCatalog] = useState([]);
+  const [selectedProviderId, setSelectedProviderId] = useState("");
+  const [selectedProgramId, setSelectedProgramId] = useState("");
+  const [selectedVariantId, setSelectedVariantId] = useState("");
+  const [myProviderProposals, setMyProviderProposals] = useState([]);
+  const [adminProviderProposals, setAdminProviderProposals] = useState([]);
+  const [proposalReviewNote, setProposalReviewNote] = useState("");
+  const [providerProposalForm, setProviderProposalForm] = useState({
+    providerName: "", providerCategory: "", officialWebsite: "", programName: "",
+    countryCode: "PL", locale: "pl-PL", currency: "PLN", rewardType: "cash",
+    rewardValue: "", rewardDescription: "", companyDescription: "",
+    referralMechanics: "", eligibilityAndConditions: "", termsUrl: "",
+    evidenceUrl: "", submitterNote: "",
+  });
   const [exchanges, setExchanges] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
   const [editingOffer, setEditingOffer] = useState(null);
@@ -65,6 +80,30 @@ function App() {
     } finally { setBusy(false); }
   }
 
+  async function refreshCatalog() {
+    const result = await marketplaceListProviders();
+    if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać katalogu dostawców.");
+    const catalog = result.body?.data?.providers || [];
+    setProviderCatalog(catalog);
+    if (!selectedProviderId && catalog[0]) {
+      setSelectedProviderId(catalog[0].providerId);
+      const program = catalog[0].programs?.[0];
+      if (program) {
+        setSelectedProgramId(program.programId);
+        setSelectedVariantId(program.variants?.[0]?.variantId || "");
+      }
+    }
+  }
+  async function refreshMyProviderProposals() {
+    const result = await marketplaceListMyProviderProposals();
+    if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać zgłoszeń dostawców.");
+    setMyProviderProposals(result.body?.data?.proposals || []);
+  }
+  async function refreshAdminProviderProposals() {
+    const result = await marketplaceAdminProviderProposals();
+    if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać kolejki dostawców.");
+    setAdminProviderProposals(result.body?.data?.proposals || []);
+  }
   async function refreshOffers() {
     const result = await callMarketplaceListOffers();
     if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać ofert.");
@@ -83,45 +122,40 @@ function App() {
   useEffect(() => {
     marketplaceGetSession().then(setUser).catch(e => setError(e.message));
     refreshOffers().catch(e => setError(e.message));
+    refreshCatalog().catch(e => setError(e.message));
   }, []);
   useEffect(() => {
     if (user) {
       refreshExchanges().catch(e => setError(e.message));
       refreshMyOffers().catch(e => setError(e.message));
+      refreshMyProviderProposals().catch(e => setError(e.message));
       marketplaceAdminOverview().then(result => {
         if (result.ok) {
           setAdminAccess(true);
           setAdminOverview(result.body?.data || null);
           setAdminConfig(result.body?.data?.config || adminConfig);
           refreshAdminData().catch(e => setError(e.message));
+          refreshAdminProviderProposals().catch(e => setError(e.message));
         } else {
           setAdminAccess(false);
         }
       }).catch(() => setAdminAccess(false));
     } else {
-      setExchanges([]); setMyOffers([]);
+      setExchanges([]); setMyOffers([]); setMyProviderProposals([]);
       setAdminAccess(false); setAdminOverview(null); setRiskAccounts([]); setAdminAudit([]);
     }
   }, [user]);
 
-  const providers = useMemo(() => {
-    const grouped = new Map();
-    for (const offer of offers) {
-      const key = String(offer.providerKey || offer.programName || "Inny dostawca");
-      const current = grouped.get(key) || {
-        key,
-        name: offer.programName || key,
-        activeOffers: 0,
-        latestPublishedAt: offer.publishedAt || null,
-      };
-      current.activeOffers += 1;
-      if (offer.publishedAt && (!current.latestPublishedAt || offer.publishedAt > current.latestPublishedAt)) {
-        current.latestPublishedAt = offer.publishedAt;
-      }
-      grouped.set(key, current);
-    }
-    return [...grouped.values()].sort((a, b) => a.name.localeCompare(b.name, "pl"));
-  }, [offers]);
+  const providers = useMemo(() => providerCatalog.map(provider => ({
+    ...provider,
+    activeOffers: offers.filter(offer => offer.providerKey === provider.providerKey).length,
+  })), [providerCatalog, offers]);
+
+  const selectedProvider = providerCatalog.find(provider => provider.providerId === selectedProviderId) || null;
+  const availablePrograms = selectedProvider?.programs || [];
+  const selectedProgram = availablePrograms.find(program => program.programId === selectedProgramId) || null;
+  const availableVariants = selectedProgram?.variants || [];
+
 
   const filteredOffers = useMemo(() => offers.filter(o =>
     [o.title, o.description, o.programName, o.providerKey, o.ownerHandle]
@@ -183,18 +217,70 @@ function App() {
   }
   async function createOffer(e) {
     e.preventDefault();
+    if (!selectedProgramId || !selectedVariantId) {
+      setError("Wybierz zatwierdzonego dostawcę, program i wariant rynku.");
+      setNotice("");
+      return;
+    }
     if (!offerForm.referralUrl.trim() && !offerForm.referralCode.trim()) {
       setError("Dodaj link polecający lub kod referralowy — bez tych danych nie można zapisać oferty.");
       setNotice("");
       return;
     }
-    const result = await task(() => marketplaceCreateOffer({ ...offerForm, programId: TEST_PROGRAM_ID }), "Oferta została utworzona jako szkic.");
+    const result = await task(() => marketplaceCreateOffer({
+      ...offerForm, programId: selectedProgramId, marketVariantId: selectedVariantId,
+    }), "Oferta została utworzona jako szkic.");
     if (result?.ok && result.body?.data?.offerId) {
       setCreatedOfferId(result.body.data.offerId);
       setOfferForm({ title: "", description: "", rewardSummary: "", referralUrl: "", referralCode: "" });
     }
   }
-  async function publishCreated() {
+  async function submitProviderProposal(e) {
+    e.preventDefault();
+    const result = await task(() => marketplaceSubmitProviderProposal({
+      providerName: providerProposalForm.providerName,
+      providerCategory: providerProposalForm.providerCategory,
+      officialWebsite: providerProposalForm.officialWebsite,
+      programName: providerProposalForm.programName,
+      countryMarkets: [{
+        countryCode: providerProposalForm.countryCode,
+        locale: providerProposalForm.locale,
+        currency: providerProposalForm.currency,
+        rewardType: providerProposalForm.rewardType,
+        rewardValue: providerProposalForm.rewardValue,
+        rewardDescription: providerProposalForm.rewardDescription,
+      }],
+      companyDescription: providerProposalForm.companyDescription,
+      referralMechanics: providerProposalForm.referralMechanics,
+      eligibilityAndConditions: providerProposalForm.eligibilityAndConditions,
+      ...(providerProposalForm.termsUrl ? { termsUrl: providerProposalForm.termsUrl } : {}),
+      evidenceUrls: providerProposalForm.evidenceUrl ? [providerProposalForm.evidenceUrl] : [],
+      submitterNote: providerProposalForm.submitterNote,
+    }), "Propozycja dostawcy została wysłana do ręcznej weryfikacji.");
+    if (result?.ok) {
+      setProviderProposalForm({
+        providerName: "", providerCategory: "", officialWebsite: "", programName: "",
+        countryCode: "PL", locale: "pl-PL", currency: "PLN", rewardType: "cash",
+        rewardValue: "", rewardDescription: "", companyDescription: "",
+        referralMechanics: "", eligibilityAndConditions: "", termsUrl: "",
+        evidenceUrl: "", submitterNote: "",
+      });
+      await refreshMyProviderProposals();
+    }
+  }
+  async function reviewProviderProposal(proposalId, decision) {
+    const result = await task(
+      () => marketplaceAdminDecideProviderProposal(proposalId, decision, proposalReviewNote.trim()),
+      decision === "approve" ? "Dostawca został zatwierdzony i dodany do katalogu." :
+        decision === "reject" ? "Propozycja została odrzucona." : "Poproszono o uzupełnienie propozycji."
+    );
+    if (result?.ok) {
+      setProposalReviewNote("");
+      await refreshAdminProviderProposals();
+      await refreshCatalog();
+    }
+  }
+    async function publishCreated() {
     const result = await task(() => marketplaceOfferAction(createdOfferId, "publish"), "Oferta została opublikowana.");
     if (result?.ok) { setCreatedOfferId(""); await refreshOffers(); setActiveTab("discover"); }
   }
@@ -233,7 +319,7 @@ function App() {
       <nav className="market-nav">
         <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Odkrywaj</button>
         <button className={activeTab === "providers" ? "nav-active" : ""} onClick={() => setActiveTab("providers")}>Dostawcy</button>
-        {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>Dodaj ofertę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty <span className="nav-count">{myOffers.length}</span></button>{adminAccess && <button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}>Antyfraud</button>}</>}
+        {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>Dodaj ofertę</button><button className={activeTab === "propose-provider" ? "nav-active" : ""} onClick={() => { setActiveTab("propose-provider"); refreshMyProviderProposals().catch(e => setError(e.message)); }}>Zaproponuj dostawcę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty <span className="nav-count">{myOffers.length}</span></button>{adminAccess && <><button className={activeTab === "provider-admin" ? "nav-active" : ""} onClick={() => { setActiveTab("provider-admin"); refreshAdminProviderProposals().catch(e => setError(e.message)); }}>Dostawcy · admin</button><button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}>Antyfraud</button></>}</>}
       </nav>
       <div className="market-account">{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <button onClick={() => setActiveTab("account")}>Zaloguj się</button>}</div>
     </header>
@@ -260,35 +346,67 @@ function App() {
       </div>}
 
       {activeTab === "providers" && <div className="market-section">
-        <div className="section-heading"><div><p className="market-kicker">KATALOG</p><h2>Dostawcy programów</h2><p>Lista tworzona na podstawie aktywnych ofert dostępnych w marketplace.</p></div><button className="outline-button" disabled={busy} onClick={() => task(refreshOffers, "Katalog dostawców odświeżony.")}>↻ Odśwież</button></div>
-        {providers.length ? <div className="provider-grid">{providers.map(provider => <article className="provider-card" key={provider.key}>
-          <div className="provider-card-mark">{provider.name.slice(0,1).toUpperCase()}</div>
-          <div className="provider-card-info"><span className="provider-tag">DOSTAWCA</span><h3>{provider.name}</h3><p>{provider.key}</p></div>
-          <div className="provider-card-meta"><b>{provider.activeOffers}</b><span>{provider.activeOffers === 1 ? "aktywna oferta" : "aktywne oferty"}</span></div>
-          <button className="outline-button" onClick={() => { setQuery(provider.key); setActiveTab("discover"); }}>Zobacz oferty →</button>
-        </article>)}</div> : <div className="empty-state"><span>◇</span><h3>Katalog jest jeszcze pusty</h3><p>Dostawcy pojawią się tutaj, gdy zostaną opublikowane pierwsze oferty.</p><button onClick={() => setActiveTab(user ? "create" : "account")}>{user ? "Dodaj ofertę" : "Zaloguj się"}</button></div>}
+        <div className="section-heading"><div><p className="market-kicker">KATALOG</p><h2>Zatwierdzeni dostawcy</h2><p>Oferty można dodawać wyłącznie do zatwierdzonych programów i wariantów rynkowych.</p></div><button className="outline-button" disabled={busy} onClick={() => task(refreshCatalog, "Katalog dostawców odświeżony.")}>↻ Odśwież</button></div>
+        {providers.length ? <div className="provider-grid">{providers.map(provider => <article className="provider-card" key={provider.providerId}>
+          <div className="provider-card-mark">{provider.providerName.slice(0,1).toUpperCase()}</div>
+          <div className="provider-card-info"><span className="provider-tag">ZATWIERDZONY DOSTAWCA</span><h3>{provider.providerName}</h3><p>{provider.programs.length} programów · {provider.activeOffers} aktywnych ofert</p>
+            {provider.programs.map(program => <div className="provider-program-line" key={program.programId}><b>{program.programName}</b><small>{program.variants.map(v => v.countryCode + " · " + v.currency).join(" / ")}</small></div>)}
+          </div>
+          {provider.officialWebsite && <a href={provider.officialWebsite} target="_blank" rel="noreferrer">Oficjalna strona ↗</a>}
+        </article>)}</div> : <div className="empty-state"><span>⌕</span><h3>Katalog jest jeszcze pusty</h3><p>Nowi dostawcy pojawią się po ręcznym zatwierdzeniu przez administrację.</p>{user && <button onClick={() => setActiveTab("propose-provider")}>Zaproponuj dostawcę</button>}</div>}
       </div>}
 
-      {activeTab === "account" && <div className="auth-layout"><div><p className="market-kicker">TWOJE KONTO</p><h2>{mode === "signin" ? "Witaj ponownie." : "Dołącz do wymiany."}</h2><p>Zaloguj się, aby publikować oferty i zarządzać swoimi wymianami.</p></div><form className="market-form auth-card" onSubmit={mode === "signin" ? signIn : signUp}>
-        <div className="form-tabs"><button type="button" className={mode === "signin" ? "selected" : ""} onClick={() => setMode("signin")}>Logowanie</button><button type="button" className={mode === "signup" ? "selected" : ""} onClick={() => setMode("signup")}>Rejestracja</button></div>
-        {pendingVerification ? <><label>Kod weryfikacyjny<input required value={otp} onChange={e=>setOtp(e.target.value)} autoComplete="one-time-code" placeholder="Kod z wiadomości e-mail"/></label><button type="button" className="form-submit" disabled={busy || otp.trim().length < 4} onClick={verifyEmail}>Potwierdź adres e-mail →</button></> : <>{mode === "signup" && <label>Nazwa wyświetlana<input required minLength="2" maxLength="80" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Jak mamy Cię nazywać?"/></label>}
-        <label>Adres e-mail<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="ty@przyklad.com"/></label>
-        <label>Hasło<input required type="password" minLength="8" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Minimum 8 znaków"/></label>
-        <button className="form-submit" disabled={busy}>{busy ? "Chwileczkę…" : mode === "signin" ? "Zaloguj się →" : "Utwórz konto →"}</button>
-        <small className="form-note">Środowisko testowe. Używaj unikalnego hasła i nie podawaj prawdziwych danych referralowych.</small></>}
-      </form></div>}
-
-      {activeTab === "create" && <div className="create-layout"><div><p className="market-kicker">SPRZEDAWCA</p><h2>Dodaj nową ofertę</h2><p>Opisz program i korzyść. Dane referralowe są szyfrowane po stronie Workera przed zapisaniem w bazie.</p><div className="security-note"><b>Twoje dane są chronione</b><span>Link i kod polecający nie są zapisywane w postaci jawnej.</span></div></div>
+      {activeTab === "propose-provider" && <div className="create-layout">
+        <div><p className="market-kicker">ZGŁOSZENIE DO KATALOGU</p><h2>Zaproponuj nowego dostawcę</h2><p>To nie jest formularz dodawania oferty. Twoje zgłoszenie zobaczy wyłącznie administracja. Po zatwierdzeniu dostawca i program będą dostępne dla wszystkich użytkowników.</p><div className="security-note"><b>Ważne</b><span>Nie podawaj tutaj własnego linku ani kodu polecającego. Zgłoszenie nie publikuje oferty.</span></div>
+          <h3>Moje zgłoszenia</h3>{myProviderProposals.length ? myProviderProposals.map(p=><div className="provider-program-line" key={p.proposalId}><b>{p.providerName} · {p.programName}</b><small>{({pending_review:"Oczekuje na weryfikację",needs_changes:"Wymaga uzupełnienia",approved:"Zatwierdzono",rejected:"Odrzucono"})[p.status] || p.status}</small>{p.reviewNote && <p>{p.reviewNote}</p>}</div>) : <p>Nie wysłano jeszcze żadnej propozycji.</p>}
+        </div>
+        <form className="market-form create-card" onSubmit={submitProviderProposal}>
+          <label>Nazwa dostawcy / marki<input required minLength="2" maxLength="160" value={providerProposalForm.providerName} onChange={e=>setProviderProposalForm({...providerProposalForm,providerName:e.target.value})}/></label>
+          <label>Kategoria działalności<input required minLength="2" maxLength="80" value={providerProposalForm.providerCategory} onChange={e=>setProviderProposalForm({...providerProposalForm,providerCategory:e.target.value})} placeholder="Np. fintech, e-commerce, telekomunikacja"/></label>
+          <label>Oficjalna strona dostawcy<input required type="url" value={providerProposalForm.officialWebsite} onChange={e=>setProviderProposalForm({...providerProposalForm,officialWebsite:e.target.value})} placeholder="https://firma.example"/></label>
+          <label>Nazwa programu poleceń<input required minLength="2" maxLength="160" value={providerProposalForm.programName} onChange={e=>setProviderProposalForm({...providerProposalForm,programName:e.target.value})}/></label>
+          <label>Opis firmy<textarea required minLength="20" maxLength="3000" rows="3" value={providerProposalForm.companyDescription} onChange={e=>setProviderProposalForm({...providerProposalForm,companyDescription:e.target.value})}/></label>
+          <label>Jak działa referral? (krok po kroku)<textarea required minLength="20" maxLength="4000" rows="4" value={providerProposalForm.referralMechanics} onChange={e=>setProviderProposalForm({...providerProposalForm,referralMechanics:e.target.value})}/></label>
+          <div className="form-divider"><span>WARIANT RYNKOWY I NAGRODA</span></div>
+          <div className="abuse-threshold-grid">
+            <label>Kraj<input required maxLength="2" value={providerProposalForm.countryCode} onChange={e=>setProviderProposalForm({...providerProposalForm,countryCode:e.target.value.toUpperCase()})}/></label>
+            <label>Język / locale<input required value={providerProposalForm.locale} onChange={e=>setProviderProposalForm({...providerProposalForm,locale:e.target.value})}/></label>
+            <label>Waluta<input required maxLength="3" value={providerProposalForm.currency} onChange={e=>setProviderProposalForm({...providerProposalForm,currency:e.target.value.toUpperCase()})}/></label>
+          </div>
+          <label>Rodzaj nagrody<select value={providerProposalForm.rewardType} onChange={e=>setProviderProposalForm({...providerProposalForm,rewardType:e.target.value})}><option value="cash">Gotówka / premia</option><option value="discount">Rabat</option><option value="points">Punkty / cashback</option><option value="stock">Akcje / instrumenty</option><option value="product">Produkt / usługa</option><option value="other">Inna nagroda</option></select></label>
+          <label>Wartość nagrody<input maxLength="160" value={providerProposalForm.rewardValue} onChange={e=>setProviderProposalForm({...providerProposalForm,rewardValue:e.target.value})} placeholder="Np. 50"/></label>
+          <label>Opis nagrody i warunków<textarea required minLength="10" maxLength="1000" rows="3" value={providerProposalForm.rewardDescription} onChange={e=>setProviderProposalForm({...providerProposalForm,rewardDescription:e.target.value})}/></label>
+          <label>Warunki, ograniczenia i kwalifikacja<textarea required minLength="10" maxLength="3000" rows="3" value={providerProposalForm.eligibilityAndConditions} onChange={e=>setProviderProposalForm({...providerProposalForm,eligibilityAndConditions:e.target.value})}/></label>
+          <label>Oficjalny regulamin / strona programu<input type="url" value={providerProposalForm.termsUrl} onChange={e=>setProviderProposalForm({...providerProposalForm,termsUrl:e.target.value})} placeholder="https://…"/></label>
+          <label>Dodatkowe źródło potwierdzające program<input type="url" value={providerProposalForm.evidenceUrl} onChange={e=>setProviderProposalForm({...providerProposalForm,evidenceUrl:e.target.value})} placeholder="https://…"/></label>
+          <label>Uwagi dla administracji<textarea maxLength="2000" rows="2" value={providerProposalForm.submitterNote} onChange={e=>setProviderProposalForm({...providerProposalForm,submitterNote:e.target.value})}/></label>
+          <button className="form-submit" disabled={busy}>{busy ? "Wysyłam…" : "Wyślij do weryfikacji →"}</button>
+          <small className="form-note">Limit antyspamowy: maksymalnie 2 zgłoszenia na konto w ciągu 30 dni.</small>
+        </form>
+      </div>}
+      {activeTab === "create" && <div className="create-layout"><div><p className="market-kicker">SPRZEDAWCA</p><h2>Dodaj nową ofertę</h2><p>Wybierz zatwierdzonego dostawcę, program i rynek. Nie można dodawać promocji spoza katalogu.</p><div className="security-note"><b>Twoje dane są chronione</b><span>Link i kod polecający nie są zapisywane w postaci jawnej.</span></div></div>
         <form className="market-form create-card" onSubmit={createOffer}>
-          <label>Tytuł oferty<input required minLength="3" maxLength="120" value={offerForm.title} onChange={e=>setOfferForm({...offerForm,title:e.target.value})} placeholder="Np. Bonus za rejestrację"/></label>
-          <label>Opis<textarea maxLength="4000" rows="4" value={offerForm.description} onChange={e=>setOfferForm({...offerForm,description:e.target.value})} placeholder="Wyjaśnij, jak działa program…"/></label>
-          <label>Korzyść dla odbiorcy<input maxLength="500" value={offerForm.rewardSummary} onChange={e=>setOfferForm({...offerForm,rewardSummary:e.target.value})} placeholder="Np. 50 zł premii po spełnieniu warunków"/></label>
-          <div className="form-divider"><span>DANE REFERRALOWE</span><small>Szyfrowane przed zapisem</small></div>
-          <label>Link polecający<input type="url" value={offerForm.referralUrl} onChange={e=>setOfferForm({...offerForm,referralUrl:e.target.value})} placeholder="https://…"/></label>
-          <label>Kod polecający<input value={offerForm.referralCode} onChange={e=>setOfferForm({...offerForm,referralCode:e.target.value})} placeholder="Kod (opcjonalnie)"/></label>
-          <button className="form-submit" disabled={busy}>{busy ? "Zapisuję…" : "Utwórz szkic oferty →"}</button>
-          {createdOfferId && <div className="created-box"><b>Szkic utworzony</b><code>{createdOfferId}</code><button type="button" onClick={publishCreated} disabled={busy}>Opublikuj ofertę</button></div>}
-          <small className="form-note">Obecnie dostępny jest testowy program demonstracyjny. Oferta powstaje jako szkic i wymaga osobnej publikacji.</small>
+          {providerCatalog.length ? <>
+            <label>Dostawca<select required value={selectedProviderId} onChange={e => { const provider=providerCatalog.find(p=>p.providerId===e.target.value); setSelectedProviderId(e.target.value); const program=provider?.programs?.[0]; setSelectedProgramId(program?.programId || ""); setSelectedVariantId(program?.variants?.[0]?.variantId || ""); }}>
+              <option value="">Wybierz dostawcę</option>{providerCatalog.map(provider=><option key={provider.providerId} value={provider.providerId}>{provider.providerName}</option>)}
+            </select></label>
+            <label>Program poleceń<select required value={selectedProgramId} onChange={e => { const program=availablePrograms.find(p=>p.programId===e.target.value); setSelectedProgramId(e.target.value); setSelectedVariantId(program?.variants?.[0]?.variantId || ""); }}>
+              <option value="">Wybierz program</option>{availablePrograms.map(program=><option key={program.programId} value={program.programId}>{program.programName}</option>)}
+            </select></label>
+            <label>Kraj / wariant<select required value={selectedVariantId} onChange={e=>setSelectedVariantId(e.target.value)}>
+              <option value="">Wybierz rynek</option>{availableVariants.map(variant=><option key={variant.variantId} value={variant.variantId}>{variant.countryCode} · {variant.locale} · {variant.currency}</option>)}
+            </select></label>
+            {selectedVariantId && <div className="security-note"><b>Warunki programu</b><span>{availableVariants.find(v=>v.variantId===selectedVariantId)?.eligibilitySummary || "Sprawdź oficjalne warunki dostawcy."}</span></div>}
+            <label>Tytuł oferty<input required minLength="3" maxLength="120" value={offerForm.title} onChange={e=>setOfferForm({...offerForm,title:e.target.value})} placeholder="Np. Bonus za rejestrację"/></label>
+            <label>Opis<textarea maxLength="4000" rows="4" value={offerForm.description} onChange={e=>setOfferForm({...offerForm,description:e.target.value})} placeholder="Wyjaśnij, jak działa Twoja oferta…"/></label>
+            <label>Korzyść dla odbiorcy<input maxLength="500" value={offerForm.rewardSummary} onChange={e=>setOfferForm({...offerForm,rewardSummary:e.target.value})} placeholder="Np. premia po spełnieniu warunków"/></label>
+            <div className="form-divider"><span>DANE REFERRALOWE</span><small>Szyfrowane przed zapisem</small></div>
+            <label>Link polecający<input type="url" value={offerForm.referralUrl} onChange={e=>setOfferForm({...offerForm,referralUrl:e.target.value})} placeholder="https://…"/></label>
+            <label>Kod polecający<input value={offerForm.referralCode} onChange={e=>setOfferForm({...offerForm,referralCode:e.target.value})} placeholder="Kod (opcjonalnie)"/></label>
+            <button className="form-submit" disabled={busy || !selectedVariantId}>{busy ? "Zapisuję…" : "Utwórz szkic oferty →"}</button>
+            {createdOfferId && <div className="created-box"><b>Szkic utworzony</b><code>{createdOfferId}</code><button type="button" onClick={publishCreated} disabled={busy}>Opublikuj ofertę</button></div>}
+            <small className="form-note">Oferta może dotyczyć wyłącznie wybranego, zatwierdzonego wariantu rynku.</small>
+          </> : <div className="empty-state"><h3>Brak zatwierdzonych programów</h3><p>Nie można jeszcze utworzyć oferty. Możesz zaproponować dostawcę — administrator zweryfikuje go przed dodaniem do katalogu.</p><button type="button" onClick={()=>setActiveTab("propose-provider")}>Zaproponuj nowego dostawcę</button></div>}
         </form>
       </div>}
 
@@ -329,6 +447,18 @@ function App() {
         </article>)}</div> : <div className="empty-state"><span>↗</span><h3>Nie masz jeszcze wymian</h3><p>Przejdź do odkrywania ofert i wyślij pierwszą prośbę.</p><button onClick={() => setActiveTab("discover")}>Przeglądaj oferty</button></div>}
       </div>}
 
+      {activeTab === "provider-admin" && adminAccess && <div className="market-section">
+        <div className="section-heading"><div><p className="market-kicker">ADMINISTRACJA · KATALOG</p><h2>Propozycje nowych dostawców</h2><p>Żaden dostawca nie trafia do publicznego katalogu bez ręcznej decyzji administratora.</p></div><button className="outline-button" disabled={busy} onClick={()=>task(refreshAdminProviderProposals,"Kolejka odświeżona.")}>↻ Odśwież</button></div>
+        <label>Notatka do decyzji<textarea rows="2" maxLength="2000" value={proposalReviewNote} onChange={e=>setProposalReviewNote(e.target.value)} placeholder="Uzasadnienie, warunki do poprawy lub powód odrzucenia…"/></label>
+        {adminProviderProposals.length ? <div className="exchange-list">{adminProviderProposals.map(p=><article className="exchange-card" key={p.proposalId}>
+          <div className="exchange-main"><div><span className="exchange-role">ZGŁOSIŁ: @{p.submitterHandle}</span><h3>{p.providerName} · {p.programName}</h3><p>{p.providerCategory} · {p.officialWebsite} · {Array.isArray(p.countryCodes)?p.countryCodes.join(", "):""}</p></div><span className="exchange-status">{p.status === "needs_changes" ? "Wymaga uzupełnienia" : "Oczekuje"}</span></div>
+          <p><b>Opis firmy:</b> {p.companyDescription}</p><p><b>Mechanika referral:</b> {p.referralMechanics}</p><p><b>Warunki:</b> {p.eligibilityAndConditions}</p>
+          <p><b>Nagrody i rynki:</b> {Array.isArray(p.rewardDetails) ? p.rewardDetails.map(m=>m.countryCode+" · "+m.currency+" · "+m.rewardType+" · "+m.rewardDescription).join(" | ") : "—"}</p>
+          {p.termsUrl && <p><a href={p.termsUrl} target="_blank" rel="noreferrer">Regulamin ↗</a></p>}
+          {Array.isArray(p.evidenceUrls) && p.evidenceUrls.map(url=><p key={url}><a href={url} target="_blank" rel="noreferrer">Źródło ↗</a></p>)}
+          <div className="exchange-actions"><button disabled={busy} onClick={()=>reviewProviderProposal(p.proposalId,"approve")}>Zatwierdź i dodaj do katalogu</button><button className="outline-button" disabled={busy} onClick={()=>reviewProviderProposal(p.proposalId,"needs_changes")}>Poproś o poprawki</button><button className="danger-button" disabled={busy} onClick={()=>reviewProviderProposal(p.proposalId,"reject")}>Odrzuć</button></div>
+        </article>)}</div> : <div className="empty-state"><h3>Brak oczekujących propozycji</h3><p>Nowe zgłoszenia pojawią się tutaj po wysłaniu przez użytkowników.</p></div>}
+      </div>}
       {activeTab === "admin" && adminAccess && <div className="market-section abuse-admin">
         <div className="section-heading">
           <div><p className="market-kicker">ADMINISTRACJA · TRUST & SAFETY</p><h2>Centrum antyfraudowe</h2><p>Analiza sygnałów ryzyka, powiązań kont i ręczna obsługa przypadków. Żaden pojedynczy sygnał IP nie blokuje konta.</p></div>
