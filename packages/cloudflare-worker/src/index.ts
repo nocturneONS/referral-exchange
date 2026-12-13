@@ -26,9 +26,24 @@ const ALLOWED_BROWSER_ORIGIN = "https://nocturneons.github.io";
 const ALLOWED_CORS_METHODS = "GET, POST, PATCH, OPTIONS";
 const ALLOWED_CORS_HEADERS = new Set(["authorization", "content-type", "idempotency-key"]);
 
-function withCors(response: Response, origin: string | null): Response {
-  if (origin !== ALLOWED_BROWSER_ORIGIN) return response;
+function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  headers.set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'");
+  headers.set("Strict-Transport-Security", "max-age=31536000");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+function withCors(response: Response, origin: string | null): Response {
+  if (origin !== ALLOWED_BROWSER_ORIGIN) return withSecurityHeaders(response);
+  const headers = new Headers(withSecurityHeaders(response).headers);
   headers.set("Access-Control-Allow-Origin", ALLOWED_BROWSER_ORIGIN);
   headers.set("Access-Control-Allow-Methods", ALLOWED_CORS_METHODS);
   headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type, Idempotency-Key");
@@ -44,7 +59,7 @@ function withCors(response: Response, origin: string | null): Response {
 function createPreflightResponse(request: Request): Response {
   const origin = request.headers.get("origin");
   if (origin !== ALLOWED_BROWSER_ORIGIN) {
-    return Response.json({ error: "Origin not allowed" }, { status: 403 });
+    return withSecurityHeaders(Response.json({ error: "Origin not allowed" }, { status: 403 }));
   }
 
   const requestedHeaders = (request.headers.get("access-control-request-headers") ?? "")
@@ -52,10 +67,10 @@ function createPreflightResponse(request: Request): Response {
     .map((header) => header.trim().toLowerCase())
     .filter(Boolean);
   if (requestedHeaders.some((header) => !ALLOWED_CORS_HEADERS.has(header))) {
-    return Response.json({ error: "CORS request headers not allowed" }, { status: 403 });
+    return withSecurityHeaders(Response.json({ error: "CORS request headers not allowed" }, { status: 403 }));
   }
 
-  return new Response(null, {
+  return withSecurityHeaders(new Response(null, {
     status: 204,
     headers: {
       "Access-Control-Allow-Origin": ALLOWED_BROWSER_ORIGIN,
@@ -65,7 +80,7 @@ function createPreflightResponse(request: Request): Response {
       "Vary": "Origin",
       "Cache-Control": "no-store",
     },
-  });
+  }));
 }
 
 
@@ -128,15 +143,15 @@ export default {
     const url = new URL(request.url);
     const origin = request.headers.get("origin");
     if (origin && origin !== ALLOWED_BROWSER_ORIGIN) {
-      return Response.json({ error: "Origin not allowed" }, { status: 403, headers: { "cache-control": "no-store" } });
+      return withSecurityHeaders(Response.json({ error: "Origin not allowed" }, { status: 403, headers: { "cache-control": "no-store" } }));
     }
     if (request.method === "OPTIONS") {
       return createPreflightResponse(request);
     }
     if (request.method === "GET" && url.pathname === "/healthz") {
-      return Response.json({ status: "ok", service: "referral-exchange-api-test" }, {
+      return withSecurityHeaders(Response.json({ status: "ok", service: "referral-exchange-api-test" }, {
         headers: { "cache-control": "no-store" },
-      });
+      }));
     }
 
     let requestPool: ReturnType<typeof createRequestPool> | undefined;
