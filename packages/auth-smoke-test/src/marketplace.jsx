@@ -42,7 +42,7 @@ function App() {
   const [adminOverview, setAdminOverview] = useState(null);
   const [riskAccounts, setRiskAccounts] = useState([]);
   const [adminAudit, setAdminAudit] = useState([]);
-  const [riskFilters, setRiskFilters] = useState({ riskLevel: "", reviewStatus: "unreviewed" });
+  const [riskFilters, setRiskFilters] = useState({ riskLevel: "elevated", reviewStatus: "unreviewed" });
   const [riskHistory, setRiskHistory] = useState([]);
   const [selectedRiskAccount, setSelectedRiskAccount] = useState(null);
   const [reviewNote, setReviewNote] = useState("");
@@ -314,7 +314,7 @@ function App() {
           <section className="abuse-panel">
             <div className="abuse-panel-heading"><div><p className="market-kicker">KOLEJKA</p><h3>Kontrola ryzyka</h3></div><span>{riskAccounts.length} wyników</span></div>
             <div className="abuse-filters">
-              <label>Poziom ryzyka<select value={riskFilters.riskLevel} onChange={e => { const next={...riskFilters,riskLevel:e.target.value}; setRiskFilters(next); refreshAdminData(next).catch(e=>setError(e.message)); }}><option value="">Wszystkie</option><option value="low">Niskie</option><option value="review">Review</option><option value="step_up">Step-up</option></select></label>
+              <label>Poziom ryzyka<select value={riskFilters.riskLevel} onChange={e => { const next={...riskFilters,riskLevel:e.target.value}; setRiskFilters(next); refreshAdminData(next).catch(e=>setError(e.message)); }}><option value="">Wszystkie</option><option value="elevated">Podwyższone i wysokie</option><option value="low">Niskie</option><option value="review">Review</option><option value="step_up">Step-up</option></select></label>
               <label>Status sprawy<select value={riskFilters.reviewStatus} onChange={e => { const next={...riskFilters,reviewStatus:e.target.value}; setRiskFilters(next); refreshAdminData(next).catch(e=>setError(e.message)); }}><option value="">Wszystkie</option><option value="unreviewed">Do sprawdzenia</option><option value="reviewed">Sprawdzone</option><option value="false_positive">Fałszywy alarm</option><option value="escalated">Eskalowane</option></select></label>
             </div>
             {riskAccounts.length ? <div className="abuse-account-list">{riskAccounts.map(account => <button type="button" className={selectedRiskAccount?.accountId === account.accountId ? "abuse-account selected" : "abuse-account"} key={account.accountId} onClick={() => openRiskHistory(account).catch(e=>setError(e.message))}>
