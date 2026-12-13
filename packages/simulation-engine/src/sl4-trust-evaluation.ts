@@ -106,8 +106,9 @@ export function buildSl4EvaluationReport(
       missingSources: profile.missingSources,
     })) finiteNonNegative(value, field);
     if (profile.mostFrequentCounterpartyShare > 1) throw new Error("mostFrequentCounterpartyShare must be between 0 and 1");
-    if (profile.providerVerifiedCompletions + profile.mutualConfirmations > profile.eligibleCompletedExchanges) {
-      throw new Error("Verification counts cannot exceed eligible completions");
+    if (profile.providerVerifiedCompletions > profile.eligibleCompletedExchanges ||
+        profile.mutualConfirmations > profile.eligibleCompletedExchanges) {
+      throw new Error("Each verification count cannot exceed eligible completions");
     }
     bySubject.set(profile.subjectId, profile);
   }
