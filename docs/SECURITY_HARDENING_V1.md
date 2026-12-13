@@ -9,6 +9,7 @@ This work hardens untrusted input at the public referral-directory HTTP boundary
 - JSON request bodies are read incrementally with a strict 16 KiB byte ceiling. The limit is enforced on streamed bytes, not only on a declared Content-Length header.
 - JSON must decode as valid UTF-8 and as an object.
 - Request bodies reject unknown properties on create, update, report, and moderation commands. This prevents accidental mass assignment of fields such as owner IDs, status flags, or moderation metadata.
+- Directory authorization regression tests verify owner-scoped referral updates, deny non-admin access to moderation/report endpoints before protected-record queries, and ensure unpublished referrals are not retrievable through public detail routes.
 - Text inputs reject NUL and non-whitespace control characters; newline and tab remain usable in multi-line descriptions and notes.
 - Directory search, provider and category filters have explicit maximum lengths and reject control characters rather than silently truncating.
 - SQL-looking text remains permitted as ordinary user text where appropriate; SQL safety comes from parameterized queries, not fragile blacklist filtering.
@@ -30,7 +31,7 @@ This work hardens untrusted input at the public referral-directory HTTP boundary
 3. Add CSRF review for any future cookie-authenticated state-changing endpoint. Current API commands use Bearer tokens; CORS alone is not CSRF protection.
 4. Extend security headers and a deliberate Content Security Policy to the frontend deployment. The API Worker headers do not protect the static GitHub Pages frontend; validate frontend compatibility before enforcing CSP.
 5. Review URL destinations, redirect behavior, phishing and unsafe schemes. Keep `target="_blank"` links paired with `rel="noopener noreferrer"`.
-6. Add automated authorization/IDOR tests for every resource route and role boundary.
+6. Expand automated authorization/IDOR tests to every resource route and role boundary, including real PostgreSQL integration tests for owner/requester isolation and admin role grants.
 7. Review auth-provider throttling, password/OTP policies, session revocation and account enumeration behavior. Current marketplace API commands use Bearer authorization rather than ambient cookies; revisit CSRF controls if cookie-authenticated mutations are introduced.
 8. Add dependency and secret scanning, lockfile review, and a documented incident/log-retention policy.
 9. Conduct a controlled security test against an isolated test environment only; do not run destructive payloads against beta user data.
