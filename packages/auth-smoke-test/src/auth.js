@@ -30,9 +30,8 @@ export async function verifySessionToken() {
   try {
     const verified = await jwtVerify(token, jwks, {
       issuer,
-      audience: issuer,
       algorithms: ["EdDSA"],
-      requiredClaims: ["sub", "iss", "aud", "iat", "exp"],
+      requiredClaims: ["sub", "iss", "iat", "exp"],
       maxTokenAge: "15m",
       clockTolerance: 5,
     });
