@@ -9,30 +9,33 @@ on:
         default: "sl7-diverse-scenarios"
         type: string
       seeds:
-        description: "Comma-separated deterministic seeds"
+        description: "Comma-separated deterministic seeds (up to 20 unique integers)"
         required: true
         default: "20261214,20261215,20261216,20261217,20261218"
         type: string
       users:
-        description: "Synthetic population size per topology"
+        description: "Synthetic population size per topology (50-5000)"
         required: true
         default: "500"
         type: string
       founding:
-        description: "Founding cohort size"
+        description: "Founding cohort size (1..users)"
         required: true
         default: "25"
         type: string
       exchanges:
-        description: "Synthetic exchanges per topology"
+        description: "Synthetic exchanges per topology (1-10000)"
         required: true
         default: "1200"
         type: string
       as_of:
-        description: "Fixed ISO timestamp"
+        description: "Fixed ISO-8601 UTC timestamp"
         required: true
         default: "2026-12-14T10:00:00.000Z"
         type: string
+
+permissions:
+  contents: read
 
 concurrency:
   group: sl7-diversity-${{ github.ref }}
@@ -41,6 +44,7 @@ concurrency:
 jobs:
   diverse-scenario-matrix:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,14 +55,21 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - name: Run SL7 diverse scenario campaign
-        run: >
-          npx tsx packages/simulation-engine/src/sl7-cli.ts
-          --run-id="${{ inputs.run_id }}"
-          --seeds="${{ inputs.seeds }}"
-          --users="${{ inputs.users }}"
-          --founding="${{ inputs.founding }}"
-          --exchanges="${{ inputs.exchanges }}"
-          --as-of="${{ inputs.as_of }}"
+        env:
+          SL7_RUN_ID: ${{ inputs.run_id }}
+          SL7_SEEDS: ${{ inputs.seeds }}
+          SL7_USERS: ${{ inputs.users }}
+          SL7_FOUNDING: ${{ inputs.founding }}
+          SL7_EXCHANGES: ${{ inputs.exchanges }}
+          SL7_AS_OF: ${{ inputs.as_of }}
+        run: |
+          npx tsx packages/simulation-engine/src/sl7-cli.ts \
+            --run-id="$SL7_RUN_ID" \
+            --seeds="$SL7_SEEDS" \
+            --users="$SL7_USERS" \
+            --founding="$SL7_FOUNDING" \
+            --exchanges="$SL7_EXCHANGES" \
+            --as-of="$SL7_AS_OF"
       - name: Upload SL7 research reports
         uses: actions/upload-artifact@v4
         with:
