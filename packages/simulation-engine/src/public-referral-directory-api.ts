@@ -155,6 +155,11 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         try { parsed = new URL(referralUrl); } catch { throw new DirectoryError(400, "Referral URL must be HTTPS"); }
         if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new DirectoryError(400, "Referral URL must be a credential-free HTTPS URL");
       }
+      const recent = await deps.db.query<{ count: string }>(
+        "SELECT count(*)::text AS count FROM public_referrals WHERE owner_account_id=$1 AND created_at > clock_timestamp() - interval '24 hours'",
+        [accountId],
+      );
+      if (Number(recent.rows[0]?.count || 0) >= 10) throw new DirectoryError(429, "Daily referral submission limit reached");
       const encrypted = await deps.encryptReferral({ ...(referralUrl ? { referralUrl } : {}), ...(referralCode ? { referralCode } : {}) });
       const inserted = await deps.db.query(`
         INSERT INTO public_referrals (owner_account_id, provider_id, market_variant_id, title, category, description,
@@ -225,6 +230,32 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         JOIN program_market_variants v ON v.variant_id=r.market_variant_id
         WHERE r.status='pending_review' ORDER BY r.created_at ASC LIMIT 100`);
       return reply(200, { data: { referrals: result.rows } });
+    }
+    if (request.method === "GET" && path === "/v1/admin/directory/reports") {
+      const { accountId } = await identityFor(request, deps);
+      if (!(await deps.marketplace.isMarketplaceAdmin(accountId))) throw new DirectoryError(403, "Administrator access required");
+      const result = await deps.db.query(`
+        SELECT rp.report_id AS "reportId", rp.referral_id AS "referralId", rp.reason, rp.details,
+          rp.created_at AS "createdAt", r.title, p.display_name AS "providerName"
+        FROM public_referral_reports rp
+        JOIN public_referrals r ON r.referral_id=rp.referral_id
+        JOIN referral_providers p ON p.provider_id=r.provider_id
+        WHERE rp.status='open' ORDER BY rp.created_at ASC LIMIT 100`);
+      return reply(200, { data: { reports: result.rows } });
+    }
+    const reportDecision = path.match(/^\/v1\/admin\/directory\/reports\/([0-9a-f-]{36})$/i);
+    if (request.method === "PATCH" && reportDecision) {
+      const { accountId } = await identityFor(request, deps);
+      if (!(await deps.marketplace.isMarketplaceAdmin(accountId))) throw new DirectoryError(403, "Administrator access required");
+      const body = await readBody(request);
+      const status = textField(body, "status", 20)!;
+      if (!["resolved", "dismissed"].includes(status)) throw new DirectoryError(400, "Invalid report status");
+      const result = await deps.db.query(`
+        UPDATE public_referral_reports SET status=$2, resolved_at=clock_timestamp()
+        WHERE report_id=$1 AND status='open' RETURNING report_id AS "reportId", status`,
+        [reportDecision[1], status]);
+      if (!result.rows[0]) throw new DirectoryError(404, "Open report not found");
+      return reply(200, { data: { report: result.rows[0] } });
     }
     const review = path.match(/^\/v1\/admin\/directory\/referrals\/([0-9a-f-]{36})\/decision$/i);
     if (request.method === "POST" && review) {
