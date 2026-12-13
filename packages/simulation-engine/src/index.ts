@@ -67,3 +67,5 @@ export type {
 export * from "./local-simulation-lab.js";
 
 export * from "./local-marketplace-journey.js";
+
+export * from "./sl4-trust-evaluation.js";
