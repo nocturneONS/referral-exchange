@@ -75,7 +75,7 @@ describe("public directory input security", () => {
     const injection = "' OR 1=1; DROP TABLE public_referrals; --";
     const response = await handlePublicReferralDirectory(
       new Request("https://example.test/v1/directory/referrals?q=" + encodeURIComponent(injection)),
-      deps,
+      deps as Parameters<typeof handlePublicReferralDirectory>[1],
     );
     expect(response?.status).toBe(200);
     const [sql, values] = db.query.mock.calls[0]!;
