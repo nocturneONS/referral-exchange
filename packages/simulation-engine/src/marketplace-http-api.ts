@@ -284,7 +284,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
 
       if (request.method === "POST" && path === "/v1/me/provider-proposals") {
         const authHeader = request.headers.get("authorization");
-        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
         let identity: VerifiedMarketplaceIdentity;
         try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
         catch { throw new HttpError(401, "Authentication failed"); }
@@ -366,7 +366,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       }
       if (request.method === "GET" && path === "/v1/me/provider-proposals") {
         const authHeader = request.headers.get("authorization");
-        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
         let identity: VerifiedMarketplaceIdentity;
         try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
         catch { throw new HttpError(401, "Authentication failed"); }
@@ -379,11 +379,11 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
 
       const adminProposalListRoute = request.method === "GET" && path === "/v1/admin/provider-proposals";
       const adminProposalDecisionRoute = request.method === "POST"
-        ? path.match(/^\\/v1\\/admin\\/provider-proposals\\/([0-9a-f-]{36})\\/decision$/i)
+        ? path.match(/^\/v1\/admin\/provider-proposals\/([0-9a-f-]{36})\/decision$/i)
         : null;
       if (adminProposalListRoute || adminProposalDecisionRoute) {
         const authHeader = request.headers.get("authorization");
-        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
+        if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
         let identity: VerifiedMarketplaceIdentity;
         try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
         catch { throw new HttpError(401, "Authentication failed"); }
