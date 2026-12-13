@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
   marketplaceGetSession, marketplaceSignIn, marketplaceSignUp, marketplaceSignOut,
-  marketplaceListOffers, marketplaceListExchanges, marketplaceCreateOffer,
+  callMarketplaceListOffers, marketplaceListExchanges, marketplaceCreateOffer,
   marketplaceOfferAction, marketplaceExchangeAction, callMarketplaceGetReferral,
   marketplaceVerifyEmail, callMarketplaceRequestExchange,
 } from "./auth.js";
@@ -49,7 +49,7 @@ function App() {
   }
 
   async function refreshOffers() {
-    const result = await marketplaceListOffers();
+    const result = await callMarketplaceListOffers();
     if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać ofert.");
     setOffers(result.body?.data?.offers || []);
   }
