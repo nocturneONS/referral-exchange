@@ -106,7 +106,7 @@ beforeAll(async () => {
     INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (program_id, program_status, program_name, provider_key) ON referral_programs TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (offer_id, owner_account_id, program_id, offer_status, title, description, reward_summary,
-    created_at, published_at, has_referral_secret, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
+    created_at, updated_at, published_at, closed_at, has_referral_secret, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
     INSERT (owner_account_id, program_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
     UPDATE (title, description, reward_summary, offer_status, published_at, closed_at, updated_at)
     ON referral_offers TO ${marketplaceRoleName}`);
@@ -530,6 +530,15 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     const exchangeId = await service.requestExchange({
       actorAccountId: requester, idempotencyKey: "limited-request-" + suffix, entityId: offerId,
     });
+
+    const ownerOffers = await service.listMyOffers({ accountId: owner });
+    expect(ownerOffers.find(offer => offer.offerId === offerId)).toMatchObject({
+      offerStatus: "active",
+      closedAt: null,
+    });
+    expect(ownerOffers.find(offer => offer.offerId === offerId)?.updatedAt).toMatch(/^\\d{4}-\\d{2}-\\d{2}T/);
+    await expect(service.listMyOffers({ accountId: requester })).resolves.toEqual([]);
+
     await service.acceptExchange({
       actorAccountId: owner, idempotencyKey: "limited-accept-" + suffix, entityId: exchangeId,
     });
