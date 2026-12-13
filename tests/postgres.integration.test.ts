@@ -77,6 +77,7 @@ beforeAll(async () => {
   const migration4 = await readFile(new URL("../migrations/004_marketplace_commands.sql", import.meta.url), "utf8");
   const migration5 = await readFile(new URL("../migrations/005_marketplace_offer_events.sql", import.meta.url), "utf8");
   const migration6 = await readFile(new URL("../migrations/006_marketplace_runtime_support.sql", import.meta.url), "utf8");
+  const migration12 = await readFile(new URL("../migrations/012_exchange_two_party_completion.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
