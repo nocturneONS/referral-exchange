@@ -6,6 +6,7 @@ CREATE TABLE IF NOT EXISTS public_referrals (
   provider_id uuid NOT NULL REFERENCES referral_providers(provider_id) ON DELETE RESTRICT,
   market_variant_id uuid NOT NULL,
   title text NOT NULL CHECK (length(trim(title)) BETWEEN 3 AND 140),
+  category text NOT NULL DEFAULT 'Inne' CHECK (length(trim(category)) BETWEEN 2 AND 60),
   description text NOT NULL DEFAULT '' CHECK (length(description) <= 2000),
   referral_url_ciphertext bytea,
   referral_code_ciphertext bytea,
