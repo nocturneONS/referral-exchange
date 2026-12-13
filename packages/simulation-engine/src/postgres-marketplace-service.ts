@@ -625,6 +625,8 @@ export class PostgresMarketplaceService {
         exchangeId: row.exchange_id, offerId: row.offer_id, offerTitle: row.offer_title,
         exchangeStatus: row.exchange_status, role: row.role,
         counterpartyHandle: row.counterparty_handle,
+        ownerCompletionConfirmed: row.owner_completion_confirmed_at !== null,
+        requesterCompletionConfirmed: row.requester_completion_confirmed_at !== null,
         createdAt: new Date(row.created_at).toISOString(), updatedAt: new Date(row.updated_at).toISOString(),
       }));
     } finally { client.release(); }
