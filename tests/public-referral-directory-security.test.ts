@@ -82,4 +82,60 @@ describe("public directory input security", () => {
     expect(sql).not.toContain(injection);
     expect(values?.[0]).toBe(injection);
   });
+
+  it("scopes private referral management updates to the verified owner account", async () => {
+    const { deps, db } = setup();
+    db.query.mockResolvedValueOnce({ rows: [] });
+    const response = await handlePublicReferralDirectory(new Request(
+      `https://example.test/v1/directory/me/referrals/${providerId}`,
+      {
+        method: "PATCH",
+        headers: { authorization: "Bearer valid-token", "content-type": "application/json" },
+        body: JSON.stringify({ status: "paused" }),
+      },
+    ), deps as Parameters<typeof handlePublicReferralDirectory>[1]);
+    expect(response?.status).toBe(404);
+    const [sql, values] = db.query.mock.calls[0]!;
+    expect(sql).toContain("owner_account_id=$2");
+    expect(values).toEqual([providerId, accountId, "paused"]);
+  });
+
+  it("denies directory moderation and report access to non-admin identities before querying protected records", async () => {
+    const { deps, db } = setup();
+    const paths = [
+      ["GET", "https://example.test/v1/admin/directory/referrals"],
+      ["GET", "https://example.test/v1/admin/directory/reports"],
+      ["PATCH", "https://example.test/v1/admin/directory/reports/44444444-4444-4444-8444-444444444444"],
+      ["POST", "https://example.test/v1/admin/directory/referrals/44444444-4444-4444-8444-444444444444/decision"],
+    ] as const;
+    for (const [method, url] of paths) {
+      const response = await handlePublicReferralDirectory(new Request(url, {
+        method,
+        headers: {
+          authorization: "Bearer valid-token",
+          ...(method !== "GET" ? { "content-type": "application/json" } : {}),
+        },
+        ...(method === "PATCH" ? { body: JSON.stringify({ status: "resolved" }) } : {}),
+        ...(method === "POST" ? { body: JSON.stringify({ decision: "reject" }) } : {}),
+      }), deps as Parameters<typeof handlePublicReferralDirectory>[1]);
+      expect(response?.status).toBe(403);
+    }
+    expect(deps.marketplace.isMarketplaceAdmin).toHaveBeenCalledTimes(4);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  it("does not return pending or rejected referral records through the public detail endpoint", async () => {
+    const { deps, db } = setup();
+    db.query.mockResolvedValueOnce({ rows: [] });
+    const response = await handlePublicReferralDirectory(new Request(
+      `https://example.test/v1/directory/referrals/${providerId}`,
+    ), deps as Parameters<typeof handlePublicReferralDirectory>[1]);
+    expect(response?.status).toBe(404);
+    const [sql, values] = db.query.mock.calls[0]!;
+    expect(sql).toContain("r.status='published'");
+    expect(sql).toContain("p.status='active'");
+    expect(sql).toContain("v.status='active'");
+    expect(values).toEqual([providerId]);
+    expect(deps.decryptReferral).not.toHaveBeenCalled();
+  });
 });
