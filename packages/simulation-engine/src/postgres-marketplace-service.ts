@@ -796,4 +796,229 @@ export class PostgresMarketplaceService {
     }
   }
 
+
+  async isMarketplaceAdmin(accountId: string): Promise<boolean> {
+    uuid(accountId, "accountId");
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{ allowed: boolean }>(
+        "SELECT EXISTS (SELECT 1 FROM marketplace_admin_accounts WHERE account_id = $1::uuid) AS allowed",
+        [accountId],
+      );
+      return result.rows[0]?.allowed === true;
+    } finally { client.release(); }
+  }
+
+  async getAbuseAdminOverview(): Promise<{
+    totalAccounts: number; activeAccounts: number; assessedAccounts: number;
+    riskCounts: { low: number; review: number; step_up: number };
+    reviewCounts: { unreviewed: number; reviewed: number; false_positive: number; escalated: number };
+    config: IpRiskThresholds;
+    configUpdatedAt: string | null;
+  }> {
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{
+        total_accounts: number; active_accounts: number; assessed_accounts: number;
+        low_count: number; review_count: number; step_up_count: number;
+        unreviewed_count: number; reviewed_count: number; false_positive_count: number; escalated_count: number;
+        review_accounts_1h: number; step_up_accounts_1h: number;
+        review_accounts_24h: number; step_up_accounts_24h: number;
+        review_accounts_7d: number; step_up_accounts_7d: number;
+        config_updated_at: Date | string | null;
+      }>(
+        `SELECT
+          (SELECT count(*)::int FROM accounts) AS total_accounts,
+          (SELECT count(*)::int FROM accounts WHERE account_status = 'active') AS active_accounts,
+          count(r.account_id)::int AS assessed_accounts,
+          count(*) FILTER (WHERE r.risk_level = 'low')::int AS low_count,
+          count(*) FILTER (WHERE r.risk_level = 'review')::int AS review_count,
+          count(*) FILTER (WHERE r.risk_level = 'step_up')::int AS step_up_count,
+          count(*) FILTER (WHERE r.review_status = 'unreviewed')::int AS unreviewed_count,
+          count(*) FILTER (WHERE r.review_status = 'reviewed')::int AS reviewed_count,
+          count(*) FILTER (WHERE r.review_status = 'false_positive')::int AS false_positive_count,
+          count(*) FILTER (WHERE r.review_status = 'escalated')::int AS escalated_count,
+          c.review_accounts_1h, c.step_up_accounts_1h,
+          c.review_accounts_24h, c.step_up_accounts_24h,
+          c.review_accounts_7d, c.step_up_accounts_7d, c.updated_at AS config_updated_at
+         FROM account_risk_assessments r
+         CROSS JOIN abuse_detection_config c
+         WHERE c.config_key = 'default'
+         GROUP BY c.review_accounts_1h, c.step_up_accounts_1h,
+                  c.review_accounts_24h, c.step_up_accounts_24h,
+                  c.review_accounts_7d, c.step_up_accounts_7d, c.updated_at`,
+      );
+      const row = result.rows[0];
+      if (!row) throw new Error("Abuse detection configuration is missing");
+      return {
+        totalAccounts: Number(row.total_accounts), activeAccounts: Number(row.active_accounts),
+        assessedAccounts: Number(row.assessed_accounts),
+        riskCounts: { low: Number(row.low_count), review: Number(row.review_count), step_up: Number(row.step_up_count) },
+        reviewCounts: {
+          unreviewed: Number(row.unreviewed_count), reviewed: Number(row.reviewed_count),
+          false_positive: Number(row.false_positive_count), escalated: Number(row.escalated_count),
+        },
+        config: {
+          review_accounts_1h: Number(row.review_accounts_1h), step_up_accounts_1h: Number(row.step_up_accounts_1h),
+          review_accounts_24h: Number(row.review_accounts_24h), step_up_accounts_24h: Number(row.step_up_accounts_24h),
+          review_accounts_7d: Number(row.review_accounts_7d), step_up_accounts_7d: Number(row.step_up_accounts_7d),
+        },
+        configUpdatedAt: row.config_updated_at ? new Date(row.config_updated_at).toISOString() : null,
+      };
+    } finally { client.release(); }
+  }
+
+  async listAbuseRiskAccounts(input: {
+    riskLevel?: "low" | "review" | "step_up";
+    reviewStatus?: "unreviewed" | "reviewed" | "false_positive" | "escalated";
+    limit?: number;
+  } = {}): Promise<Array<{
+    accountId: string; handle: string; displayName: string; accountStatus: string;
+    riskScore: number; riskLevel: string; signals: Record<string, unknown>;
+    reviewStatus: string; reviewNote: string | null; evaluatedAt: string;
+    relatedAccounts: Array<{ accountId: string; handle: string; exchangeCount: number; reciprocal: boolean }>;
+  }>> {
+    const limit = Math.max(1, Math.min(100, Math.trunc(input.limit ?? 50)));
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{
+        account_id: string; handle_normalized: string; display_name: string; account_status: string;
+        risk_score: number; risk_level: string; signals: Record<string, unknown>;
+        review_status: string; admin_review_note: string | null; evaluated_at: Date | string;
+        related_accounts: Array<{ accountId: string; handle: string; exchangeCount: number; reciprocal: boolean }> | string;
+      }>(
+        `SELECT a.account_id, a.handle_normalized, a.display_name, a.account_status,
+                r.risk_score, r.risk_level, r.signals, r.review_status,
+                r.admin_review_note, r.evaluated_at,
+                COALESCE(rel.related_accounts, '[]'::json) AS related_accounts
+         FROM account_risk_assessments r
+         JOIN accounts a ON a.account_id = r.account_id
+         LEFT JOIN LATERAL (
+           SELECT json_agg(json_build_object(
+             'accountId', grouped.account_id,
+             'handle', grouped.handle_normalized,
+             'exchangeCount', grouped.exchange_count,
+             'reciprocal', grouped.owner_to_other > 0 AND grouped.requester_to_other > 0
+           ) ORDER BY grouped.exchange_count DESC, grouped.handle_normalized) AS related_accounts
+           FROM (
+             SELECT a2.account_id, a2.handle_normalized,
+                    count(DISTINCT e.exchange_id)::int AS exchange_count,
+                    count(DISTINCT e.exchange_id) FILTER (WHERE e.owner_account_id = a.account_id)::int AS owner_to_other,
+                    count(DISTINCT e.exchange_id) FILTER (WHERE e.requester_account_id = a.account_id)::int AS requester_to_other
+             FROM account_ip_observations o1
+             JOIN account_ip_observations o2
+               ON o2.ip_fingerprint = o1.ip_fingerprint
+              AND o2.account_id <> o1.account_id
+              AND o2.last_seen_at >= clock_timestamp() - interval '7 days'
+             JOIN accounts a2 ON a2.account_id = o2.account_id
+             LEFT JOIN exchanges e
+               ON ((e.owner_account_id = a.account_id AND e.requester_account_id = a2.account_id)
+                OR (e.requester_account_id = a.account_id AND e.owner_account_id = a2.account_id))
+              AND e.created_at >= clock_timestamp() - interval '30 days'
+             WHERE o1.account_id = a.account_id
+               AND o1.last_seen_at >= clock_timestamp() - interval '7 days'
+             GROUP BY a2.account_id, a2.handle_normalized
+             ORDER BY count(DISTINCT e.exchange_id) DESC, a2.handle_normalized
+             LIMIT 10
+           ) grouped
+         ) rel ON true
+         WHERE ($1::text IS NULL OR r.risk_level = $1)
+           AND ($2::text IS NULL OR r.review_status = $2)
+         ORDER BY r.risk_score DESC, r.evaluated_at DESC
+         LIMIT $3`,
+        [input.riskLevel ?? null, input.reviewStatus ?? null, limit],
+      );
+      return result.rows.map(row => ({
+        accountId: row.account_id, handle: row.handle_normalized, displayName: row.display_name,
+        accountStatus: row.account_status, riskScore: Number(row.risk_score), riskLevel: row.risk_level,
+        signals: row.signals ?? {}, reviewStatus: row.review_status, reviewNote: row.admin_review_note,
+        evaluatedAt: new Date(row.evaluated_at).toISOString(),
+        relatedAccounts: typeof row.related_accounts === "string" ? JSON.parse(row.related_accounts) : (row.related_accounts ?? []),
+      }));
+    } finally { client.release(); }
+  }
+
+  async updateAbuseRiskConfig(input: {
+    actorAccountId: string; config: IpRiskThresholds;
+  }): Promise<IpRiskThresholds> {
+    uuid(input.actorAccountId, "actorAccountId");
+    const values = Object.values(input.config);
+    if (values.some(value => !Number.isInteger(value) || value < 2 || value > 1000) ||
+        input.config.step_up_accounts_1h <= input.config.review_accounts_1h ||
+        input.config.step_up_accounts_24h <= input.config.review_accounts_24h ||
+        input.config.step_up_accounts_7d <= input.config.review_accounts_7d) {
+      throw new Error("Abuse risk thresholds must be integers between 2 and 1000 with step-up above review");
+    }
+    const client = await this.options.pool.connect();
+    let inTransaction = false;
+    try {
+      await client.query("BEGIN"); inTransaction = true;
+      const before = await client.query<IpRiskThresholds>(
+        "SELECT review_accounts_1h, step_up_accounts_1h, review_accounts_24h, step_up_accounts_24h, review_accounts_7d, step_up_accounts_7d FROM abuse_detection_config WHERE config_key = 'default' FOR UPDATE",
+      );
+      const updated = await client.query<IpRiskThresholds>(
+        `UPDATE abuse_detection_config SET
+          review_accounts_1h = $1, step_up_accounts_1h = $2,
+          review_accounts_24h = $3, step_up_accounts_24h = $4,
+          review_accounts_7d = $5, step_up_accounts_7d = $6,
+          updated_at = clock_timestamp()
+         WHERE config_key = 'default'
+         RETURNING review_accounts_1h, step_up_accounts_1h,
+                   review_accounts_24h, step_up_accounts_24h,
+                   review_accounts_7d, step_up_accounts_7d`,
+        [input.config.review_accounts_1h, input.config.step_up_accounts_1h,
+         input.config.review_accounts_24h, input.config.step_up_accounts_24h,
+         input.config.review_accounts_7d, input.config.step_up_accounts_7d],
+      );
+      const after = updated.rows[0];
+      if (!after) throw new Error("Abuse detection configuration is missing");
+      await client.query(
+        `INSERT INTO abuse_admin_audit_log (admin_account_id, action, before_state, after_state)
+         VALUES ($1::uuid, 'config.updated', $2::jsonb, $3::jsonb)`,
+        [input.actorAccountId, JSON.stringify(before.rows[0] ?? {}), JSON.stringify(after)],
+      );
+      await client.query("COMMIT"); inTransaction = false;
+      return after;
+    } catch (error) {
+      if (inTransaction) { try { await client.query("ROLLBACK"); } catch { /* preserve original */ } }
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async reviewAbuseAccount(input: {
+    actorAccountId: string; targetAccountId: string;
+    reviewStatus: "reviewed" | "false_positive" | "escalated" | "unreviewed";
+    note: string | null;
+  }): Promise<void> {
+    uuid(input.actorAccountId, "actorAccountId"); uuid(input.targetAccountId, "targetAccountId");
+    if (input.note !== null && input.note.length > 1000) throw new Error("Review note is too long");
+    const client = await this.options.pool.connect();
+    let inTransaction = false;
+    try {
+      await client.query("BEGIN"); inTransaction = true;
+      const before = await client.query(
+        "SELECT review_status, admin_review_note FROM account_risk_assessments WHERE account_id = $1::uuid FOR UPDATE",
+        [input.targetAccountId],
+      );
+      if (!before.rows[0]) throw new Error("Risk assessment not found");
+      await client.query(
+        `UPDATE account_risk_assessments SET review_status = $2,
+          admin_review_note = $3, admin_reviewed_by = $4::uuid,
+          admin_reviewed_at = clock_timestamp()
+         WHERE account_id = $1::uuid`,
+        [input.targetAccountId, input.reviewStatus, input.note, input.actorAccountId],
+      );
+      const after = { reviewStatus: input.reviewStatus, note: input.note };
+      await client.query(
+        `INSERT INTO abuse_admin_audit_log (admin_account_id, action, target_account_id, before_state, after_state)
+         VALUES ($1::uuid, 'account.reviewed', $2::uuid, $3::jsonb, $4::jsonb)`,
+        [input.actorAccountId, input.targetAccountId, JSON.stringify(before.rows[0]), JSON.stringify(after)],
+      );
+      await client.query("COMMIT"); inTransaction = false;
+    } catch (error) {
+      if (inTransaction) { try { await client.query("ROLLBACK"); } catch { /* preserve original */ } }
+      throw error;
+    } finally { client.release(); }
+  }
+
 }
