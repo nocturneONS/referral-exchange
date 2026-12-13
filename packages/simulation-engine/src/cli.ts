@@ -22,6 +22,8 @@ import { runRecommenderAccountabilityStudy, exportRecommenderAccountabilityMarkd
 import { runModerationCohortCalibration, exportModerationCohortCalibrationMarkdown } from "./moderation-cohort-calibration.js";
 import { runSignalProvenanceStudy } from "./signal-provenance.js";
 import { EventRegistry } from "./event-registry.js";
+import { runScenarioEvidenceEvaluation } from "./scenario-evidence-evaluation.js";
+import { buildSl6RobustnessReport, exportSl6RobustnessMarkdown } from "./sl6-robustness-evaluation.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -40,7 +42,135 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("event-registry")) {
+if (args.has("sl6-robustness")) {
+  const scenarios: AttackScenarioType[] = ["organic_control", "trusted_hub", "closed_ring", "sybil_cluster", "kyc_collusion", "repeated_pair", "distributed_network"];
+  const reports = scenarios.map((scenario, index) => {
+    const source = runScenarioEvidenceEvaluation({
+      runId: `${runId}-${scenario}`, seed: seed + index, asOf,
+      totalUsers: numberArg("users", 500), foundingUsers: numberArg("founding", 25),
+      exchangeCount: numberArg("exchanges", 1200), scenario,
+    });
+    return { scenario, source, report: buildSl6RobustnessReport(source.observableProfiles, source.analystOracle, { generatedAt: asOf }) };
+  });
+  const campaign = {
+    runId, generatedAt: new Date(asOf).toISOString(),
+    mode: "seven-scenario-robustness-matrix",
+    scenarios: reports.map(({ scenario, source, report }) => ({
+      scenario, accounts: source.accountCount, exchanges: source.exchangeCount,
+      attackExchanges: source.attackExchangeCount, matchedOrganicControls: source.controlExchangeCount,
+      evidenceRecords: source.evidenceRecordCount, report,
+    })),
+  };
+  const markdown = [
+    "# SL6 robustness and fairness campaign", "",
+    `- Run: ${runId}`,
+    `- Generated at: ${campaign.generatedAt}`,
+    `- Synthetic accounts per scenario: ${numberArg("users", 500)}`,
+    `- Attack exchanges per adversarial scenario: ${numberArg("exchanges", 1200)}`,
+    "",
+    ...reports.flatMap(({ scenario, report }) => [
+      `## ${scenario}`, "",
+      `- Baseline coordinated subjects: ${report.baselineAttackSubjects}`,
+      `- Organic control subjects: ${report.organicControlSubjects}`,
+      `- Camouflaged attack subjects: ${report.camouflagedAttackSubjects}`,
+      `- Legitimate recurring-pair counterfactuals: ${report.legitimateRecurringPairControls}`,
+      `- Cross-cohort identical fingerprint groups: ${report.crossCohortIdenticalFingerprintGroups}`,
+      "",
+      "| Min completed | Max counterparties | Min concentration | Baseline recall | Camouflaged recall | Benign false-positive rate |",
+      "|---:|---:|---:|---:|---:|---:|",
+      ...report.thresholds.map(row => `| ${row.minCompleted} | ${row.maxCounterparties} | ${row.minConcentration.toFixed(2)} | ${(row.baselineRecall ?? 0).toFixed(3)} | ${(row.camouflagedRecall ?? 0).toFixed(3)} | ${(row.benignFalsePositiveRate ?? 0).toFixed(3)} |`),
+      "",
+      ...report.interpretation.map(row => `- ${row}`), "",
+    ]),
+    "## Safety and limitations", "",
+    "- Synthetic local-only research; no Neon, auth, Marketplace or provider integration.",
+    "- Thresholds are probes, not a validated classifier or production policy.",
+    "- Identical observable histories cannot establish intent.",
+    "",
+  ].join("\n");
+  await writeFile(resolve(outputDir, `${runId}.sl6-robustness.json`), JSON.stringify(campaign, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.sl6-robustness.md`), markdown, "utf8");
+  process.stdout.write(JSON.stringify({
+    runId,
+    scenarios: reports.map(({ scenario, report }) => ({
+      scenario, baselineAttackSubjects: report.baselineAttackSubjects,
+      camouflagedAttackSubjects: report.camouflagedAttackSubjects,
+      recurringPairControls: report.legitimateRecurringPairControls,
+      fingerprintCollisions: report.crossCohortIdenticalFingerprintGroups,
+      thresholds: report.thresholds,
+    })),
+  }, null, 2) + "\n");
+} else if (args.has("evidence-matrix") || args.has("evidence-scenario")) {
+  const scenarios: AttackScenarioType[] = args.has("evidence-matrix")
+    ? ["organic_control", "trusted_hub", "closed_ring", "sybil_cluster", "kyc_collusion", "repeated_pair", "distributed_network"]
+    : [(args.get("evidence-scenario") ?? "organic_control") as AttackScenarioType];
+  const reports = scenarios.map((scenario, index) => runScenarioEvidenceEvaluation({
+    runId: scenarios.length === 1 ? runId : `${runId}-${scenario}`,
+    seed: seed + index,
+    asOf,
+    totalUsers: numberArg("users", 500),
+    foundingUsers: numberArg("founding", 25),
+    exchangeCount: numberArg("exchanges", 1200),
+    scenario,
+  }));
+  const campaign = {
+    runId,
+    generatedAt: new Date(asOf).toISOString(),
+    mode: scenarios.length === 1 ? "single" : "matrix",
+    scenarios: reports.map(result => ({
+      runId: result.runId,
+      scenario: result.scenario,
+      accountCount: result.accountCount,
+      exchangeCount: result.exchangeCount,
+      evidenceRecordCount: result.evidenceRecordCount,
+      report: result.report,
+    })),
+  };
+  const markdown = [
+    "# SL5 scenario-to-evidence campaign",
+    "",
+    `- Run: ${runId}`,
+    `- Generated at: ${campaign.generatedAt}`,
+    `- Mode: ${campaign.mode}`,
+    "",
+    ...reports.flatMap(result => [
+      `## ${result.scenario}`,
+      "",
+      `- Accounts: ${result.accountCount}`,
+      `- Exchanges generated: ${result.exchangeCount}`,
+      `- Evidence records: ${result.evidenceRecordCount}`,
+      `- Cross-cohort indistinguishable fingerprint groups: ${result.report.identifiability.crossCohortIndistinguishableGroups}`,
+      "",
+      "| Cohort | Subjects | Mean completed | Mean counterparties | Mean concentration | Conflicts | Missing sources |",
+      "|---|---:|---:|---:|---:|---:|---:|",
+      ...result.report.cohortSummaries.map(row =>
+        `| ${row.cohort} | ${row.subjects} | ${row.meanEligibleCompletions.toFixed(2)} | ${row.meanUniqueCounterparties.toFixed(2)} | ${row.meanCounterpartyConcentration.toFixed(3)} | ${row.subjectsWithConflicts} | ${row.subjectsWithMissingSources} |`),
+      "",
+      result.report.identifiability.conclusion,
+      "",
+    ]),
+    "## Interpretation limits",
+    "",
+    "- Cohort labels are analyst-only and are joined after evidence derivation.",
+    "- Mutual confirmations are simulated; no provider verification is fabricated.",
+    "- This is descriptive cohort evaluation, not a validated fraud classifier.",
+    "- No scores, restrictions, KYC triggers or enforcement decisions are produced.",
+    "",
+  ].join("\\n");
+  await writeFile(resolve(outputDir, `${runId}.sl5-scenario-evidence.json`), JSON.stringify(campaign, null, 2) + "\\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.sl5-scenario-evidence.md`), markdown, "utf8");
+  process.stdout.write(JSON.stringify({
+    runId,
+    scenarios: reports.map(result => ({
+      scenario: result.scenario,
+      accounts: result.accountCount,
+      exchanges: result.exchangeCount,
+      evidenceRecords: result.evidenceRecordCount,
+      crossCohortIndistinguishableGroups: result.report.identifiability.crossCohortIndistinguishableGroups,
+      cohorts: result.report.cohortSummaries.map(row => ({ cohort: row.cohort, subjects: row.subjects })),
+    })),
+  }, null, 2) + "\\n");
+} else if (args.has("event-registry")) {
   let sequence = 0;
   const registry = new EventRegistry({ idFactory: () => "study-event-" + (++sequence), clock: () => "2026-12-09T10:00:00.000Z" });
   const payload = { subjectId: "account-early-1", eventType: "exchange.created", eventVersion: 1, occurredAt: "2026-12-09T09:00:00.000Z", source: "provider" as const, sourceRecordId: "provider-exchange-1", idempotencyKey: "delivery-1", payloadDigest: "sha256:fixture" };
