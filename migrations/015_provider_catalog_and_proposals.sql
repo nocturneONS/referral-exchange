@@ -1,5 +1,5 @@
 -- Provider catalog, approved market variants and private provider proposals.
--- Legacy provider keys are backfilled as unverified; they are NOT approved for new offers.
+-- Legacy provider keys are backfilled as unverified and are NOT approved for new offers.
 CREATE TABLE IF NOT EXISTS referral_providers (
   provider_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   provider_key text NOT NULL UNIQUE CHECK (length(trim(provider_key)) BETWEEN 1 AND 120),
