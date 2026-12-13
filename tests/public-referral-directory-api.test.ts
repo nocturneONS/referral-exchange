@@ -51,7 +51,8 @@ describe("public referral directory input security", () => {
       method: "POST",
       headers: { authorization: "Bearer valid-test-token", "content-type": "application/json" },
       body,
-    });
+      duplex: "half",
+    } as RequestInit);
     const response = await handlePublicReferralDirectory(request, deps);
     expect(response?.status).toBe(413);
     expect(db.query).not.toHaveBeenCalled();
