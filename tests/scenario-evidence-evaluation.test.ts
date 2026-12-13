@@ -44,6 +44,7 @@ describe("SL5 scenario-to-evidence evaluation",()=>{
   expect(result.attackOracle.exchangeIds).toEqual([]);
   expect(result.attackOracle.attackExchangeIds).toEqual([]);
   expect(result.attackOracle.controlExchangeIds).toHaveLength(base.exchangeCount);
+  expect(result.attackOracle.coordinatedAccountIds).toEqual([]);
   expect(result.reputationProfiles.reduce((sum,row)=>sum+row.eligibleCompletedExchanges+row.unresolvedDisputes,0)).toBeGreaterThan(0);
  });
  it("rejects unsafe and invalid run configurations",()=>{
