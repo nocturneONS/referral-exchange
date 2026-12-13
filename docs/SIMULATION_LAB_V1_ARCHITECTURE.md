@@ -193,3 +193,14 @@ No migration or database write is authorized by this architecture document.
 - No automatic reputation penalties, KYC requests or bans.
 - No changes to the current human authentication contract.
 - No bulk synthetic writes to the existing E2E or default Neon branch.
+
+
+### SL4 — Reputation and trust evaluation harness (implementation scope)
+- The first SL4 module is `packages/simulation-engine/src/sl4-trust-evaluation.ts`.
+- It consumes already-derived observable profiles and a separate analyst-only cohort oracle.
+- Oracle labels are used only after profile derivation to stratify aggregate summaries; they are never passed to reputation or reliability evaluators.
+- It reports cohort sample sizes, average eligible completions, counterparty concentration, provider-verified share, conflicts and missing-source coverage.
+- It groups identical observable fingerprints and explicitly reports when the same visible history appears in organic and coordinated-abuse cohorts.
+- It deliberately emits no combined score, ranking, fraud probability, KYC trigger, restriction or ban.
+- Required controls include newcomers, legitimate recurring pairs, high-volume legitimate users and missing/conflicting evidence cohorts.
+- Fingerprints must be derived from canonical serialization of exactly the fields visible to the evaluator; analyst-only truth must never be included.
