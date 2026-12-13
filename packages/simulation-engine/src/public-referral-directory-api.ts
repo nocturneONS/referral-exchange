@@ -157,10 +157,10 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         INSERT INTO public_referrals (owner_account_id, provider_id, market_variant_id, title, description,
           referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref)
         SELECT $1, p.provider_id, v.variant_id, $4, $5, $6, $7, $8
-        FROM referral_providers p JOIN program_market_variants v ON v.program_id IN (
-          SELECT program_id FROM program_market_variants WHERE variant_id=$3
-        ) AND v.variant_id=$3
-        WHERE p.provider_id=$2 AND p.status='active' AND v.status='active'
+        FROM referral_providers p
+        JOIN referral_programs rp ON rp.provider_id=p.provider_id AND rp.program_status='active'
+        JOIN program_market_variants v ON v.program_id=rp.program_id AND v.variant_id=$3 AND v.status='active'
+        WHERE p.provider_id=$2 AND p.status='active'
         RETURNING referral_id AS "referralId", status`,
         [accountId, providerId, marketVariantId, title, description,
          encrypted.referralUrlCiphertext ? Buffer.from(encrypted.referralUrlCiphertext, "base64") : null,
