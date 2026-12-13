@@ -423,8 +423,11 @@ export class PostgresMarketplaceService {
         }>(
           `SELECT owner_account_id, requester_account_id, exchange_status,
                   owner_completion_confirmed_at, requester_completion_confirmed_at
-           FROM exchanges WHERE exchange_id = $1::uuid FOR UPDATE`,
-          [input.entityId],
+           FROM exchanges
+           WHERE exchange_id = $1::uuid
+             AND (owner_account_id = $2::uuid OR requester_account_id = $2::uuid)
+           FOR UPDATE`,
+          [input.entityId, input.actorAccountId],
         );
         const row = selected.rows[0];
         if (!row || ![row.owner_account_id, row.requester_account_id].includes(input.actorAccountId)) {
@@ -444,8 +447,9 @@ export class PostgresMarketplaceService {
            SET owner_completion_confirmed_at = CASE WHEN $2::boolean THEN COALESCE(owner_completion_confirmed_at, clock_timestamp()) ELSE owner_completion_confirmed_at END,
                requester_completion_confirmed_at = CASE WHEN $3::boolean THEN COALESCE(requester_completion_confirmed_at, clock_timestamp()) ELSE requester_completion_confirmed_at END,
                exchange_status = CASE WHEN $4::boolean THEN 'completed' ELSE exchange_status END
-           WHERE exchange_id = $1::uuid`,
-          [input.entityId, isOwner, !isOwner, completed],
+           WHERE exchange_id = $1::uuid
+             AND (owner_account_id = $5::uuid OR requester_account_id = $5::uuid)`,
+          [input.entityId, isOwner, !isOwner, completed, input.actorAccountId],
         );
         return { id: input.entityId, event: {
           subjectId: input.actorAccountId, actorId: input.actorAccountId,
@@ -710,8 +714,11 @@ export class PostgresMarketplaceService {
       const exchange = await client.query<{ requester_account_id: string; program_id: string; exchange_status: string }>(
         `SELECT e.requester_account_id, o.program_id, e.exchange_status
          FROM exchanges e JOIN referral_offers o ON o.offer_id = e.offer_id
-         WHERE e.exchange_id = $1::uuid FOR UPDATE OF e`,
-        [input.entityId],
+         WHERE e.exchange_id = $1::uuid
+           AND e.requester_account_id = $2::uuid
+           AND e.exchange_status IN ('in_progress', 'disputed')
+         FOR UPDATE OF e`,
+        [input.entityId, input.actorAccountId],
       );
       const row = exchange.rows[0];
       if (!row || row.requester_account_id !== input.actorAccountId ||
@@ -736,7 +743,12 @@ export class PostgresMarketplaceService {
         [input.entityId, input.actorAccountId, row.program_id, input.providerKey,
           input.providerReference, input.providerSourceId, input.evidenceEventId],
       );
-      await client.query("UPDATE exchanges SET exchange_status = 'completed' WHERE exchange_id = $1::uuid", [input.entityId]);
+      await client.query(
+        `UPDATE exchanges SET exchange_status = 'completed'
+         WHERE exchange_id = $1::uuid AND requester_account_id = $2::uuid
+           AND exchange_status IN ('in_progress', 'disputed')`,
+        [input.entityId, input.actorAccountId],
+      );
       return { id: input.entityId, event: {
         subjectId: input.actorAccountId, actorId: input.actorAccountId,
         eventType: "exchange.completed",
