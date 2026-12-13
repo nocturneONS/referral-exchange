@@ -27,6 +27,7 @@ function setup() {
     requestExchange: vi.fn().mockResolvedValue(exchangeId),
     acceptExchange: vi.fn().mockResolvedValue(exchangeId),
     startExchange: vi.fn().mockResolvedValue(exchangeId),
+    confirmExchangeCompletion: vi.fn().mockResolvedValue(exchangeId),
     cancelExchange: vi.fn().mockResolvedValue(exchangeId),
     disputeExchange: vi.fn().mockResolvedValue(exchangeId),
   };
