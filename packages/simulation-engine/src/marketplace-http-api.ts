@@ -36,7 +36,7 @@ type MarketplaceCommands = Pick<
 
 export interface MarketplaceApiOptions {
   service: MarketplaceCommands;
-  providerCatalog: PostgresProviderCatalogService;
+  providerCatalog?: PostgresProviderCatalogService;
   authenticator: MarketplaceAuthenticator;
   maxBodyBytes?: number;
   /** Optional risk telemetry. IP is sourced only from Cloudflare's edge header. */
@@ -283,6 +283,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       }
 
       if (request.method === "POST" && path === "/v1/me/provider-proposals") {
+        if (!options.providerCatalog) throw new HttpError(503, "Provider catalog is unavailable");
         const authHeader = request.headers.get("authorization");
         if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
         let identity: VerifiedMarketplaceIdentity;
@@ -362,9 +363,11 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
 
 
       if (request.method === "GET" && path === "/v1/providers") {
+        if (!options.providerCatalog) throw new HttpError(503, "Provider catalog is unavailable");
         return json(200, { data: { providers: await options.providerCatalog.listCatalog() } });
       }
       if (request.method === "GET" && path === "/v1/me/provider-proposals") {
+        if (!options.providerCatalog) throw new HttpError(503, "Provider catalog is unavailable");
         const authHeader = request.headers.get("authorization");
         if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
         let identity: VerifiedMarketplaceIdentity;
@@ -382,6 +385,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         ? path.match(/^\/v1\/admin\/provider-proposals\/([0-9a-f-]{36})\/decision$/i)
         : null;
       if (adminProposalListRoute || adminProposalDecisionRoute) {
+        if (!options.providerCatalog) throw new HttpError(503, "Provider catalog is unavailable");
         const authHeader = request.headers.get("authorization");
         if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) throw new HttpError(401, "Bearer authentication is required");
         let identity: VerifiedMarketplaceIdentity;
