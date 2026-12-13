@@ -346,11 +346,12 @@ export async function marketplaceAdminDecideProviderProposal(proposalId, decisio
 
 
 // Public referral directory — separate from exchange offers and their lifecycle.
-export async function directoryListReferrals({ q = "", country = "", provider = "" } = {}) {
+export async function directoryListReferrals({ q = "", country = "", provider = "", category = "" } = {}) {
   const params = new URLSearchParams({ limit: "50", offset: "0" });
   if (q) params.set("q", q);
   if (country) params.set("country", country);
   if (provider) params.set("provider", provider);
+  if (category) params.set("category", category);
   return marketplaceRequest(`/v1/directory/referrals?${params.toString()}`, { authenticated: false });
 }
 export async function directoryCreateReferral(body) {
