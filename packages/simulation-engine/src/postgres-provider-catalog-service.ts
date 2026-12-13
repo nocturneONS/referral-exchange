@@ -226,7 +226,8 @@ export class PostgresProviderCatalogService {
       const selected = await client.query<{
         submitter_account_id: string; proposed_provider_name: string; provider_category: string;
         official_website: string; proposed_program_name: string; country_codes: string[];
-        reward_details: ProviderMarketInput[]; status: string;
+        reward_details: ProviderMarketInput[]; eligibility_and_conditions: string;
+        terms_url: string | null; status: string;
       }>(
         `SELECT submitter_account_id, proposed_provider_name, provider_category, official_website,
                 proposed_program_name, country_codes, reward_details, status
