@@ -377,4 +377,27 @@ describe("marketplace HTTP command API", () => {
     expect(failed.status).toBe(409);
     expect(await failed.text()).not.toContain("secret-host");
   });
+
+  it("observes only the trusted edge IP after a verified account is provisioned", async () => {
+    const { service, authenticator } = setup();
+    const observeAccountAccess = vi.fn().mockResolvedValue(undefined);
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator,
+      observeAccountAccess,
+    });
+    const response = await handler(new Request("https://marketplace.test/v1/me/offers", {
+      headers: {
+        authorization: "Bearer signed-token",
+        "cf-connecting-ip": "203.0.113.8",
+      },
+    }));
+    expect(response.status).toBe(200);
+    expect(observeAccountAccess).toHaveBeenCalledOnce();
+    expect(observeAccountAccess).toHaveBeenCalledWith({
+      accountId,
+      ipAddress: "203.0.113.8",
+    });
+  });
+
 });
