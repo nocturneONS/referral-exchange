@@ -28,6 +28,8 @@ type MarketplaceCommands = Pick<
   | "listAbuseRiskAccounts"
   | "updateAbuseRiskConfig"
   | "reviewAbuseAccount"
+  | "listAbuseRiskHistory"
+  | "listAbuseAdminAuditLog"
 >;
 
 export interface MarketplaceApiOptions {
@@ -305,13 +307,18 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       }
 
 
+
+      const adminAuditRoute = request.method === "GET" && path === "/v1/admin/abuse/audit";
+      const adminHistoryRoute = request.method === "GET"
+        ? path.match(/^\\/v1\\/admin\\/abuse\\/accounts\\/([0-9a-f-]{36})\\/history$/i)
+        : null;
       const adminOverviewRoute = request.method === "GET" && path === "/v1/admin/abuse/overview";
       const adminAccountsRoute = request.method === "GET" && path === "/v1/admin/abuse/accounts";
       const adminConfigRoute = request.method === "PATCH" && path === "/v1/admin/abuse/config";
       const adminReviewRoute = request.method === "PATCH"
         ? path.match(/^\\/v1\\/admin\\/abuse\\/accounts\\/([0-9a-f-]{36})\\/review$/i)
         : null;
-      if (adminOverviewRoute || adminAccountsRoute || adminConfigRoute || adminReviewRoute) {
+      if (adminOverviewRoute || adminAccountsRoute || adminConfigRoute || adminReviewRoute || adminAuditRoute || adminHistoryRoute) {
         const authHeader = request.headers.get("authorization");
         if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) {
           throw new HttpError(401, "Bearer authentication is required");
@@ -328,6 +335,12 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         }
         if (adminOverviewRoute) {
           return json(200, { data: await options.service.getAbuseAdminOverview() });
+        }
+        if (adminAuditRoute) {
+          return json(200, { data: { entries: await options.service.listAbuseAdminAuditLog() } });
+        }
+        if (adminHistoryRoute) {
+          return json(200, { data: { history: await options.service.listAbuseRiskHistory(adminHistoryRoute[1]!) } });
         }
         if (adminAccountsRoute) {
           const riskLevel = url.searchParams.get("riskLevel") ?? undefined;
