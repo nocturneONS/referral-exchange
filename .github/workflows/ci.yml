@@ -20,6 +20,8 @@ on:
         options:
           - single
           - matrix
+          - evidence-single
+          - evidence-matrix
       scenario:
         description: "Scenario used in single mode"
         required: true
@@ -136,7 +138,11 @@ jobs:
           --run-id=push-moderation-cohorts-${{ github.sha }}
       - name: Run experiment
         run: |
-          if [ "${{ inputs.experiment_mode || 'single' }}" = "matrix" ]; then
+          if [ "${{ inputs.experiment_mode || 'single' }}" = "evidence-matrix" ]; then
+            npm run simulate -- --evidence-matrix --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --run-id="${{ inputs.run_id || 'sl5-evidence-matrix' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
+          elif [ "${{ inputs.experiment_mode || 'single' }}" = "evidence-single" ]; then
+            npm run simulate -- --evidence-scenario="${{ inputs.scenario || 'organic_control' }}" --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --run-id="${{ inputs.run_id || 'sl5-evidence-single' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
+          elif [ "${{ inputs.experiment_mode || 'single' }}" = "matrix" ]; then
             npm run simulate -- --matrix --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --run-id="${{ inputs.run_id || 'ci-matrix' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
           else
             npm run simulate -- --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --scenario="${{ inputs.scenario || 'organic_control' }}" --run-id="${{ inputs.run_id || 'ci-smoke' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
