@@ -46,3 +46,21 @@ This work hardens untrusted input at the public referral-directory HTTP boundary
 ## Environment boundary
 
 These checks are local/test code changes. They do not write to Neon, create accounts, call providers, or alter live beta-user records.
+
+
+## Worker exposure review
+
+- The test Worker workflow now deploys only on an explicit `workflow_dispatch`; ordinary pushes build and upload a diagnostic bundle only.
+- The Wrangler deployment configuration sets `workers_dev: false` and `preview_urls: false`, so this test Worker is not assigned a public workers.dev or preview URL. No custom domain or route is configured.
+- HSTS is scoped to the Worker hostname (`max-age=31536000`) and deliberately omits `includeSubDomains`, because `workers.dev` is a shared parent domain.
+- This change intentionally prevents accidental public exposure. A future publicly reachable API requires a separate explicit decision and a deliberate route/domain configuration.
+
+## Rate limiting deployment requirement
+
+The current API has a per-account daily referral-submission cap, but that is not a substitute for edge rate limiting: public search/detail reads, reports, authentication attempts, and requests made before account provisioning can still be flooded. The Worker does not yet have a configured Cloudflare rate-limiting binding or account-level WAF rate-limit rules. Before public exposure, configure edge limits for at least:
+- unauthenticated public directory search and detail reads (per source IP);
+- authentication and account-provisioning routes (per source IP, with stricter burst limits);
+- referral submission and reports (per account plus edge IP);
+- sensitive exchange lifecycle commands (per authenticated account).
+
+Do not implement an isolate-local in-memory counter as a security control: it is not shared consistently across Worker isolates or instances. Keep limits at Cloudflare's edge or in a shared atomic store, and test the actual configured limits before enabling public traffic.
