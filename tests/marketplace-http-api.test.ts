@@ -217,6 +217,7 @@ describe("marketplace HTTP command API", () => {
     const { handler, service } = setup();
     const response = await handler(request("/v1/offers", {
       programId: "44444444-4444-4444-8444-444444444444",
+      marketVariantId: "55555555-5555-4555-8555-555555555555",
       title: "Hosting referral",
       referralUrlCiphertext: Buffer.from("encrypted-secret").toString("base64"),
       encryptionKeyRef: "kms://test/key-v1",
@@ -237,6 +238,7 @@ describe("marketplace HTTP command API", () => {
     }));
     const spoofedIdentity = await handler(request("/v1/offers", {
       programId: "44444444-4444-4444-8444-444444444444",
+      marketVariantId: "55555555-5555-4555-8555-555555555555",
       title: "Spoofed identity",
       accountId: "99999999-9999-4999-8999-999999999999",
       authProvider: "attacker-controlled",
@@ -276,6 +278,7 @@ describe("marketplace HTTP command API", () => {
     });
     const response = await handler(request("/v1/offers", {
       programId: "44444444-4444-4444-8444-444444444444",
+      marketVariantId: "55555555-5555-4555-8555-555555555555",
       title: "Provider-neutral test",
     }));
     expect(response.status).toBe(201);
@@ -324,6 +327,7 @@ describe("marketplace HTTP command API", () => {
     const { handler, service } = setup();
     const response = await handler(request("/v1/offers", {
       programId: "44444444-4444-4444-8444-444444444444",
+      marketVariantId: "55555555-5555-4555-8555-555555555555",
       title: "Unsafe plaintext",
       referralUrl: "https://provider.example/ref/secret",
       referralUrlCiphertext: "not-base64!",
@@ -332,6 +336,7 @@ describe("marketplace HTTP command API", () => {
     expect(service.createOffer).not.toHaveBeenCalled();
     const plaintextOnly = await handler(request("/v1/offers", {
       programId: "44444444-4444-4444-8444-444444444444",
+      marketVariantId: "55555555-5555-4555-8555-555555555555",
       title: "Plaintext must not be accepted",
       referralUrl: "https://provider.example/ref/secret",
     }));
