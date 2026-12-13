@@ -23,9 +23,9 @@ CREATE TABLE IF NOT EXISTS public_referrals (
     referral_url_ciphertext IS NOT NULL OR referral_code_ciphertext IS NOT NULL
   ),
   CONSTRAINT public_referrals_variant_fk
-    FOREIGN KEY (provider_id, market_variant_id)
-    REFERENCES program_market_variants(provider_id, variant_id)
-    DEFERRABLE INITIALLY DEFERRED
+    FOREIGN KEY (market_variant_id)
+    REFERENCES program_market_variants(variant_id)
+    ON DELETE RESTRICT
 );
 CREATE INDEX IF NOT EXISTS public_referrals_directory_idx
   ON public_referrals (status, provider_id, market_variant_id, created_at DESC);
