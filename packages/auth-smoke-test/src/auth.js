@@ -229,3 +229,58 @@ export async function callMarketplaceAcceptExchange(exchangeId) {
 export async function callMarketplaceGetReferral(exchangeId) {
   return marketplaceRequest(`/v1/me/exchanges/${encodeURIComponent(exchangeId)}/referral`);
 }
+
+
+export async function marketplaceSignIn(email, password) {
+  const result = await authClient.signIn.email({ email: email.trim(), password });
+  if (result.error) throw new Error(result.error.message || "Logowanie nie powiodło się.");
+  return result.data;
+}
+
+export async function marketplaceSignUp({ email, password, name }) {
+  const result = await authClient.signUp.email({ email: email.trim(), password, name: name.trim() });
+  if (result.error) throw new Error(result.error.message || "Rejestracja nie powiodła się.");
+  return result.data;
+}
+
+export async function marketplaceSignOut() {
+  const result = await authClient.signOut();
+  if (result.error) throw new Error(result.error.message || "Wylogowanie nie powiodło się.");
+}
+
+export async function marketplaceGetSession() {
+  const result = await authClient.getSession();
+  if (result.error) throw new Error(result.error.message || "Nie udało się odczytać sesji.");
+  return result.data?.user ?? null;
+}
+
+export async function marketplaceListExchanges() {
+  return marketplaceRequest("/v1/me/exchanges?limit=50&offset=0");
+}
+
+export async function marketplaceCreateOffer({ programId, title, description, rewardSummary, referralUrl, referralCode }) {
+  const encryptedResponse = await marketplaceRequest("/v1/me/encrypt-referral", {
+    method: "POST", body: { ...(referralUrl ? { referralUrl } : {}), ...(referralCode ? { referralCode } : {}) },
+  });
+  if (!encryptedResponse.ok) return encryptedResponse;
+  const encrypted = encryptedResponse.body?.data ?? {};
+  return marketplaceRequest("/v1/offers", {
+    method: "POST",
+    body: {
+      programId, title, description, rewardSummary,
+      ...(encrypted.referralUrlCiphertext ? { referralUrlCiphertext: encrypted.referralUrlCiphertext } : {}),
+      ...(encrypted.referralCodeCiphertext ? { referralCodeCiphertext: encrypted.referralCodeCiphertext } : {}),
+      encryptionKeyRef: encrypted.encryptionKeyRef,
+    },
+  });
+}
+
+export async function marketplaceUpdateOffer(offerId, body) {
+  return marketplaceRequest(`/v1/offers/${encodeURIComponent(offerId)}`, { method: "PATCH", body });
+}
+export async function marketplaceOfferAction(offerId, action) {
+  return marketplaceRequest(`/v1/offers/${encodeURIComponent(offerId)}/${action}`, { method: "POST", body: {} });
+}
+export async function marketplaceExchangeAction(exchangeId, action) {
+  return marketplaceRequest(`/v1/exchanges/${encodeURIComponent(exchangeId)}/${action}`, { method: "POST", body: {} });
+}
