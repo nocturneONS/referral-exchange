@@ -337,6 +337,7 @@ describe("marketplace HTTP command API", () => {
     expect((await handler(request(`/v1/exchanges/${exchangeId}/dispute`))).status).toBe(200);
     expect(service.publishOffer).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: offerId });
     expect(service.acceptExchange).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: exchangeId });
+    expect(service.confirmExchangeCompletion).toHaveBeenCalledWith({ actorAccountId: accountId, idempotencyKey: "test-command-0001", entityId: exchangeId });
   });
 
   it("allows an owner-scoped metadata PATCH with an idempotency key", async () => {
