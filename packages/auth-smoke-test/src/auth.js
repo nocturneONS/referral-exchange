@@ -324,3 +324,22 @@ export async function marketplaceAdminReviewAccount(accountId, reviewStatus, not
     method: "PATCH", body: { reviewStatus, note },
   });
 }
+
+
+export async function marketplaceListProviders() {
+  return marketplaceRequest("/v1/providers", { authenticated: false });
+}
+export async function marketplaceSubmitProviderProposal(body) {
+  return marketplaceRequest("/v1/me/provider-proposals", { method: "POST", body });
+}
+export async function marketplaceListMyProviderProposals() {
+  return marketplaceRequest("/v1/me/provider-proposals");
+}
+export async function marketplaceAdminProviderProposals() {
+  return marketplaceRequest("/v1/admin/provider-proposals");
+}
+export async function marketplaceAdminDecideProviderProposal(proposalId, decision, note = "", mergeProviderId) {
+  return marketplaceRequest(`/v1/admin/provider-proposals/${encodeURIComponent(proposalId)}/decision`, {
+    method: "POST", body: { decision, note, ...(mergeProviderId ? { mergeProviderId } : {}) },
+  });
+}
