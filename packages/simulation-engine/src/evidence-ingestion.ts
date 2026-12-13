@@ -51,6 +51,7 @@ function prepareAuthenticatedEvidence(
   dependencies: Omit<EvidenceIngestionDependencies, "registry">,
   request: EvidenceDeliveryRequest,
   authenticatedSource?: AuthenticatedEvidenceSource,
+  normalizedEvidence?: NormalizedSourceEvidence,
 ): { source: AuthenticatedEvidenceSource; input: EventIngestionInput; payloadDigest: string } {
   if (!dependencies || !request || typeof request !== "object") throw new Error("Ingestion dependencies and request are required");
   required(request.deliveryId, "deliveryId"); required(request.credential, "credential");
@@ -61,7 +62,7 @@ function prepareAuthenticatedEvidence(
   if (!Array.isArray(source.allowedEventTypes)) throw new Error("Authenticated source event allow-list is invalid");
   const normalizer = dependencies.normalizerFor(source.sourceId);
   if (!normalizer) throw new Error("No normalizer configured for authenticated source");
-  const normalized = normalizer.normalize(request.payload);
+  const normalized = normalizedEvidence ?? normalizer.normalize(request.payload);
   if (!normalized || typeof normalized !== "object") throw new Error("Normalizer returned invalid evidence");
   required(normalized.sourceRecordId, "sourceRecordId"); required(normalized.eventType, "eventType"); required(normalized.subjectReference, "subjectReference");
   if (!Number.isInteger(normalized.eventVersion) || normalized.eventVersion < 1) throw new Error("eventVersion must be a positive integer");
@@ -105,7 +106,7 @@ export async function ingestAuthenticatedEvidenceAsync(dependencies: AsyncEviden
     ...dependencies,
     subjectResolver: { resolve: () => resolvedSubjectId },
     authenticator: { authenticate: () => authenticated },
-  }, request, authenticated);
+  }, request, authenticated, normalized);
   const result = await dependencies.registry.ingest(prepared.input);
   return { sourceId: prepared.source.sourceId, source: prepared.source.source, result, payloadDigest: prepared.payloadDigest };
 }
