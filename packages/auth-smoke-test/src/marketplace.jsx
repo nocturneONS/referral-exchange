@@ -9,6 +9,7 @@ import {
   marketplaceAdminRiskHistory, marketplaceAdminUpdateConfig, marketplaceAdminReviewAccount,
   marketplaceListProviders, marketplaceSubmitProviderProposal, marketplaceListMyProviderProposals,
   marketplaceAdminProviderProposals, marketplaceAdminDecideProviderProposal,
+  directoryCreateReferral,
 } from "./auth.js";
 import "./style.css";
 import PublicDirectory from "./PublicDirectory.jsx";
@@ -53,7 +54,11 @@ function App() {
   const [exchanges, setExchanges] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
   const [editingOffer, setEditingOffer] = useState(null);
-  const [activeTab, setActiveTab] = useState("discover");
+  const [activeTab, setActiveTab] = useState("start");
+  const [createStep, setCreateStep] = useState(1);
+  const [createDestination, setCreateDestination] = useState("directory");
+  const [providerSearch, setProviderSearch] = useState("");
+  const [wizardForm, setWizardForm] = useState({ title: "", description: "", rewardSummary: "", referralUrl: "", referralCode: "", category: "Finanse" });
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Wszystkie");
   const [offerForm, setOfferForm] = useState({ title: "", description: "", rewardSummary: "", referralUrl: "", referralCode: "" });
@@ -321,28 +326,33 @@ function App() {
     const result = await task(() => callMarketplaceGetReferral(exchangeId), "Dane referralowe są dostępne tylko w tej sesji.");
     if (result?.ok) setRevealedReferral({ ...(result.body?.data || {}), exchangeId });
   }
+  function beginReferralFlow(destination) {
+    if (!user) { setNotice("Zaloguj się lub utwórz konto, aby dodać referral."); setActiveTab("account"); return; }
+    setCreateDestination(destination); setCreateStep(1); setProviderSearch(""); setActiveTab("wizard");
+  }
   async function signOut() {
-    await task(async () => { await marketplaceSignOut(); setUser(null); setActiveTab("discover"); }, "Wylogowano.");
+    await task(async () => { await marketplaceSignOut(); setUser(null); setActiveTab("start"); }, "Wylogowano.");
   }
 
   return <main className="market-shell" data-theme={theme}>
     <header className="market-header">
       <a className="market-brand" href="#" aria-label="Referral Exchange — strona główna"><span className="market-mark">↔</span><b>Referral Exchange</b></a>
       <nav className="market-nav">
-        <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Marketplace</button>
+        <button className={activeTab === "start" ? "nav-active" : ""} onClick={() => setActiveTab("start")}>⌂ Start</button>
+        <button className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>▤ Katalog</button>
+        <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>⇄ Giełda</button>
         <button className={activeTab === "providers" ? "nav-active" : ""} onClick={() => setActiveTab("providers")}>Dostawcy</button>
-        <button className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>Katalog publiczny</button>
-        {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>＋ Dodaj referral</button><button className={activeTab === "propose-provider" ? "nav-active" : ""} onClick={() => { setActiveTab("propose-provider"); refreshMyProviderProposals().catch(e => setError(e.message)); }}>Zaproponuj dostawcę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty <span className="nav-count">{myOffers.length}</span></button>{adminAccess && <><button className={activeTab === "provider-admin" ? "nav-active" : ""} onClick={() => { setActiveTab("provider-admin"); refreshAdminProviderProposals().catch(e => setError(e.message)); }}>Dostawcy · admin</button><button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}>Antyfraud</button></>}</>}
+        {user && <><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty</button>{adminAccess && <button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}>Admin</button>}</>}
       </nav>
-      <div className="market-account"><button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"} title={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><span>{theme === "dark" ? "Light" : "Dark"}</span></button>{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <button onClick={() => setActiveTab("account")}>Zaloguj się</button>}</div>
+      <div className="market-account"><button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"} title={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><span>{theme === "dark" ? "Light" : "Dark"}</span></button>{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <><button className="secondary" onClick={() => setActiveTab("account")}>Zaloguj się</button><button onClick={() => setActiveTab("account")}>Załóż konto</button></>}</div>
     </header>
 
-    <section className="market-hero marketplace-hero">
+    {activeTab === "discover" && <section className="market-hero marketplace-hero">
       <div className="marketplace-hero-copy"><p className="market-kicker">REFERRAL EXCHANGE · POLSKA</p><h1>Marketplace<br/><em>zweryfikowanych poleceń</em></h1><p className="market-lead">Wymieniaj polecenia z osobami o potwierdzonej historii. Linki i kody są chronione do momentu akceptacji wymiany.</p></div>
       <div className="marketplace-trust"><span className="trust-icon">✓</span><div><b>{offers.length.toLocaleString("pl-PL")} aktywnych ofert</b><small>{providerCatalog.length} dostawców w katalogu</small></div></div>
       <div className="marketplace-search"><span aria-hidden="true">⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Szukaj po nazwie dostawcy (np. Revolut, Wise, Trading 212, Shopify)…" aria-label="Szukaj ofert"/></div>
       <div className="marketplace-categories" role="group" aria-label="Kategorie ofert">{["Wszystkie","Finanse","Inwestycje","E-commerce","Przelewy"].map(category => <button key={category} className={selectedCategory === category ? "category-active" : ""} onClick={() => setSelectedCategory(category)}>{category}</button>)}</div>
-    </section>
+    </section>}
 
     {(notice || error) && <div className={error ? "market-alert alert-error" : "market-alert"}>{error || notice}<button onClick={() => {setError("");setNotice("");}}>×</button></div>}
 
@@ -377,6 +387,56 @@ function App() {
     </div>}
 
     <section className="market-content">
+      {activeTab === "start" && <div className="rx-start">
+        <div className="rx-stepper"><span className="current">01</span><i/><span>02</span><i/><span>03</span><i/><span>04</span></div>
+        <p className="market-kicker">REFERRAL EXCHANGE · TWOJA SPOŁECZNOŚĆ</p>
+        <h1>Co chcesz <em>zrobić?</em></h1>
+        <p className="rx-subtitle">Wybierz, jak chcesz wykorzystać swój referral.</p>
+        <div className="rx-choice-grid">
+          <button className="rx-choice rx-choice-catalog" onClick={() => beginReferralFlow("directory")}>
+            <span className="rx-choice-icon">▱</span><h2>Katalog</h2><p>Chcesz dodać referral do katalogu?</p><strong>Dodaj do katalogu <span>→</span></strong>
+          </button>
+          <button className="rx-choice rx-choice-exchange" onClick={() => beginReferralFlow("exchange")}>
+            <span className="rx-choice-icon">⇄</span><h2>Giełda</h2><p>Wolisz wystawić referral na giełdzie?</p><strong>Wystaw na giełdę <span>→</span></strong>
+          </button>
+        </div>
+        <div className="rx-benefits"><span>ϟ Szybko</span><span>♢ Bezpiecznie</span><span>♧ W społeczności</span></div>
+        <div className="rx-start-links"><button className="secondary" onClick={() => setActiveTab("directory")}>Przeglądaj katalog</button><button className="secondary" onClick={() => setActiveTab("discover")}>Przejdź do giełdy</button></div>
+      </div>}
+
+      {activeTab === "wizard" && <div className="rx-wizard">
+        <div className="rx-wizard-top"><button className="rx-back" onClick={() => createStep === 1 ? setActiveTab("start") : setCreateStep(v => v-1)}>← Wróć</button><div className="rx-crumb">Dodaj referral <span>/</span> <b>{createDestination === "directory" ? "Katalog" : "Giełda"}</b></div>
+          <div className="rx-stepper">{["Dostawca","Formularz","Podsumowanie"].map((label,i)=><React.Fragment key={label}><div className={createStep >= i+1 ? "active" : ""}><span>{createStep > i+1 ? "✓" : i+1}</span><small>{label}</small></div>{i<2 && <i className={createStep > i+1 ? "filled" : ""}/>}</React.Fragment>)}</div>
+        </div>
+        <div className="rx-wizard-card">
+          {createStep === 1 && <>
+            <h1>Jaki dostawca?</h1><p className="rx-subtitle">Wybierz, do jakiego serwisu chcesz dodać referral.</p>
+            <div className="rx-search"><span>⌕</span><input value={providerSearch} onChange={e=>setProviderSearch(e.target.value)} placeholder="Wybierz lub wyszukaj dostawcę"/></div>
+            <div className="rx-provider-list">{providers.filter(p=>p.providerName.toLowerCase().includes(providerSearch.toLowerCase())).map(p=><button key={p.providerId} className={selectedProviderId===p.providerId ? "selected" : ""} onClick={()=>{setSelectedProviderId(p.providerId);const prog=p.programs?.[0];setSelectedProgramId(prog?.programId||"");setSelectedVariantId(prog?.variants?.[0]?.variantId||"");setCreateStep(2);}}><span className="rx-provider-logo">{p.providerName.slice(0,1).toUpperCase()}</span><b>{p.providerName}</b><small>{p.programs?.length || 0} programów</small><span className="rx-chevron">›</span></button>)}</div>
+            <button className="rx-propose" onClick={()=>{setActiveTab("propose-provider");refreshMyProviderProposals().catch(e=>setError(e.message));}}>＋ Zaproponuj nowego dostawcę <span>›</span></button>
+            {!providers.length && <p className="rx-empty-note">Katalog dostawców jest pusty. Możesz zaproponować nowego dostawcę.</p>}
+          </>}
+          {createStep === 2 && <>
+            <h1>Dodaj referral</h1><p className="rx-subtitle">Uzupełnij informacje o poleceniu dla {selectedProvider?.providerName || "wybranego dostawcy"}.</p>
+            <form className="rx-form" onSubmit={e=>{e.preventDefault();setCreateStep(3);}}>
+              <label>Program / rynek<select required value={selectedVariantId} onChange={e=>{setSelectedVariantId(e.target.value);const v=availableVariants.find(x=>x.variantId===e.target.value);if(v)setSelectedProgramId(v.programId);}}><option value="">Wybierz program i rynek</option>{availablePrograms.flatMap(program=>(program.variants||[]).map(v=><option key={v.variantId} value={v.variantId}>{program.programName} · {v.countryCode} · {v.currency}</option>))}</select></label>
+              <label>Tytuł oferty<input required minLength="3" maxLength="140" value={wizardForm.title} onChange={e=>setWizardForm({...wizardForm,title:e.target.value})} placeholder="Np. Bonus dla nowych użytkowników"/></label>
+              <label>Opis korzyści<textarea rows="3" maxLength="2000" value={wizardForm.description} onChange={e=>setWizardForm({...wizardForm,description:e.target.value})} placeholder="Opisz, co zyskuje osoba korzystająca z referral…"/></label>
+              {createDestination === "exchange" && <label>Korzyść / nagroda<input value={wizardForm.rewardSummary} onChange={e=>setWizardForm({...wizardForm,rewardSummary:e.target.value})} placeholder="Np. 20 EUR po spełnieniu warunków"/></label>}
+              {createDestination === "directory" && <label>Kategoria<select value={wizardForm.category} onChange={e=>setWizardForm({...wizardForm,category:e.target.value})}>{["Finanse","E-commerce","Telekomunikacja","SaaS","Podróże","Gaming","Inne"].map(c=><option key={c}>{c}</option>)}</select></label>}
+              <label>Link polecający<input type="url" value={wizardForm.referralUrl} onChange={e=>setWizardForm({...wizardForm,referralUrl:e.target.value})} placeholder="https://…"/></label>
+              <label>Kod polecający<input value={wizardForm.referralCode} maxLength="512" onChange={e=>setWizardForm({...wizardForm,referralCode:e.target.value})} placeholder="Kod (opcjonalnie)"/></label>
+              <div className="rx-form-actions"><button type="button" className="secondary" onClick={()=>setCreateStep(1)}>Wstecz</button><button disabled={!selectedVariantId || (!wizardForm.referralUrl.trim() && !wizardForm.referralCode.trim())}>Dalej: Podsumowanie →</button></div>
+            </form>
+          </>}
+          {createStep === 3 && <>
+            <h1>Sprawdź szczegóły</h1><p className="rx-subtitle">Potwierdź dane przed wysłaniem.</p>
+            <div className="rx-summary"><span>DOSTAWCA</span><b>{selectedProvider?.providerName}</b><span>TYTUŁ</span><b>{wizardForm.title}</b><span>OPIS</span><p>{wizardForm.description || "—"}</p><span>LINK / KOD</span><b>{wizardForm.referralUrl || wizardForm.referralCode}</b><span>CEL</span><b>{createDestination === "directory" ? "Katalog publiczny · moderacja przed publikacją" : "Giełda · szkic oferty"}</b></div>
+            <div className="rx-form-actions"><button className="secondary" onClick={()=>setCreateStep(2)}>Wstecz</button><button disabled={busy} onClick={async()=>{if(createDestination==="directory"){const r=await task(()=>directoryCreateReferral({providerId:selectedProviderId,marketVariantId:selectedVariantId,title:wizardForm.title,category:wizardForm.category,description:wizardForm.description,referralUrl:wizardForm.referralUrl,referralCode:wizardForm.referralCode}),"Referral wysłany do moderacji.");if(r?.ok){setCreateStep(4);}}else{const r=await task(()=>marketplaceCreateOffer({title:wizardForm.title,description:wizardForm.description,rewardSummary:wizardForm.rewardSummary,referralUrl:wizardForm.referralUrl,referralCode:wizardForm.referralCode,programId:selectedProgramId,marketVariantId:selectedVariantId}),"Szkic oferty został utworzony.");if(r?.ok){setCreatedOfferId(r.body?.data?.offerId||"");setCreateStep(4);}}}}>Potwierdź i dodaj →</button></div>
+          </>}
+          {createStep === 4 && <div className="rx-success"><span>✓</span><h1>{createDestination === "directory" ? "Referral wysłany!" : "Szkic został utworzony!"}</h1><p>{createDestination === "directory" ? "Wpis trafił do moderacji. Po zatwierdzeniu pojawi się w katalogu publicznym." : "Twoja oferta jest gotowa. Możesz ją teraz opublikować na giełdzie."}</p>{createDestination === "exchange" && createdOfferId && <button onClick={publishCreated} disabled={busy}>Opublikuj ofertę →</button>}<button className="secondary" onClick={()=>{setActiveTab(createDestination==="directory"?"directory":"discover");setCreateStep(1);setWizardForm({title:"",description:"",rewardSummary:"",referralUrl:"",referralCode:"",category:"Finanse"});}}>Przejdź dalej →</button></div>}
+        </div>
+      </div>}
       {activeTab === "discover" && <div className="market-section marketplace-results">
         <aside className="marketplace-filters">
           <div className="filters-heading"><b>Filtry</b><button onClick={() => {setQuery("");setSelectedCategory("Wszystkie");}}>Wyczyść</button></div>
