@@ -603,11 +603,15 @@ export class PostgresMarketplaceService {
       const result = await client.query<{
         exchange_id: string; offer_id: string; offer_title: string; exchange_status: string;
         role: "owner" | "requester"; counterparty_handle: string;
+        owner_completion_confirmed_at: Date | string | null;
+        requester_completion_confirmed_at: Date | string | null;
         created_at: Date | string; updated_at: Date | string;
       }>(
         `SELECT e.exchange_id, e.offer_id, o.title AS offer_title, e.exchange_status,
                 CASE WHEN e.owner_account_id = $1::uuid THEN 'owner' ELSE 'requester' END AS role,
-                counterparty.handle_normalized AS counterparty_handle, e.created_at, e.updated_at
+                counterparty.handle_normalized AS counterparty_handle,
+                e.owner_completion_confirmed_at, e.requester_completion_confirmed_at,
+                e.created_at, e.updated_at
          FROM exchanges e
          JOIN referral_offers o ON o.offer_id = e.offer_id
          JOIN accounts counterparty ON counterparty.account_id =
