@@ -69,4 +69,5 @@ export * from "./local-simulation-lab.js";
 export * from "./local-marketplace-journey.js";
 
 export * from "./sl4-trust-evaluation.js";
-\nexport * from "./scenario-evidence-evaluation.js";\n
+
+export * from "./scenario-evidence-evaluation.js";
