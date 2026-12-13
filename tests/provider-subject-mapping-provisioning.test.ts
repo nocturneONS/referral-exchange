@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   providerSubjectMappingDigest,
   validateProviderSubjectMappingInput,
+  validateProviderSubjectReferenceInput,
 } from "../packages/simulation-engine/src/provider-subject-mapping-provisioning.js";
 
 const valid = {
@@ -40,5 +41,25 @@ describe("provider subject mapping provisioning primitives", () => {
     expect(() => providerSubjectMappingDigest("weak", valid.sourceId, valid.subjectReference)).toThrow(/32 UTF-8 bytes/);
     expect(() => providerSubjectMappingDigest(key, "bad source", valid.subjectReference)).toThrow(/sourceId/);
     expect(() => providerSubjectMappingDigest(key, valid.sourceId, " padded ")).toThrow(/subjectReference/);
+  });
+});
+
+describe("provider subject mapping revocation input", () => {
+  it("accepts source and subject without requiring a target account", () => {
+    expect(validateProviderSubjectReferenceInput({
+      sourceId: "provider-a",
+      subjectReference: "external-subject-123",
+    })).toEqual({ sourceId: "provider-a", subjectReference: "external-subject-123" });
+  });
+
+  it("rejects malformed revocation input", () => {
+    expect(() => validateProviderSubjectReferenceInput({
+      sourceId: "bad source",
+      subjectReference: "external-subject-123",
+    })).toThrow(/sourceId/);
+    expect(() => validateProviderSubjectReferenceInput({
+      sourceId: "provider-a",
+      subjectReference: " padded ",
+    })).toThrow(/subjectReference/);
   });
 });
