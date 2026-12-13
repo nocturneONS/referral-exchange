@@ -374,6 +374,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         const handlers = {
           accept: options.service.acceptExchange,
           start: options.service.startExchange,
+          "confirm-completion": options.service.confirmExchangeCompletion,
           cancel: options.service.cancelExchange,
           dispute: options.service.disputeExchange,
         } as const;
