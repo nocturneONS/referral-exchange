@@ -372,3 +372,7 @@ export async function directoryAdminQueue() {
 export async function directoryAdminDecision(referralId, decision, note = "") {
   return marketplaceRequest(`/v1/admin/directory/referrals/${encodeURIComponent(referralId)}/decision`, { method: "POST", body: { decision, note } });
 }
+
+export async function directoryGetReferral(referralId) {
+  return marketplaceRequest(`/v1/directory/referrals/${encodeURIComponent(referralId)}`, { authenticated: false });
+}
