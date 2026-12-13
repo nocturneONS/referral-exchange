@@ -163,3 +163,22 @@ deleted according to the operator's data-handling policy after use. The tool
 does not support overwriting, reassigning, or revoking an existing mapping;
 those actions require a separately reviewed workflow. The provisioner has not
 been run against Neon, and migration 010 remains unapplied.
+
+
+## Mapping revocation
+
+Use `scripts/revoke-provider-subject-mapping.ts` to revoke a mapping without
+deleting its digest or exposing the raw provider reference. It accepts
+`sourceId` and `subjectReference` through stdin, calculates the same keyed
+digest, locks the matching row, and changes only an active mapping to
+`revoked` while updating `updated_at`. Missing mappings fail closed;
+already-revoked mappings are a no-op. The default is dry-run; commit requires
+`npm run revoke:provider-mapping -- --apply`.
+
+Both provisioning and revocation require a trusted operator database
+connection with write privileges. The application runtime role is deliberately
+read-only for this table. Run these tools only after migration 010 has been
+approved and applied, and keep the raw subject input in a protected local
+channel rather than shell history. Revocation is a status transition, not a
+hard delete, preserving the mapping record for audit and preventing accidental
+reuse of the same provider subject.
