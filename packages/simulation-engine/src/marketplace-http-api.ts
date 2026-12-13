@@ -72,7 +72,7 @@ function assertOnlyKeys(body: Record<string, unknown>, allowed: readonly string[
   if (unknown.length) throw new HttpError(400, "Request contains unsupported fields");
 }
 
-const UNSAFE_CONTROL_CHARACTERS = /[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/;
+const UNSAFE_CONTROL_CHARACTERS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/;
 
 function requireString(body: Record<string, unknown>, key: string, max = 500): string {
   const value = body[key];
