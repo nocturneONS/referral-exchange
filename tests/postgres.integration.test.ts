@@ -106,7 +106,7 @@ beforeAll(async () => {
     INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (program_id, program_status, program_name, provider_key) ON referral_programs TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (offer_id, owner_account_id, program_id, offer_status, title, description, reward_summary,
-    created_at, published_at, has_referral_secret),
+    created_at, published_at, has_referral_secret, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
     INSERT (owner_account_id, program_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
     UPDATE (title, description, reward_summary, offer_status, published_at, closed_at, updated_at)
     ON referral_offers TO ${marketplaceRoleName}`);
@@ -537,6 +537,14 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       actorAccountId: requester, idempotencyKey: "limited-start-" + suffix, entityId: exchangeId,
     });
 
+    // The restricted runtime may read encrypted material only through the
+    // requester-scoped service query; the offer owner and unrelated accounts
+    // must not receive it, even while the exchange is in progress.
+    const requesterReferral = await service.getReferralForExchange({ accountId: requester, exchangeId });
+    expect(requesterReferral?.referralUrlCiphertext?.toString()).toBe("ciphertext");
+    expect(requesterReferral?.encryptionKeyRef).toBe("kms://integration/limited-key");
+    await expect(service.getReferralForExchange({ accountId: owner, exchangeId })).resolves.toBeNull();
+
     const providerSource = "limited-provider-source-" + suffix;
     await provisionSource(providerSource, "referral.attribution_verified");
     const evidence = await new PostgresEventStore(pg).ingest({
@@ -563,7 +571,11 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       finally { client.release(); }
     };
     await assertDenied("UPDATE referral_offers SET referral_url_ciphertext = $2 WHERE offer_id = $1::uuid", [offerId, Buffer.from("replacement")]);
-    await assertDenied("SELECT referral_url_ciphertext FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
+    await assertDenied("UPDATE referral_offers SET referral_code_ciphertext = $2 WHERE offer_id = $1::uuid", [offerId, Buffer.from("replacement")]);
+    await assertDenied("UPDATE referral_offers SET encryption_key_ref = 'attacker-key' WHERE offer_id = $1::uuid", [offerId]);
+    await assertDenied("UPDATE exchanges SET owner_account_id = $2 WHERE exchange_id = $1::uuid", [exchangeId, requester]);
+    await assertDenied("UPDATE exchanges SET requester_account_id = $2 WHERE exchange_id = $1::uuid", [exchangeId, owner]);
+    await assertDenied("UPDATE marketplace_command_idempotency SET request_fingerprint = decode(repeat('00', 32), 'hex') WHERE actor_account_id = $1::uuid", [owner]);
     await assertDenied("UPDATE evidence_source_registry SET active = false WHERE source_id = $1", [providerSource]);
     await assertDenied("UPDATE event_ledger SET payload_digest = 'tampered' WHERE event_id = $1::uuid", [evidence.event.eventId]);
     await assertDenied("DELETE FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
