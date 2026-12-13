@@ -335,3 +335,5 @@ body{background:#f7f8f6;color:#1e2932}
 .directory-detail-panel code{display:inline-block;margin:8px 8px 8px 0;padding:9px 12px;border:1px dashed rgba(102,255,163,.3);color:#8effb7}
 .directory-detail-panel>a{display:inline-block;margin:8px;color:#8effb7;font-weight:700}
 .directory-detail-close{position:absolute;right:12px;top:10px;border:0;background:none;color:#9ac8aa;font-size:22px;cursor:pointer}
+
+.directory-admin-subhead{margin:18px 0 4px;color:#7effad;font:700 11px ui-monospace,monospace;letter-spacing:.14em}
