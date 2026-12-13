@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   marketplaceGetSession, marketplaceSignIn, marketplaceSignUp, marketplaceSignOut,
   callMarketplaceListOffers, marketplaceListExchanges, marketplaceCreateOffer,
-  marketplaceOfferAction, marketplaceExchangeAction, callMarketplaceGetReferral,
+  marketplaceOfferAction, marketplaceExchangeAction, callMarketplaceGetReferral, marketplaceListMyOffers, marketplaceUpdateOffer,
   marketplaceVerifyEmail, callMarketplaceRequestExchange,
 } from "./auth.js";
 import "./style.css";
@@ -26,6 +26,8 @@ function App() {
   const [displayName, setDisplayName] = useState("");
   const [offers, setOffers] = useState([]);
   const [exchanges, setExchanges] = useState([]);
+  const [myOffers, setMyOffers] = useState([]);
+  const [editingOffer, setEditingOffer] = useState(null);
   const [activeTab, setActiveTab] = useState("discover");
   const [query, setQuery] = useState("");
   const [offerForm, setOfferForm] = useState({ title: "", description: "", rewardSummary: "", referralUrl: "", referralCode: "" });
@@ -53,6 +55,11 @@ function App() {
     if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać ofert.");
     setOffers(result.body?.data?.offers || []);
   }
+  async function refreshMyOffers() {
+    const result = await marketplaceListMyOffers();
+    if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać własnych ofert.");
+    setMyOffers(result.body?.data?.offers || []);
+  }
   async function refreshExchanges() {
     const result = await marketplaceListExchanges();
     if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać wymian.");
@@ -63,8 +70,8 @@ function App() {
     refreshOffers().catch(e => setError(e.message));
   }, []);
   useEffect(() => {
-    if (user) refreshExchanges().catch(e => setError(e.message));
-    else setExchanges([]);
+    if (user) { refreshExchanges().catch(e => setError(e.message)); refreshMyOffers().catch(e => setError(e.message)); }
+    else { setExchanges([]); setMyOffers([]); }
   }, [user]);
 
   const filteredOffers = useMemo(() => offers.filter(o =>
@@ -109,6 +116,19 @@ function App() {
     const result = await task(() => import("./auth.js").then(m => m.callMarketplaceRequestExchange(offerId)), "Wysłano prośbę o wymianę.");
     if (result?.ok) await refreshExchanges();
   }
+  async function saveOfferEdit(e) {
+    e.preventDefault();
+    if (!editingOffer) return;
+    const result = await task(() => marketplaceUpdateOffer(editingOffer.offerId, {
+      title: editingOffer.title, description: editingOffer.description,
+      rewardSummary: editingOffer.rewardSummary,
+    }), "Zmiany oferty zapisane.");
+    if (result?.ok) { setEditingOffer(null); await refreshMyOffers(); await refreshOffers(); }
+  }
+  async function manageOffer(offerId, action) {
+    const result = await task(() => marketplaceOfferAction(offerId, action), action === "pause" ? "Oferta została wstrzymana." : "Oferta została zamknięta.");
+    if (result?.ok) { await refreshMyOffers(); await refreshOffers(); }
+  }
   async function exchangeAction(exchangeId, action, label) {
     const result = await task(() => marketplaceExchangeAction(exchangeId, action), label);
     if (result?.ok) await refreshExchanges();
@@ -126,7 +146,7 @@ function App() {
       <a className="market-brand" href="#"><span className="market-mark">R</span><span><b>REFERRAL EXCHANGE</b><small>COMMUNITY MARKETPLACE</small></span></a>
       <nav className="market-nav">
         <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Odkrywaj</button>
-        {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>Dodaj ofertę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button></>}
+        {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>Dodaj ofertę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty <span className="nav-count">{myOffers.length}</span></button></>}
       </nav>
       <div className="market-account">{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <button onClick={() => setActiveTab("account")}>Zaloguj się</button>}</div>
     </header>
@@ -173,6 +193,25 @@ function App() {
           {createdOfferId && <div className="created-box"><b>Szkic utworzony</b><code>{createdOfferId}</code><button type="button" onClick={publishCreated} disabled={busy}>Opublikuj ofertę</button></div>}
           <small className="form-note">Obecnie dostępny jest testowy program demonstracyjny. Oferta powstaje jako szkic i wymaga osobnej publikacji.</small>
         </form>
+      </div>}
+
+      {activeTab === "my-offers" && <div className="market-section">
+        <div className="section-heading"><div><p className="market-kicker">PANEL SPRZEDAWCY</p><h2>Moje oferty</h2><p>Edytuj treść, wstrzymuj aktywne oferty lub zamykaj nieaktualne.</p></div><button className="outline-button" disabled={busy} onClick={() => task(refreshMyOffers, "Lista własnych ofert odświeżona.")}>↻ Odśwież</button></div>
+        {myOffers.length ? <div className="exchange-list">{myOffers.map(offer => <article className="exchange-card" key={offer.offerId}>
+          <div className="exchange-main"><div><span className="exchange-role">{offer.providerKey} · {offer.programName}</span><h3>{offer.title}</h3><p>{offer.rewardSummary || "Bez opisu korzyści"} · aktualizacja {moneylessDate(offer.updatedAt)}</p></div><span className={`exchange-status status-${offer.offerStatus}`}>{({draft:"Szkic",active:"Aktywna",paused:"Wstrzymana",closed:"Zamknięta"})[offer.offerStatus] || offer.offerStatus}</span></div>
+          <div className="exchange-actions">
+            <button className="outline-button" disabled={busy || offer.offerStatus === "closed"} onClick={() => setEditingOffer({ offerId: offer.offerId, title: offer.title, description: offer.description || "", rewardSummary: offer.rewardSummary || "" })}>Edytuj</button>
+            {offer.offerStatus === "active" && <button className="outline-button" disabled={busy} onClick={() => manageOffer(offer.offerId,"pause")}>Wstrzymaj</button>}
+            {["draft","paused"].includes(offer.offerStatus) && <button disabled={busy} onClick={() => task(() => marketplaceOfferAction(offer.offerId,"publish"),"Oferta została opublikowana.").then(r => r?.ok && refreshMyOffers())}>Opublikuj</button>}
+            {["draft","active","paused"].includes(offer.offerStatus) && <button className="danger-button" disabled={busy} onClick={() => manageOffer(offer.offerId,"close")}>Zamknij</button>}
+          </div>
+          {editingOffer?.offerId === offer.offerId && <form className="market-form" onSubmit={saveOfferEdit}>
+            <label>Tytuł<input required minLength="3" maxLength="120" value={editingOffer.title} onChange={e=>setEditingOffer({...editingOffer,title:e.target.value})}/></label>
+            <label>Opis<textarea maxLength="4000" rows="3" value={editingOffer.description} onChange={e=>setEditingOffer({...editingOffer,description:e.target.value})}/></label>
+            <label>Korzyść<input maxLength="500" value={editingOffer.rewardSummary} onChange={e=>setEditingOffer({...editingOffer,rewardSummary:e.target.value})}/></label>
+            <div className="exchange-actions"><button className="form-submit" disabled={busy}>Zapisz zmiany</button><button type="button" className="outline-button" onClick={()=>setEditingOffer(null)}>Anuluj</button></div>
+          </form>}
+        </article>)}</div> : <div className="empty-state"><span>＋</span><h3>Nie masz jeszcze ofert</h3><p>Utwórz pierwszą ofertę, aby pojawiła się w tym panelu.</p><button onClick={() => setActiveTab("create")}>Dodaj ofertę</button></div>}
       </div>}
 
       {activeTab === "activity" && <div className="market-section">
