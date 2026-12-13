@@ -11,4 +11,4 @@ const jsonPath = resolve(reportDir, `${runId}.sl5-scenario-evidence.json`);
 const markdown = await readFile(markdownPath, "utf8");
 const json = await readFile(jsonPath, "utf8");
 await writeFile(markdownPath, markdown.replaceAll("\\n", "\n"), "utf8");
-await writeFile(jsonPath, json.replace(/\\\\n$/, "\n"), "utf8");
+await writeFile(jsonPath, json.replace(/\\n$/, "\n"), "utf8");
