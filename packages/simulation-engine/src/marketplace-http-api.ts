@@ -609,7 +609,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         // credentials, SQL text, referral secrets, or raw database messages.
         console.error("marketplace_api_unhandled_error", {
           method: request.method,
-          path,
+          path: new URL(request.url).pathname,
           errorName: typeof dbError.name === "string" ? dbError.name : "Error",
           postgresCode: typeof dbError.code === "string" ? dbError.code : undefined,
           constraint: typeof dbError.constraint === "string" ? dbError.constraint : undefined,
