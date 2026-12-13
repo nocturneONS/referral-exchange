@@ -13,7 +13,8 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
   const [search, setSearch] = useState("");
   const [country, setCountry] = useState("");
   const [provider, setProvider] = useState("");
-  const [form, setForm] = useState({ providerId: "", marketVariantId: "", title: "", description: "", referralUrl: "", referralCode: "" });
+  const [category, setCategory] = useState("");
+  const [form, setForm] = useState({ providerId: "", marketVariantId: "", title: "", category: "Finanse", description: "", referralUrl: "", referralCode: "" });
   const [reporting, setReporting] = useState(null);
   const [report, setReport] = useState({ reason: "broken_link", details: "" });
   const [moderationNote, setModerationNote] = useState("");
@@ -26,7 +27,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
   const selectedProvider = providers.find(p => p.providerId === form.providerId);
   const variants = allVariants.filter(v => v.providerId === form.providerId);
   async function load() {
-    const r = await directoryListReferrals({ q: search, country, provider });
+    const r = await directoryListReferrals({ q: search, country, provider, category });
     if (!r.ok) throw new Error(r.body?.error || "Nie udało się pobrać katalogu.");
     setItems(r.body?.data?.referrals || []);
   }
@@ -40,7 +41,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
     if (!r.ok) throw new Error(r.body?.error || "Nie udało się pobrać kolejki moderacji.");
     setQueue(r.body?.data?.referrals || []);
   }
-  useEffect(() => { load().catch(e => setLocalError(e.message)); }, [search, country, provider]);
+  useEffect(() => { load().catch(e => setLocalError(e.message)); }, [search, country, provider, category]);
   useEffect(() => { if (user && view === "mine") loadMine().catch(e => setLocalError(e.message)); }, [user, view]);
   useEffect(() => { if (adminAccess && view === "moderation") loadQueue().catch(e => setLocalError(e.message)); }, [adminAccess, view]);
 
@@ -48,7 +49,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
     e.preventDefault();
     const result = await runTask(() => directoryCreateReferral({
       providerId: form.providerId, marketVariantId: form.marketVariantId,
-      title: form.title, description: form.description, referralUrl: form.referralUrl, referralCode: form.referralCode,
+      title: form.title, category: form.category, description: form.description, referralUrl: form.referralUrl, referralCode: form.referralCode,
     }), "Referral wysłany do moderacji. Po zatwierdzeniu pojawi się publicznie.");
     if (result?.ok) {
       setForm({ providerId: "", marketVariantId: "", title: "", description: "", referralUrl: "", referralCode: "" });
@@ -85,14 +86,15 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
       <div className="directory-filters">
         <label><span>SEARCH QUERY</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Szukaj marki, programu lub kategorii…"/></label>
         <label><span>COUNTRY NODE</span><select value={country} onChange={e=>setCountry(e.target.value)}><option value="">Wszystkie kraje</option>{[...new Set(allVariants.map(v=>v.countryCode))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
+        <label><span>CATEGORY</span><select value={category} onChange={e=>setCategory(e.target.value)}><option value="">Wszystkie kategorie</option>{["Finanse","E-commerce","Telekomunikacja","SaaS","Podróże","Gaming","Inne"].map(c=><option key={c}>{c}</option>)}</select></label>
         <label><span>PROVIDER</span><select value={provider} onChange={e=>setProvider(e.target.value)}><option value="">Wszyscy dostawcy</option>{providers.map(p=><option key={p.providerKey} value={p.providerKey}>{p.providerName}</option>)}</select></label>
       </div>
       {items.length ? <div className="directory-grid">{items.map(item=><article className="directory-card" key={item.referralId}>
         <div className="directory-card-top"><span className="directory-node">{item.countryCode} // {item.currency}</span><span className="directory-verified">● VERIFIED</span></div>
-        <small>{item.providerName} · {item.locale}</small><h3>{item.title}</h3><p>{item.description || "Brak dodatkowego opisu."}</p>
+        <small>{item.providerName} · {item.category} · {item.locale}</small><h3>{item.title}</h3><p>{item.description || "Brak dodatkowego opisu."}</p>
         {item.referralCode && <div className="directory-code"><span>REFERRAL CODE</span><code>{item.referralCode}</code></div>}
         <div className="directory-card-bottom"><span>◉ {item.viewsCount || 0} views</span>{item.referralUrl && <a href={item.referralUrl} target="_blank" rel="noreferrer">Otwórz referral ↗</a>}</div>
-        <button className="directory-report" onClick={()=>setReporting(item.referralId)}>Zgłoś nieaktualny link</button>
+        {user ? <button className="directory-report" onClick={()=>setReporting(item.referralId)}>Zgłoś nieaktualny link</button> : <small className="directory-report">Zaloguj się, aby zgłosić wpis</small>}
       </article>)}</div> : <div className="directory-empty"><b>NO MATCHING NODES</b><span>Brak opublikowanych referralów dla tych filtrów.</span></div>}
       {reporting && <form className="directory-report-form" onSubmit={sendReport}><b>ZGŁOŚ WPIS</b><select value={report.reason} onChange={e=>setReport({...report,reason:e.target.value})}><option value="broken_link">Link nie działa</option><option value="expired">Program wygasł</option><option value="misleading">Nieprawidłowe informacje</option><option value="abuse">Nadużycie</option><option value="other">Inne</option></select><textarea value={report.details} onChange={e=>setReport({...report,details:e.target.value})} maxLength="1000" placeholder="Dodatkowe informacje…"/><button disabled={busy}>Wyślij zgłoszenie</button><button type="button" className="quiet" onClick={()=>setReporting(null)}>Anuluj</button></form>}
     </>}
@@ -101,6 +103,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
       <form className="directory-form" onSubmit={submit}>
         <label>Dostawca<select required value={form.providerId} onChange={e=>setForm({...form,providerId:e.target.value,marketVariantId:""})}><option value="">Wybierz markę</option>{providers.map(p=><option key={p.providerId} value={p.providerId}>{p.providerName}</option>)}</select></label>
         <label>Wariant rynku<select required value={form.marketVariantId} onChange={e=>setForm({...form,marketVariantId:e.target.value})}><option value="">Wybierz kraj / program</option>{variants.map(v=><option key={v.variantId} value={v.variantId}>{v.programName} · {v.countryCode} · {v.currency}</option>)}</select></label>
+        <label>Kategoria<select value={form.category} onChange={e=>setForm({...form,category:e.target.value})}>{["Finanse","E-commerce","Telekomunikacja","SaaS","Podróże","Gaming","Inne"].map(c=><option key={c}>{c}</option>)}</select></label>
         <label>Tytuł<input required minLength="3" maxLength="140" value={form.title} onChange={e=>setForm({...form,title:e.target.value})} placeholder="Np. Bonus za rejestrację"/></label>
         <label>Opis<textarea rows="3" maxLength="2000" value={form.description} onChange={e=>setForm({...form,description:e.target.value})}/></label>
         <label>Link polecający<input type="url" value={form.referralUrl} onChange={e=>setForm({...form,referralUrl:e.target.value})} placeholder="https://…"/></label>
