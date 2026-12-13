@@ -261,3 +261,67 @@ body{background:#f7f8f6;color:#1e2932}
 @media(max-width:850px){.market-header{margin-left:-12px;margin-right:-12px;padding:12px}.market-nav{scrollbar-width:thin}}
 @media(max-width:620px){.market-shell{width:calc(100% - 26px)}.market-header{border-radius:0 0 12px 12px}.market-hero{border-radius:15px}.market-account>span:not(.account-dot){display:none}.market-nav button{background:#fff;border:1px solid #e3eae4}.market-nav button.nav-active{border-color:#c5ddcd}}
 @media(prefers-reduced-motion:reduce){.offer-card,.exchange-card{transition:none}.offer-card:hover,.exchange-card:hover{transform:none}}
+
+
+/* Matrix public referral directory */
+.directory-shell{position:relative;overflow:hidden;padding:clamp(22px,4vw,48px);border:1px solid rgba(75,255,158,.22);border-radius:18px;background:radial-gradient(ellipse at 85% 0%,rgba(0,255,128,.10),transparent 38%),linear-gradient(145deg,#07120f,#091a17 55%,#07100e);color:#e4fff0;box-shadow:0 24px 80px rgba(0,0,0,.24)}
+.directory-shell:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(rgba(74,255,158,.18) 1px,transparent 1px),linear-gradient(90deg,rgba(74,255,158,.18) 1px,transparent 1px);background-size:36px 36px;mask-image:linear-gradient(to bottom,black,transparent 75%)}
+.directory-shell>*{position:relative;z-index:1}
+.directory-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;margin-bottom:28px}
+.directory-heading h2{font-size:clamp(30px,4vw,48px);letter-spacing:-.045em;margin:8px 0 10px;color:#effff5}
+.directory-heading h2 em{font-style:normal;color:#62ffad;text-shadow:0 0 24px rgba(65,255,154,.25)}
+.directory-heading p:not(.matrix-kicker){max-width:680px;color:#a6c8b6;line-height:1.65}
+.matrix-kicker{font:700 10px/1.4 ui-monospace,SFMono-Regular,monospace;letter-spacing:.18em;color:#69ffa9}
+.directory-live{white-space:nowrap;border:1px solid rgba(89,255,162,.3);border-radius:999px;padding:9px 13px;color:#8effb9;font:700 10px ui-monospace,monospace;letter-spacing:.1em}
+.directory-live span{display:inline-block;width:7px;height:7px;margin-right:8px;border-radius:50%;background:#65ff9d;box-shadow:0 0 12px #65ff9d}
+.directory-tabs{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid rgba(99,255,165,.18);padding-bottom:14px;margin-bottom:22px}
+.directory-tabs button{border:1px solid rgba(99,255,165,.2);background:rgba(1,15,10,.65);color:#a7cbb7;border-radius:8px;padding:10px 14px;font:600 12px ui-monospace,monospace}
+.directory-tabs button.selected{border-color:#5cff9e;background:rgba(47,255,134,.12);color:#a4ffc5;box-shadow:inset 0 0 18px rgba(54,255,143,.07),0 0 18px rgba(54,255,143,.08)}
+.directory-tabs button span{margin-left:7px;color:#6effa9}
+.directory-filters{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:20px 0 24px}
+.directory-filters label,.directory-form label{display:grid;gap:7px;color:#8ebba2;font:700 10px ui-monospace,monospace;letter-spacing:.1em}
+.directory-filters input,.directory-filters select,.directory-form input,.directory-form select,.directory-form textarea,.directory-report-form select,.directory-report-form textarea,.directory-note-field textarea{width:100%;border:1px solid rgba(96,255,166,.2);border-radius:8px;background:#06110d;color:#e5fff0;padding:12px 13px;outline:none;font:14px inherit;letter-spacing:normal}
+.directory-filters input:focus,.directory-filters select:focus,.directory-form input:focus,.directory-form select:focus,.directory-form textarea:focus{border-color:#5effa1;box-shadow:0 0 0 3px rgba(94,255,161,.08)}
+.directory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.directory-card{min-width:0;padding:18px;border:1px solid rgba(92,255,161,.18);border-radius:12px;background:linear-gradient(155deg,rgba(11,35,25,.96),rgba(4,17,12,.98));transition:transform .2s,border-color .2s,box-shadow .2s}
+.directory-card:hover{transform:translateY(-3px);border-color:rgba(92,255,161,.55);box-shadow:0 12px 32px rgba(0,0,0,.22),0 0 22px rgba(65,255,143,.07)}
+.directory-card-top,.directory-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.directory-node,.directory-verified{font:700 9px ui-monospace,monospace;letter-spacing:.1em;color:#7cebac}
+.directory-verified{color:#61ff9b}
+.directory-card>small{display:block;margin-top:18px;color:#8ba998;font:11px ui-monospace,monospace}
+.directory-card h3{margin:8px 0;color:#eafff1;font-size:19px}
+.directory-card>p{min-height:42px;color:#9ebbaa;font-size:13px;line-height:1.55}
+.directory-code{display:grid;gap:6px;margin:15px 0;padding:11px;border:1px dashed rgba(102,255,163,.3);border-radius:8px;background:rgba(0,0,0,.22)}
+.directory-code span{color:#7aa98d;font:9px ui-monospace,monospace;letter-spacing:.12em}
+.directory-code code{color:#8effb7;overflow-wrap:anywhere}
+.directory-card-bottom{padding-top:12px;border-top:1px solid rgba(92,255,161,.13);color:#7fa891;font:10px ui-monospace,monospace}
+.directory-card-bottom a{color:#8effb7;text-decoration:none;font-weight:700}
+.directory-report{display:block;margin:14px 0 0 auto;padding:0;border:0;background:none;color:#719782;font-size:10px;cursor:pointer}
+.directory-empty{display:grid;justify-items:center;gap:9px;padding:48px 20px;border:1px dashed rgba(92,255,161,.25);border-radius:12px;color:#8eb39d;text-align:center}
+.directory-empty b{font:700 12px ui-monospace,monospace;letter-spacing:.16em;color:#7bffa9}
+.directory-empty button{margin-top:8px}
+.directory-add-layout{display:grid;grid-template-columns:minmax(220px,.8fr) minmax(300px,1.2fr);gap:30px;align-items:start}
+.directory-info{padding:24px;border:1px solid rgba(92,255,161,.2);border-radius:12px;background:rgba(2,17,11,.55)}
+.directory-info>b{color:#7cffad;font:700 10px ui-monospace,monospace;letter-spacing:.12em}
+.directory-info h3{font-size:26px;margin:14px 0}
+.directory-info p{color:#a1c2ae;line-height:1.6}
+.directory-info>div{padding:12px 0;border-top:1px solid rgba(92,255,161,.14);color:#82b497;font:11px ui-monospace,monospace}
+.directory-form{display:grid;gap:14px;padding:22px;border:1px solid rgba(92,255,161,.2);border-radius:12px;background:rgba(1,13,9,.7)}
+.directory-form button,.directory-report-form button,.directory-actions button,.directory-empty button{border:1px solid #58ff9b;border-radius:8px;background:rgba(60,255,140,.13);color:#a3ffc5;padding:11px 15px;font-weight:700;cursor:pointer}
+.directory-form button:disabled,.directory-actions button:disabled{opacity:.5;cursor:not-allowed}
+.directory-own-list{display:grid;gap:10px}
+.directory-own-list>article{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:17px;border:1px solid rgba(92,255,161,.18);border-radius:10px;background:rgba(2,17,11,.7)}
+.directory-own-list h3{margin:6px 0;color:#eafff1}
+.directory-own-list p,.directory-own-list small{color:#91b39e}
+.directory-status{padding:7px 9px;border-radius:6px;border:1px solid rgba(92,255,161,.25);color:#83f5a9;font:10px ui-monospace,monospace;white-space:nowrap}
+.directory-status.state-pending_review{color:#f5d58b;border-color:rgba(245,213,139,.3)}
+.directory-status.state-rejected{color:#ff9d9d;border-color:rgba(255,157,157,.3)}
+.directory-actions{display:flex;gap:8px;grid-column:1/-1}
+.directory-actions .reject{border-color:rgba(255,120,120,.5);color:#ffaaaa;background:rgba(255,80,80,.08)}
+.directory-note{color:#f1d18b!important;font-size:12px}
+.directory-note-field{display:grid;gap:8px;color:#8ebba2;font:700 10px ui-monospace,monospace}
+.directory-report-form{display:grid;gap:10px;max-width:480px;margin:18px 0 0 auto;padding:16px;border:1px solid rgba(92,255,161,.25);border-radius:10px;background:#06130d}
+.directory-report-form>b{color:#83ffad;font:700 11px ui-monospace,monospace;letter-spacing:.12em}
+.directory-report-form .quiet{border:0;background:none;color:#91b39e}
+.directory-error{padding:12px;border:1px solid rgba(255,120,120,.35);color:#ffaaaa;border-radius:8px}
+@media(max-width:760px){.directory-heading{display:block}.directory-live{display:inline-block;margin-top:12px}.directory-filters{grid-template-columns:1fr}.directory-add-layout{grid-template-columns:1fr}.directory-own-list>article{grid-template-columns:1fr}.directory-actions{grid-column:auto}}
