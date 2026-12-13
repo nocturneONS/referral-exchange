@@ -14,5 +14,10 @@ FROM public.evidence_source_registry
 WHERE source_type = 'platform' AND active = true
 ON CONFLICT DO NOTHING;
 
-GRANT UPDATE (owner_completion_confirmed_at, requester_completion_confirmed_at)
-  ON TABLE public.exchanges TO referral_exchange_marketplace_runtime;
+DO $
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'referral_exchange_marketplace_runtime') THEN
+    EXECUTE 'GRANT UPDATE (owner_completion_confirmed_at, requester_completion_confirmed_at) ON TABLE public.exchanges TO referral_exchange_marketplace_runtime';
+  END IF;
+END;
+$;
