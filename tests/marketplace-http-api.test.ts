@@ -354,7 +354,7 @@ describe("marketplace HTTP command API", () => {
       encryptionKeyRef: "kms://test/key-v1",
     };
     const controlCharacter = await handler(request("/v1/offers", {
-      ...base, title: "Valid title\\u0000<script>",
+      ...base, title: "Valid title\u0000<script>",
     }, { "idempotency-key": "control-test-0001" }));
     expect(controlCharacter.status).toBe(400);
     expect(service.createOffer).not.toHaveBeenCalled();
