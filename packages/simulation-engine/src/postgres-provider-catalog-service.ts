@@ -120,7 +120,7 @@ export class PostgresProviderCatalogService {
         countryCode: market.countryCode.toUpperCase(),
         currency: market.currency.toUpperCase(),
       }));
-      if (!normalizedMarkets.length || normalizedMarkets.length > 30) throw new Error("At least one and at most 30 market variants are required");
+      if (!normalizedMarkets.length || normalizedMarkets.length > 20) throw new Error("At least one and at most 20 market variants are required");
       if (new Set(normalizedMarkets.map(m => m.countryCode + ":" + m.locale)).size !== normalizedMarkets.length) {
         throw new Error("Duplicate country and locale variants are not allowed");
       }
@@ -143,13 +143,13 @@ export class PostgresProviderCatalogService {
       if (Number(count.rows[0]?.count ?? 0) >= 2) throw new Error("Proposal limit reached. You may submit at most 2 provider proposals in 30 days.");
       const duplicate = await client.query(
         `SELECT 1 FROM referral_providers
-         WHERE lower(regexp_replace(official_website, '^https?://(www\\.)?', '')) = $1
+         WHERE lower(regexp_replace(regexp_replace(split_part(regexp_replace(official_website, '^https?://', ''), '/', 1), '^www\\.', ''), ':[0-9]+$', '')) = $1
          UNION ALL
          SELECT 1 FROM provider_proposals
-         WHERE lower(regexp_replace(official_website, '^https?://(www\\.)?', '')) = $1
+         WHERE lower(regexp_replace(regexp_replace(split_part(regexp_replace(official_website, '^https?://', ''), '/', 1), '^www\\.', ''), ':[0-9]+$', '')) = $1
            AND status IN ('pending_review', 'needs_changes', 'approved')
          LIMIT 1`,
-        [host.replace(/^www\./, "")],
+        [host.replace(/^www\\./, "")],
       );
       if (duplicate.rows.length) throw new Error("This provider domain is already listed or has a proposal under review");
       const result = await client.query<{ proposal_id: string }>(
@@ -270,6 +270,15 @@ export class PostgresProviderCatalogService {
         }
         resultingProviderId = providerId;
         const programKey = slug(proposal.proposed_program_name);
+        const existingProgram = await client.query<{ program_id: string }>(
+          `SELECT program_id FROM referral_programs
+           WHERE provider_id = $1::uuid AND program_key = $2
+           FOR UPDATE`,
+          [providerId, programKey],
+        );
+        if (existingProgram.rows[0]) {
+          throw new Error("This provider already has a program with the proposed name; review the existing program before approving");
+        }
         const program = await client.query<{ program_id: string }>(
           `INSERT INTO referral_programs (provider_id, provider_key, program_key, program_name, program_status)
            SELECT $1::uuid, p.provider_key, $2, $3, 'active'
