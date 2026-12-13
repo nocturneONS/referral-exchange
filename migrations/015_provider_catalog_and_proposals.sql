@@ -104,7 +104,7 @@ CREATE TABLE IF NOT EXISTS provider_proposal_audit_log (
 CREATE INDEX IF NOT EXISTS provider_proposal_audit_recent_idx
   ON provider_proposal_audit_log (proposal_id, created_at DESC);
 
-GRANT SELECT ON TABLE public.referral_providers TO referral_exchange_marketplace_runtime;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.referral_providers TO referral_exchange_marketplace_runtime;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.program_market_variants TO referral_exchange_marketplace_runtime;
 GRANT SELECT, INSERT, UPDATE ON TABLE public.provider_proposals TO referral_exchange_marketplace_runtime;
 GRANT SELECT, INSERT ON TABLE public.provider_proposal_audit_log TO referral_exchange_marketplace_runtime;
