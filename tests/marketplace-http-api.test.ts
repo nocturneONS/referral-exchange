@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { createMarketplaceApiHandler } from "../packages/simulation-engine/src/marketplace-http-api.js";
 import type { PostgresMarketplaceService } from "../packages/simulation-engine/src/postgres-marketplace-service.js";
+import type { PostgresProviderCatalogService } from "../packages/simulation-engine/src/postgres-provider-catalog-service.js";
 
 const accountId = "11111111-1111-4111-8111-111111111111";
 const offerId = "22222222-2222-4222-8222-222222222222";
@@ -493,5 +494,87 @@ describe("marketplace HTTP command API", () => {
       reviewStatus: "false_positive", note: "Shared household connection",
     });
   });
+
+
+  it("submits provider proposals only for the verified account and enforces the 20-market API limit", async () => {
+    const { service, authenticator } = setup();
+    const providerCatalog = {
+      submitProposal: vi.fn().mockResolvedValue("proposal-123"),
+      listMyProposals: vi.fn().mockResolvedValue([]), listCatalog: vi.fn().mockResolvedValue([]),
+      listAdminProposals: vi.fn().mockResolvedValue([]),
+      decideProposal: vi.fn().mockResolvedValue({ proposalId: "proposal-123" }),
+    };
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      providerCatalog: providerCatalog as unknown as PostgresProviderCatalogService, authenticator,
+    });
+    const body = {
+      providerName: "Example Provider", providerCategory: "Finance",
+      officialWebsite: "https://example.com", programName: "Invite friends",
+      countryMarkets: [{ countryCode: "PL", locale: "pl-PL", currency: "PLN",
+        rewardType: "cash", rewardValue: "50 PLN", rewardDescription: "Bonus after verification" }],
+      companyDescription: "Example company description",
+      referralMechanics: "Invite a new customer using a referral link.",
+      eligibilityAndConditions: "New customers only.",
+      termsUrl: "https://example.com/terms", evidenceUrls: ["https://example.com/help/referrals"],
+    };
+    const unauthorized = await handler(new Request("https://marketplace.test/v1/me/provider-proposals", {
+      method: "POST", headers: { "content-type": "application/json", "idempotency-key": "proposal-test-0001" },
+      body: JSON.stringify(body),
+    }));
+    expect(unauthorized.status).toBe(401);
+    expect(providerCatalog.submitProposal).not.toHaveBeenCalled();
+    const submitted = await handler(request("/v1/me/provider-proposals", body, { "idempotency-key": "proposal-test-0002" }));
+    expect(submitted.status).toBe(201);
+    expect(await submitted.json()).toEqual({ data: { proposalId: "proposal-123", status: "pending_review" } });
+    expect(providerCatalog.submitProposal).toHaveBeenCalledWith(expect.objectContaining({
+      accountId, providerName: "Example Provider", programName: "Invite friends", countryMarkets: body.countryMarkets,
+    }));
+    const tooManyMarkets = await handler(request("/v1/me/provider-proposals", {
+      ...body, countryMarkets: Array.from({ length: 21 }, (_, index) => ({
+        ...body.countryMarkets[0], countryCode: "A" + String(index).padStart(1, "0"), locale: "x-" + index,
+      })),
+    }, { "idempotency-key": "proposal-test-0003" }));
+    expect(tooManyMarkets.status).toBe(400);
+    expect(providerCatalog.submitProposal).toHaveBeenCalledOnce();
+  });
+
+  it("keeps proposal history private and protects admin proposal routes with a server-side role check", async () => {
+    const { service, authenticator } = setup();
+    const providerCatalog = {
+      submitProposal: vi.fn().mockResolvedValue("proposal-123"),
+      listMyProposals: vi.fn().mockResolvedValue([{ proposalId: "mine" }]), listCatalog: vi.fn().mockResolvedValue([]),
+      listAdminProposals: vi.fn().mockResolvedValue([{ proposalId: "pending" }]),
+      decideProposal: vi.fn().mockResolvedValue({ proposalId: "pending" }),
+    };
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      providerCatalog: providerCatalog as unknown as PostgresProviderCatalogService, authenticator,
+    });
+    const mine = await handler(new Request("https://marketplace.test/v1/me/provider-proposals", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(mine.status).toBe(200);
+    expect(providerCatalog.listMyProposals).toHaveBeenCalledWith(accountId);
+    const deniedList = await handler(new Request("https://marketplace.test/v1/admin/provider-proposals", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(deniedList.status).toBe(403);
+    expect(providerCatalog.listAdminProposals).not.toHaveBeenCalled();
+    service.isMarketplaceAdmin.mockResolvedValue(true);
+    const adminList = await handler(new Request("https://marketplace.test/v1/admin/provider-proposals", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(adminList.status).toBe(200);
+    expect(providerCatalog.listAdminProposals).toHaveBeenCalledOnce();
+    const decision = await handler(request("/v1/admin/provider-proposals/22222222-2222-4222-8222-222222222222/decision", {
+      decision: "approve", note: "Looks good",
+    }));
+    expect(decision.status).toBe(200);
+    expect(providerCatalog.decideProposal).toHaveBeenCalledWith(expect.objectContaining({
+      actorAccountId: accountId, proposalId: "22222222-2222-4222-8222-222222222222", decision: "approve",
+    }));
+  });
+
 
 });
