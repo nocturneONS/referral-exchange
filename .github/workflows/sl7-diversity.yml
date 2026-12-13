@@ -58,6 +58,10 @@ jobs:
         with:
           node-version: 24
       - run: npm install
+      - name: Capture dependency security audit
+        run: |
+          mkdir -p reports
+          npm audit --json > reports/npm-audit.json || true
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
@@ -84,5 +88,6 @@ jobs:
           path: |
             reports/${{ inputs.run_id || format('sl7-push-{0}', github.sha) }}.sl7-diverse-scenarios.json
             reports/${{ inputs.run_id || format('sl7-push-{0}', github.sha) }}.sl7-diverse-scenarios.md
+            reports/npm-audit.json
           if-no-files-found: error
           retention-days: 30
