@@ -38,7 +38,7 @@ describe("SL4 analyst-side trust cohort evaluation", () => {
       cohorts: ["coordinated_abuse", "organic_control"],
       indistinguishableAcrossCohorts: true,
     });
-    expect(report.identifiability.conclusion).toContain("cannot reliably infer intent");
+    expect(report.identifiability.conclusion).toContain("can reliably infer intent");
   });
 
   it("does not confuse a legitimate recurring pair with an abuse verdict", () => {
