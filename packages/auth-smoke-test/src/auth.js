@@ -376,3 +376,10 @@ export async function directoryAdminDecision(referralId, decision, note = "") {
 export async function directoryGetReferral(referralId) {
   return marketplaceRequest(`/v1/directory/referrals/${encodeURIComponent(referralId)}`, { authenticated: false });
 }
+
+export async function directoryAdminReports() {
+  return marketplaceRequest("/v1/admin/directory/reports");
+}
+export async function directoryAdminResolveReport(reportId, status) {
+  return marketplaceRequest(`/v1/admin/directory/reports/${encodeURIComponent(reportId)}`, { method: "PATCH", body: { status } });
+}
