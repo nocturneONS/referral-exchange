@@ -17,6 +17,7 @@ This is an incremental security review of the Marketplace API, public referral d
 - Referral URLs accepted for storage must be credential-free HTTPS URLs. Browser rendering validates persisted referral destinations again and only creates external links for explicit HTTP(S) URLs, with `noopener noreferrer`.
 - React renders user-provided text as text nodes; no `dangerouslySetInnerHTML` is used for referral content.
 - API Worker responses include `nosniff`, frame denial, restrictive API-only CSP, referrer and permissions policies, and HSTS without `includeSubDomains` on the shared `workers.dev` parent domain.
+- The GitHub Pages beta frontend now has a restrictive CSP meta policy: self-hosted scripts, explicit Neon Auth and Worker API connect origins, bounded font/style sources, no objects or frames, plus a strict referrer policy. Because GitHub Pages does not provide configurable response headers here, `frame-ancestors`/`X-Frame-Options` still needs a header-capable edge layer.
 - CORS permits only the configured GitHub Pages origin and a narrow set of methods and headers. Bearer verification and server-side authorization remain the security boundary; CORS is not authentication.
 - Neon Managed Better Auth JWT verification checks the EdDSA signature, configured issuer, subject, issued-at and expiry claims, and the 15-minute token age. It does not require an `aud` claim: Neon's official Worker-authentication example validates the Managed Better Auth issuer without imposing an audience claim. A regression test covers tokens without `aud`.
 - Automatic test-Worker deployment on ordinary pushes has been disabled. Deployment now requires an explicit `workflow_dispatch`.
@@ -36,7 +37,7 @@ This is an incremental security review of the Marketplace API, public referral d
 1. Configure and verify Cloudflare edge rate limits for public search/detail reads, authentication/account provisioning, referral submission, reports and sensitive exchange commands. Do not substitute isolate-local in-memory counters for a shared atomic limiter.
 2. Complete a route-by-route authorization/IDOR audit, including real PostgreSQL integration tests for owner/requester isolation and administrator role grants.
 3. Review authentication provider throttling, OTP/password policy, session revocation and account-enumeration behavior. The API currently uses Bearer tokens; revisit CSRF controls if cookie-authenticated mutations are introduced.
-4. Add a deliberate CSP to the static frontend deployment after checking its required scripts, styles, fonts and API connections. The Worker CSP protects API responses, not GitHub Pages HTML.
+4. Validate the frontend CSP in a real browser across login, OAuth redirects, forms, and external provider assets; add header-level anti-framing protection if the beta is moved behind a header-capable CDN.
 5. Commit and review a reproducible dependency lockfile; add dependency and secret scanning.
 6. Review public-link phishing/redirect handling and define abuse-reporting and moderation SLAs.
 7. Run a controlled security test against an isolated test environment only. Do not send destructive payloads to beta user data.
