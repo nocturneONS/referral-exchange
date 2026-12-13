@@ -109,7 +109,12 @@ export async function callMarketplaceEncryptReferral({ referralUrl, referralCode
     let body;
     try { body = await response.json(); } catch { body = null; }
     if (!response.ok) {
-      return { status: response.status, ok: false, error: "Worker odrzucił żądanie szyfrowania." };
+      return {
+        status: response.status,
+        ok: false,
+        body: encryptedBody,
+        error: encryptedBody?.error || `Worker odrzucił żądanie szyfrowania (HTTP ${response.status}).`,
+      };
     }
     const data = body?.data ?? {};
     const urlCiphertext = typeof data.referralUrlCiphertext === "string" ? data.referralUrlCiphertext : "";
