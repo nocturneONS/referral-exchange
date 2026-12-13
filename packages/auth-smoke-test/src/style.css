@@ -98,3 +98,13 @@ body{background:var(--mx-bg);color:var(--mx-text)}
 .abuse-audit-row b{font-weight:600;color:#c8d6dc}
 @media(max-width:850px){.abuse-admin-grid{grid-template-columns:1fr}.abuse-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.abuse-stats{grid-template-columns:1fr 1fr}.abuse-filters{grid-template-columns:1fr}.abuse-threshold-grid{grid-template-columns:1fr}.abuse-audit-row{grid-template-columns:1fr 1fr}.abuse-audit-row small{grid-column:1/-1}}
+
+
+/* Provider directory */
+.provider-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.provider-card{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:12px;align-items:center;padding:17px;border:1px solid var(--mx-line);border-radius:12px;background:linear-gradient(145deg,#17212b,#121a22)}
+.provider-card-mark{display:grid;place-items:center;width:46px;height:46px;border:1px solid #547767;border-radius:12px;background:#1b332a;color:var(--mx-green);font:800 19px Manrope}
+.provider-card-info{min-width:0}.provider-card-info h3{margin:8px 0 3px;font:650 16px Manrope}.provider-card-info p{margin:0;color:var(--mx-muted);font:10px "DM Mono";overflow-wrap:anywhere}
+.provider-card-meta{display:grid;justify-items:end;gap:2px}.provider-card-meta b{font:700 19px Manrope;color:#d9eee1}.provider-card-meta span{font-size:9px;color:var(--mx-muted)}
+.provider-card>.outline-button{grid-column:1/-1;justify-self:start}
+@media(max-width:620px){.provider-grid{grid-template-columns:1fr}.provider-card{grid-template-columns:42px minmax(0,1fr) auto}.provider-card-mark{width:40px;height:40px}}
