@@ -312,39 +312,48 @@ if (args.has("sl6-robustness")) {
 } else if (args.has("short-term")) {
   const report = runShortTermFarmingSimulation({
     runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
-    totalUsers: numberArg("users", 100), foundingUsers: numberArg("founding", 10),
-    exchangeCount: numberArg("exchanges", 120), asOf,
+    totalUsers: numberArg("users", 100), foundingUsers: numberArg("founding", 12), asOf,
   });
   await writeFile(resolve(outputDir, `${runId}.short-term.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.short-term.md`), exportShortTermMarkdown(report), "utf8");
-  process.stdout.write(JSON.stringify({ runId, scenarios: report.scenarios.map(s => ({ name: s.name, completed: s.completedExchangeCount, avgPayout: s.averagePayout })) }, null, 2) + "\n");
+  process.stdout.write(JSON.stringify({ runId: report.runId, rows: report.rows.length, seeds: report.seeds }, null, 2) + "\n");
 } else if (args.has("long-term")) {
   const report = runLongTermSimulation({
     runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
-    totalUsers: numberArg("users", 200), foundingUsers: numberArg("founding", 10), asOf,
+    horizonsDays: (args.get("horizons") ?? "90,180,365").split(",").map(Number),
+    totalUsers: numberArg("users", 240), foundingUsers: numberArg("founding", 12),
+    exchangesPerAttack: numberArg("exchanges", 240), asOf,
   });
   await writeFile(resolve(outputDir, `${runId}.long-term.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
   await writeFile(resolve(outputDir, `${runId}.long-term.md`), exportLongTermMarkdown(report), "utf8");
-  process.stdout.write(JSON.stringify({ runId, scenarios: report.scenarios.map(s => ({ name: s.name, completed: s.completedExchangeCount, avgPayout: s.averagePayout })) }, null, 2) + "\n");
-} else if (args.has("parameter-search")) {
+  process.stdout.write(JSON.stringify({ runId: report.runId, rows: report.rows.length, horizons: report.horizonsDays }, null, 2) + "\n");
+} else if (args.has("red-team")) {
   const report = runParameterSearch({
-    runId, totalUsers: numberArg("users", 120), foundingUsers: numberArg("founding", 10),
-    exchangeCount: numberArg("exchanges", 100), seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
+    runId, seeds: (args.get("seeds") ?? "20261209,20261210,20261211").split(",").map(Number),
+    totalUsers: numberArg("users", 240), foundingUsers: numberArg("founding", 12),
+    exchangesToGenerate: numberArg("exchanges", 240), asOf,
   });
-  await writeFile(resolve(outputDir, `${runId}.parameter-search.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
-  await writeFile(resolve(outputDir, `${runId}.parameter-search.md`), exportParameterSearchMarkdown(report), "utf8");
-  process.stdout.write(JSON.stringify({ runId, rows: report.rows.length, recommended: report.recommended }, null, 2) + "\n");
+  await writeFile(resolve(outputDir, `${runId}.red-team.json`), JSON.stringify(report, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.red-team.md`), exportParameterSearchMarkdown(report), "utf8");
+  process.stdout.write(JSON.stringify({ runId: report.runId, policies: [...new Set(report.rows.map(row => row.policyId))], scenarios: report.scenarios, rows: report.rows.length }, null, 2) + "\n");
 } else if (args.has("matrix")) {
-  const matrix = runExperimentMatrix({ runId });
-  await writeFile(resolve(outputDir, `${runId}.matrix.json`), JSON.stringify(matrix, null, 2) + "\n", "utf8");
-  await writeFile(resolve(outputDir, `${runId}.matrix.md`), exportMatrixMarkdown(matrix), "utf8");
-  process.stdout.write(JSON.stringify({ runId, scenarios: matrix.scenarios.length }, null, 2) + "\n");
+  const matrix = runExperimentMatrix({
+    runId, seed, totalUsers: numberArg("users", 500), foundingUsers: numberArg("founding", 25),
+    exchangesToGenerate: numberArg("exchanges", 1200), asOf,
+  });
+  await writeFile(resolve(outputDir, `${runId}.json`), JSON.stringify(matrix, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.md`), exportMatrixMarkdown(matrix), "utf8");
+  process.stdout.write(`${JSON.stringify({ matrixId: matrix.matrixId, scenarios: matrix.rows.length, rows: matrix.rows.map(r => ({ scenario: r.scenario, users: r.summary.users, exchanges: r.summary.exchanges, components: r.network.connectedComponents, largestComponentShare: r.network.largestComponentShare, clustering: r.network.averageLocalClustering, repeatedExchangeShare: r.network.repeatedExchangeShare, topAccountExchangeShare: r.network.topAccountExchangeShare })) }, null, 2)}\n`);
 } else {
-  const results = runSimulation({ seed, runId, totalUsers: numberArg("users", 100), foundingUsers: numberArg("founding", 10), exchangeCount: numberArg("exchanges", 120), scenario: args.get("scenario") as AttackScenarioType | undefined });
-  const features = extractBehaviorFeatures(results);
-  const json = exportJson(results, features);
-  const markdown = exportMarkdown(results, features);
-  await writeFile(resolve(outputDir, `${runId}.json`), json, "utf8");
-  await writeFile(resolve(outputDir, `${runId}.md`), markdown, "utf8");
-  process.stdout.write(JSON.stringify({ runId, summary: results.summary, features: features.length }, null, 2) + "\n");
+  const scenario = args.get("scenario") as AttackScenarioType | undefined;
+  const result = runSimulation({
+    runId, seed, totalUsers: numberArg("users", 500),
+    foundingUsers: numberArg("founding", 25), exchangesToGenerate: numberArg("exchanges", 1200),
+    asOf, ...(scenario ? { scenario } : {}),
+  });
+  await writeFile(resolve(outputDir, `${runId}.json`), exportJson(result), "utf8");
+  await writeFile(resolve(outputDir, `${runId}.md`), exportMarkdown(result), "utf8");
+  const features = extractBehaviorFeatures(result.population.accounts, result.exchanges, asOf);
+  await writeFile(resolve(outputDir, `${runId}.features.json`), JSON.stringify(features, null, 2) + "\n", "utf8");
+  process.stdout.write(`${JSON.stringify({ ...result.summary, scenario: result.oracle?.scenario ?? "organic_random_baseline" }, null, 2)}\n`);
 }
