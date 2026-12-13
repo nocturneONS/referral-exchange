@@ -20,6 +20,7 @@ type MarketplaceCommands = Pick<
   | "requestExchange"
   | "acceptExchange"
   | "startExchange"
+  | "confirmExchangeCompletion"
   | "cancelExchange"
   | "disputeExchange"
 >;
