@@ -112,8 +112,10 @@ beforeAll(async () => {
     INSERT (owner_account_id, program_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
     UPDATE (title, description, reward_summary, offer_status, published_at, closed_at, updated_at)
     ON referral_offers TO ${marketplaceRoleName}`);
-  await pool.query(`GRANT SELECT (exchange_id, offer_id, owner_account_id, requester_account_id, exchange_status, created_at, updated_at),
-    INSERT (offer_id, owner_account_id, requester_account_id), UPDATE (exchange_status)
+  await pool.query(`GRANT SELECT (exchange_id, offer_id, owner_account_id, requester_account_id, exchange_status, created_at, updated_at,
+    owner_completion_confirmed_at, requester_completion_confirmed_at),
+    INSERT (offer_id, owner_account_id, requester_account_id),
+    UPDATE (exchange_status, owner_completion_confirmed_at, requester_completion_confirmed_at)
     ON exchanges TO ${marketplaceRoleName}`);
   await pool.query(`GRANT INSERT (exchange_id, beneficiary_account_id, program_id, provider_key, provider_reference,
     provider_source_id, evidence_event_id, attribution_status, verified_at) ON referral_attributions TO ${marketplaceRoleName}`);
