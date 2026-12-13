@@ -1,0 +1,70 @@
+name: SL7 Diverse Scenario Matrix
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Unique reproducible SL7 campaign identifier"
+        required: true
+        default: "sl7-diverse-scenarios"
+        type: string
+      seeds:
+        description: "Comma-separated deterministic seeds"
+        required: true
+        default: "20261214,20261215,20261216,20261217,20261218"
+        type: string
+      users:
+        description: "Synthetic population size per topology"
+        required: true
+        default: "500"
+        type: string
+      founding:
+        description: "Founding cohort size"
+        required: true
+        default: "25"
+        type: string
+      exchanges:
+        description: "Synthetic exchanges per topology"
+        required: true
+        default: "1200"
+        type: string
+      as_of:
+        description: "Fixed ISO timestamp"
+        required: true
+        default: "2026-12-14T10:00:00.000Z"
+        type: string
+
+concurrency:
+  group: sl7-diversity-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  diverse-scenario-matrix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Run SL7 diverse scenario campaign
+        run: >
+          npx tsx packages/simulation-engine/src/sl7-cli.ts
+          --run-id="${{ inputs.run_id }}"
+          --seeds="${{ inputs.seeds }}"
+          --users="${{ inputs.users }}"
+          --founding="${{ inputs.founding }}"
+          --exchanges="${{ inputs.exchanges }}"
+          --as-of="${{ inputs.as_of }}"
+      - name: Upload SL7 research reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: sl7-diverse-scenarios-${{ inputs.run_id }}
+          path: |
+            reports/${{ inputs.run_id }}.sl7-diverse-scenarios.json
+            reports/${{ inputs.run_id }}.sl7-diverse-scenarios.md
+          if-no-files-found: error
+          retention-days: 30
