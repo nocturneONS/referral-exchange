@@ -120,7 +120,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
     if (request.method === "GET" && detail) {
       if (!safeUuid(detail[1]!)) throw new DirectoryError(400, "Invalid referral id");
       const result = await deps.db.query(`
-        SELECT r.referral_id AS "referralId", r.title, r.description, r.referral_url_ciphertext AS "referralUrlCiphertext",
+        SELECT r.referral_id AS "referralId", r.title, r.category, r.description, r.referral_url_ciphertext AS "referralUrlCiphertext",
                r.referral_code_ciphertext AS "referralCodeCiphertext", r.encryption_key_ref AS "encryptionKeyRef",
                p.display_name AS "providerName", p.provider_key AS "providerKey",
                v.country_code AS "countryCode", v.locale, v.currency
