@@ -167,8 +167,17 @@ export default {
         },
       });
       return withCors(await handler(request), origin);
-    } catch {
-      // Do not log request data, credentials, JWTs, ciphertext or SQL errors.
+    } catch (error) {
+      const runtimeError = error && typeof error === "object"
+        ? error as { name?: unknown; code?: unknown; cause?: { code?: unknown } }
+        : {};
+      // Log only a safe error class and infrastructure code. Never log request
+      // headers, JWTs, SQL text, connection strings, user data or raw messages.
+      console.error("marketplace_worker_runtime_error", {
+        errorName: typeof runtimeError.name === "string" ? runtimeError.name : "Error",
+        errorCode: typeof runtimeError.code === "string" ? runtimeError.code : undefined,
+        causeCode: typeof runtimeError.cause?.code === "string" ? runtimeError.cause.code : undefined,
+      });
       return withCors(Response.json({ error: "Marketplace service is temporarily unavailable" }, {
         status: 503,
         headers: { "cache-control": "no-store" },
