@@ -22,7 +22,7 @@ let limitedPg: PgPool | undefined;
 let marketplacePool: Pool | null = null;
 let marketplacePg: PgPool | undefined;
 const pg = pool as unknown as PgPool;
-const describeIfDatabase = integration ? describe.sequential : describe.skip;
+const describeIfDatabase = integration ? describe : describe.skip;
 
 async function provisionSource(sourceId: string, eventType = "exchange.completed"): Promise<void> {
   await pool!.query(
