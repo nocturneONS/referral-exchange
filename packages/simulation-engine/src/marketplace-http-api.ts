@@ -29,6 +29,8 @@ export interface MarketplaceApiOptions {
   service: MarketplaceCommands;
   authenticator: MarketplaceAuthenticator;
   maxBodyBytes?: number;
+  /** Optional risk telemetry. IP is sourced only from Cloudflare's edge header. */
+  observeAccountAccess?: (input: { accountId: string; ipAddress: string }) => Promise<void>;
   encryptReferral?: (input: { referralUrl?: string; referralCode?: string }) => Promise<{
     referralUrlCiphertext?: string; referralCodeCiphertext?: string; encryptionKeyRef: string;
   }>;
@@ -141,6 +143,29 @@ function errorResponse(error: unknown): Response {
   return json(409, { error: "The marketplace command could not be completed" });
 }
 
+
+async function provisionAuthenticatedAccount(
+  options: MarketplaceApiOptions,
+  identity: VerifiedMarketplaceIdentity,
+  request: Request,
+): Promise<string> {
+  const accountId = await options.service.provisionAccount({
+    authProvider: identity.authProvider,
+    verifiedSubjectId: identity.subjectId,
+    handle: identity.handle,
+    displayName: identity.displayName,
+  });
+  const ipAddress = request.headers.get("cf-connecting-ip");
+  if (ipAddress && options.observeAccountAccess) {
+    try {
+      await options.observeAccountAccess({ accountId, ipAddress });
+    } catch {
+      // Risk telemetry is non-blocking and must never prevent legitimate API access.
+    }
+  }
+  return accountId;
+}
+
 /**
  * Framework-neutral HTTP API handler. The injected authenticator MUST verify signature,
  * issuer, audience, expiry and token purpose before returning a subject. No caller-supplied
@@ -195,10 +220,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         };
         const limit = parsePage("limit", 20, 50);
         const offset = parsePage("offset", 0, 10_000);
-        const accountId = await options.service.provisionAccount({
-          authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
-          handle: identity.handle, displayName: identity.displayName,
-        });
+        const accountId = await provisionAuthenticatedAccount(options, identity, request);
         const offers = await options.service.listMyOffers({ accountId, limit, offset });
         return json(200, { data: { offers } });
       }
@@ -222,10 +244,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         // Validate every client-controlled query parameter before provisioning an account.
         const limit = parsePage("limit", 20, 50);
         const offset = parsePage("offset", 0, 10_000);
-        const accountId = await options.service.provisionAccount({
-          authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
-          handle: identity.handle, displayName: identity.displayName,
-        });
+        const accountId = await provisionAuthenticatedAccount(options, identity, request);
         const exchanges = await options.service.listMyExchanges({ accountId, limit, offset });
         return json(200, { data: { exchanges } });
       }
@@ -240,10 +259,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
           throw new HttpError(401, "Authentication did not provide a verified account identity");
         }
         if (!options.decryptReferral) throw new HttpError(503, "Referral decryption is not configured");
-        const accountId = await options.service.provisionAccount({
-          authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
-          handle: identity.handle, displayName: identity.displayName,
-        });
+        const accountId = await provisionAuthenticatedAccount(options, identity, request);
         const encrypted = await options.service.getReferralForExchange({
           accountId, exchangeId: referralRoute[1]!,
         });
@@ -313,12 +329,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         throw new HttpError(404, "Route not found");
       }
 
-      const accountId = await options.service.provisionAccount({
-        authProvider: identity.authProvider,
-        verifiedSubjectId: identity.subjectId,
-        handle: identity.handle,
-        displayName: identity.displayName,
-      });
+      const accountId = await provisionAuthenticatedAccount(options, identity, request);
 
       if (isOfferPatch && match?.[1] === "offers" && match?.[2] && !match?.[3]) {
         const update: { actorAccountId: string; idempotencyKey: string; entityId: string; title?: string; description?: string; rewardSummary?: string } = {
