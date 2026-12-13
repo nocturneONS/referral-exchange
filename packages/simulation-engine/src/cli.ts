@@ -23,6 +23,7 @@ import { runModerationCohortCalibration, exportModerationCohortCalibrationMarkdo
 import { runSignalProvenanceStudy } from "./signal-provenance.js";
 import { EventRegistry } from "./event-registry.js";
 import { runScenarioEvidenceEvaluation } from "./scenario-evidence-evaluation.js";
+import { buildSl6RobustnessReport, exportSl6RobustnessMarkdown } from "./sl6-robustness-evaluation.js";
 
 const args = new Map(process.argv.slice(2).map((arg) => {
   const [key, ...rest] = arg.replace(/^--/, "").split("=");
@@ -41,7 +42,65 @@ const runId = args.get("run-id") ?? `local-${seed}`;
 const outputDir = resolve(args.get("out") ?? "reports");
 await mkdir(outputDir, { recursive: true });
 
-if (args.has("evidence-matrix") || args.has("evidence-scenario")) {
+if (args.has("sl6-robustness")) {
+  const scenarios: AttackScenarioType[] = ["organic_control", "trusted_hub", "closed_ring", "sybil_cluster", "kyc_collusion", "repeated_pair", "distributed_network"];
+  const reports = scenarios.map((scenario, index) => {
+    const source = runScenarioEvidenceEvaluation({
+      runId: `${runId}-${scenario}`, seed: seed + index, asOf,
+      totalUsers: numberArg("users", 500), foundingUsers: numberArg("founding", 25),
+      exchangeCount: numberArg("exchanges", 1200), scenario,
+    });
+    return { scenario, source, report: buildSl6RobustnessReport(source.observableProfiles, source.analystOracle, { generatedAt: asOf }) };
+  });
+  const campaign = {
+    runId, generatedAt: new Date(asOf).toISOString(),
+    mode: "seven-scenario-robustness-matrix",
+    scenarios: reports.map(({ scenario, source, report }) => ({
+      scenario, accounts: source.accountCount, exchanges: source.exchangeCount,
+      attackExchanges: source.attackExchangeCount, matchedOrganicControls: source.controlExchangeCount,
+      evidenceRecords: source.evidenceRecordCount, report,
+    })),
+  };
+  const markdown = [
+    "# SL6 robustness and fairness campaign", "",
+    `- Run: ${runId}`,
+    `- Generated at: ${campaign.generatedAt}`,
+    `- Synthetic accounts per scenario: ${numberArg("users", 500)}`,
+    `- Attack exchanges per adversarial scenario: ${numberArg("exchanges", 1200)}`,
+    "",
+    ...reports.flatMap(({ scenario, report }) => [
+      `## ${scenario}`, "",
+      `- Baseline coordinated subjects: ${report.baselineAttackSubjects}`,
+      `- Organic control subjects: ${report.organicControlSubjects}`,
+      `- Camouflaged attack subjects: ${report.camouflagedAttackSubjects}`,
+      `- Legitimate recurring-pair counterfactuals: ${report.legitimateRecurringPairControls}`,
+      `- Cross-cohort identical fingerprint groups: ${report.crossCohortIdenticalFingerprintGroups}`,
+      "",
+      "| Min completed | Max counterparties | Min concentration | Baseline recall | Camouflaged recall | Benign false-positive rate |",
+      "|---:|---:|---:|---:|---:|---:|",
+      ...report.thresholds.map(row => `| ${row.minCompleted} | ${row.maxCounterparties} | ${row.minConcentration.toFixed(2)} | ${(row.baselineRecall ?? 0).toFixed(3)} | ${(row.camouflagedRecall ?? 0).toFixed(3)} | ${(row.benignFalsePositiveRate ?? 0).toFixed(3)} |`),
+      "",
+      ...report.interpretation.map(row => `- ${row}`), "",
+    ]),
+    "## Safety and limitations", "",
+    "- Synthetic local-only research; no Neon, auth, Marketplace or provider integration.",
+    "- Thresholds are probes, not a validated classifier or production policy.",
+    "- Identical observable histories cannot establish intent.",
+    "",
+  ].join("\n");
+  await writeFile(resolve(outputDir, `${runId}.sl6-robustness.json`), JSON.stringify(campaign, null, 2) + "\n", "utf8");
+  await writeFile(resolve(outputDir, `${runId}.sl6-robustness.md`), markdown, "utf8");
+  process.stdout.write(JSON.stringify({
+    runId,
+    scenarios: reports.map(({ scenario, report }) => ({
+      scenario, baselineAttackSubjects: report.baselineAttackSubjects,
+      camouflagedAttackSubjects: report.camouflagedAttackSubjects,
+      recurringPairControls: report.legitimateRecurringPairControls,
+      fingerprintCollisions: report.crossCohortIdenticalFingerprintGroups,
+      thresholds: report.thresholds,
+    })),
+  }, null, 2) + "\n");
+} else if (args.has("evidence-matrix") || args.has("evidence-scenario")) {
   const scenarios: AttackScenarioType[] = args.has("evidence-matrix")
     ? ["organic_control", "trusted_hub", "closed_ring", "sybil_cluster", "kyc_collusion", "repeated_pair", "distributed_network"]
     : [(args.get("evidence-scenario") ?? "organic_control") as AttackScenarioType];

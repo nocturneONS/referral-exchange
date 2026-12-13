@@ -1,0 +1,72 @@
+name: SL6 Robustness and Fairness Matrix
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Unique reproducible SL6 campaign identifier"
+        required: true
+        default: "sl6-robustness-fairness"
+        type: string
+      seed:
+        description: "Deterministic random seed"
+        required: true
+        default: "20261214"
+        type: string
+      users:
+        description: "Synthetic population size per scenario"
+        required: true
+        default: "500"
+        type: string
+      founding:
+        description: "Founding cohort size"
+        required: true
+        default: "25"
+        type: string
+      exchanges:
+        description: "Attack exchanges per adversarial scenario (matched organic controls are added)"
+        required: true
+        default: "1200"
+        type: string
+      as_of:
+        description: "Fixed ISO timestamp for deterministic experiment"
+        required: true
+        default: "2026-12-14T10:00:00.000Z"
+        type: string
+
+concurrency:
+  group: sl6-robustness-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  robustness-matrix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm test
+      - run: npx vitest run tests/sl6-robustness-evaluation.test.ts
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Run seven-scenario SL6 robustness matrix
+        run: >
+          npm run simulate --
+          --sl6-robustness
+          --seed="${{ inputs.seed }}"
+          --users="${{ inputs.users }}"
+          --founding="${{ inputs.founding }}"
+          --exchanges="${{ inputs.exchanges }}"
+          --run-id="${{ inputs.run_id }}"
+          --as-of="${{ inputs.as_of }}"
+      - name: Upload SL6 research reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: sl6-robustness-${{ inputs.run_id }}
+          path: |
+            reports/${{ inputs.run_id }}.sl6-robustness.json
+            reports/${{ inputs.run_id }}.sl6-robustness.md
+          if-no-files-found: error
+          retention-days: 30
