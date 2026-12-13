@@ -52,6 +52,19 @@ describe("trusted server-side evidence ingestion", () => {
     expect(() => ingestAuthenticatedEvidence(dependencies, request(payload(99)))).toThrow(/different event content/);
     expect(registry.size).toBe(1);
   });
+  it("supports asynchronous provider subject resolution without trusting payload account IDs", async () => {
+    const { registry, dependencies } = setup();
+    const asyncDependencies = {
+      ...dependencies,
+      registry: { ingest: async (input: Parameters<typeof registry.ingest>[0]) => registry.ingest(input) },
+      subjectResolver: { resolve: async (sourceId: string, reference: string) =>
+        sourceId === "provider-a" && reference === "external-account-7" ? "account-7" : null },
+    };
+    const result = await ingestAuthenticatedEvidenceAsync(asyncDependencies, request({
+      ...payload(), subjectId: "attacker-controlled", accountId: "attacker-controlled",
+    }));
+    expect(result.result.event.subjectId).toBe("account-7");
+  });
   it("supports the durable asynchronous event store contract", async () => {
     const { registry, dependencies } = setup();
     const asyncDependencies = { ...dependencies, registry: { ingest: async (input: Parameters<typeof registry.ingest>[0]) => registry.ingest(input) } };
