@@ -31,7 +31,10 @@ Set these as Worker variables (they are public configuration, not credentials):
 - `NEON_AUTH_JWKS_URL`: corresponding test-branch JWKS URL.
 - `MARKETPLACE_PLATFORM_SOURCE_ID`: pre-provisioned platform event source ID.
 
-The Hyperdrive binding supplies `REFERRAL_EXCHANGE_DB.connectionString`.
+The Hyperdrive binding supplies `REFERRAL_EXCHANGE_DB.connectionString`. The
+current Hyperdrive config authenticates as `referral_exchange_app_test`, which
+inherits the `NOLOGIN` group role `referral_exchange_marketplace_runtime`; it
+does not use `neondb_owner`.
 No database URL, password, JWT, or encryption key belongs in this repository.
 
 ## Runtime behavior
