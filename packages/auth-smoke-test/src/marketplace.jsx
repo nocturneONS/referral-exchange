@@ -5,6 +5,8 @@ import {
   callMarketplaceListOffers, marketplaceListExchanges, marketplaceCreateOffer,
   marketplaceOfferAction, marketplaceExchangeAction, callMarketplaceGetReferral, marketplaceListMyOffers, marketplaceUpdateOffer,
   marketplaceVerifyEmail, callMarketplaceRequestExchange,
+  marketplaceAdminOverview, marketplaceAdminAccounts, marketplaceAdminAudit,
+  marketplaceAdminRiskHistory, marketplaceAdminUpdateConfig, marketplaceAdminReviewAccount,
 } from "./auth.js";
 import "./style.css";
 
@@ -36,6 +38,19 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [adminAccess, setAdminAccess] = useState(false);
+  const [adminOverview, setAdminOverview] = useState(null);
+  const [riskAccounts, setRiskAccounts] = useState([]);
+  const [adminAudit, setAdminAudit] = useState([]);
+  const [riskFilters, setRiskFilters] = useState({ riskLevel: "", reviewStatus: "unreviewed" });
+  const [riskHistory, setRiskHistory] = useState([]);
+  const [selectedRiskAccount, setSelectedRiskAccount] = useState(null);
+  const [reviewNote, setReviewNote] = useState("");
+  const [adminConfig, setAdminConfig] = useState({
+    review_accounts_1h: 3, step_up_accounts_1h: 5,
+    review_accounts_24h: 5, step_up_accounts_24h: 8,
+    review_accounts_7d: 8, step_up_accounts_7d: 12,
+  });
 
   async function task(fn, successMessage) {
     setBusy(true); setError(""); setNotice(""); setRevealedReferral(null);
@@ -70,14 +85,61 @@ function App() {
     refreshOffers().catch(e => setError(e.message));
   }, []);
   useEffect(() => {
-    if (user) { refreshExchanges().catch(e => setError(e.message)); refreshMyOffers().catch(e => setError(e.message)); }
-    else { setExchanges([]); setMyOffers([]); }
+    if (user) {
+      refreshExchanges().catch(e => setError(e.message));
+      refreshMyOffers().catch(e => setError(e.message));
+      marketplaceAdminOverview().then(result => {
+        if (result.ok) {
+          setAdminAccess(true);
+          setAdminOverview(result.body?.data || null);
+          setAdminConfig(result.body?.data?.config || adminConfig);
+          refreshAdminData().catch(e => setError(e.message));
+        } else {
+          setAdminAccess(false);
+        }
+      }).catch(() => setAdminAccess(false));
+    } else {
+      setExchanges([]); setMyOffers([]);
+      setAdminAccess(false); setAdminOverview(null); setRiskAccounts([]); setAdminAudit([]);
+    }
   }, [user]);
 
   const filteredOffers = useMemo(() => offers.filter(o =>
     [o.title, o.description, o.programName, o.providerKey, o.ownerHandle]
       .join(" ").toLowerCase().includes(query.toLowerCase())
   ), [offers, query]);
+
+  async function refreshAdminData(filters = riskFilters) {
+    const [overview, accounts, audit] = await Promise.all([
+      marketplaceAdminOverview(),
+      marketplaceAdminAccounts(filters),
+      marketplaceAdminAudit(),
+    ]);
+    if (!overview.ok) throw new Error(overview.body?.error || "Nie udało się pobrać panelu antyfraudowego.");
+    if (!accounts.ok) throw new Error(accounts.body?.error || "Nie udało się pobrać listy ryzyka.");
+    if (!audit.ok) throw new Error(audit.body?.error || "Nie udało się pobrać historii administracyjnej.");
+    setAdminAccess(true);
+    setAdminOverview(overview.body?.data || null);
+    setAdminConfig(overview.body?.data?.config || adminConfig);
+    setRiskAccounts(accounts.body?.data?.accounts || []);
+    setAdminAudit(audit.body?.data?.entries || []);
+  }
+  async function openRiskHistory(account) {
+    setSelectedRiskAccount(account);
+    setReviewNote(account.reviewNote || "");
+    const result = await marketplaceAdminRiskHistory(account.accountId);
+    if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać historii ocen.");
+    setRiskHistory(result.body?.data?.history || []);
+  }
+  async function saveAdminConfig(e) {
+    e.preventDefault();
+    const result = await task(() => marketplaceAdminUpdateConfig(adminConfig), "Progi antyfraudowe zostały zapisane.");
+    if (result?.ok) await refreshAdminData();
+  }
+  async function reviewAccount(accountId, reviewStatus) {
+    const result = await task(() => marketplaceAdminReviewAccount(accountId, reviewStatus, reviewNote.trim() || null), "Status sprawy został zaktualizowany.");
+    if (result?.ok) await refreshAdminData();
+  }
 
   async function verifyEmail() {
     await task(async () => {
@@ -151,7 +213,7 @@ function App() {
       <a className="market-brand" href="#"><span className="market-mark">R</span><span><b>REFERRAL EXCHANGE</b><small>COMMUNITY MARKETPLACE</small></span></a>
       <nav className="market-nav">
         <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Odkrywaj</button>
-        {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>Dodaj ofertę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty <span className="nav-count">{myOffers.length}</span></button></>}
+        {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>Dodaj ofertę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty <span className="nav-count">{myOffers.length}</span></button>{adminAccess && <button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}>Antyfraud</button>}</>}
       </nav>
       <div className="market-account">{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <button onClick={() => setActiveTab("account")}>Zaloguj się</button>}</div>
     </header>
@@ -235,6 +297,76 @@ function App() {
           {x.exchangeStatus === "completed" && <p className="exchange-confirmation-state">Obie strony potwierdziły realizację wymiany.</p>}
           {revealedReferral && revealedReferral.exchangeId === x.exchangeId && <div className="referral-reveal"><b>Dane referralowe</b>{revealedReferral.referralUrl && <a href={revealedReferral.referralUrl} target="_blank" rel="noreferrer">Otwórz link polecający ↗</a>}{revealedReferral.referralCode && <code>{revealedReferral.referralCode}</code>}</div>}
         </article>)}</div> : <div className="empty-state"><span>↗</span><h3>Nie masz jeszcze wymian</h3><p>Przejdź do odkrywania ofert i wyślij pierwszą prośbę.</p><button onClick={() => setActiveTab("discover")}>Przeglądaj oferty</button></div>}
+      </div>}
+
+      {activeTab === "admin" && adminAccess && <div className="market-section abuse-admin">
+        <div className="section-heading">
+          <div><p className="market-kicker">ADMINISTRACJA · TRUST & SAFETY</p><h2>Centrum antyfraudowe</h2><p>Analiza sygnałów ryzyka, powiązań kont i ręczna obsługa przypadków. Żaden pojedynczy sygnał IP nie blokuje konta.</p></div>
+          <button className="outline-button" disabled={busy} onClick={() => task(() => refreshAdminData(), "Dane antyfraudowe odświeżone.")}>↻ Odśwież</button>
+        </div>
+        {adminOverview && <div className="abuse-stats">
+          <div><small>WSZYSTKIE KONTA</small><b>{adminOverview.totalAccounts}</b><span>{adminOverview.activeAccounts} aktywnych</span></div>
+          <div><small>OCENIONE KONTA</small><b>{adminOverview.assessedAccounts}</b><span>{adminOverview.reviewCounts?.unreviewed || 0} do sprawdzenia</span></div>
+          <div><small>REVIEW</small><b>{adminOverview.riskCounts?.review || 0}</b><span>podwyższone ryzyko</span></div>
+          <div><small>STEP-UP</small><b>{adminOverview.riskCounts?.step_up || 0}</b><span>wymagana dodatkowa weryfikacja</span></div>
+        </div>}
+        <div className="abuse-admin-grid">
+          <section className="abuse-panel">
+            <div className="abuse-panel-heading"><div><p className="market-kicker">KOLEJKA</p><h3>Kontrola ryzyka</h3></div><span>{riskAccounts.length} wyników</span></div>
+            <div className="abuse-filters">
+              <label>Poziom ryzyka<select value={riskFilters.riskLevel} onChange={e => { const next={...riskFilters,riskLevel:e.target.value}; setRiskFilters(next); refreshAdminData(next).catch(e=>setError(e.message)); }}><option value="">Wszystkie</option><option value="low">Niskie</option><option value="review">Review</option><option value="step_up">Step-up</option></select></label>
+              <label>Status sprawy<select value={riskFilters.reviewStatus} onChange={e => { const next={...riskFilters,reviewStatus:e.target.value}; setRiskFilters(next); refreshAdminData(next).catch(e=>setError(e.message)); }}><option value="">Wszystkie</option><option value="unreviewed">Do sprawdzenia</option><option value="reviewed">Sprawdzone</option><option value="false_positive">Fałszywy alarm</option><option value="escalated">Eskalowane</option></select></label>
+            </div>
+            {riskAccounts.length ? <div className="abuse-account-list">{riskAccounts.map(account => <button type="button" className={selectedRiskAccount?.accountId === account.accountId ? "abuse-account selected" : "abuse-account"} key={account.accountId} onClick={() => openRiskHistory(account).catch(e=>setError(e.message))}>
+              <span className="abuse-account-main"><b>@{account.handle}</b><small>{account.displayName} · {account.accountStatus}</small></span>
+              <span className={"risk-pill risk-"+account.riskLevel}>{account.riskLevel === "step_up" ? "STEP-UP" : account.riskLevel.toUpperCase()}</span>
+              <strong>{account.riskScore}/100</strong>
+            </button>)}</div> : <div className="abuse-empty">Brak kont dla wybranych filtrów. Nowe oceny pojawią się po zarejestrowaniu aktywności API.</div>}
+          </section>
+          <section className="abuse-panel abuse-detail">
+            {selectedRiskAccount ? <>
+              <div className="abuse-panel-heading"><div><p className="market-kicker">SZCZEGÓŁY KONTA</p><h3>@{selectedRiskAccount.handle}</h3></div><span className={"risk-pill risk-"+selectedRiskAccount.riskLevel}>{selectedRiskAccount.riskLevel}</span></div>
+              <div className="abuse-score"><b>{selectedRiskAccount.riskScore}</b><span>/100 · wynik ryzyka</span></div>
+              <div className="abuse-reasons"><b>Wykryte sygnały</b>
+                {Array.isArray(selectedRiskAccount.signals?.reasons) && selectedRiskAccount.signals.reasons.length
+                  ? selectedRiskAccount.signals.reasons.map(reason => <span key={reason}>{reason.replaceAll("_"," ")}</span>)
+                  : <span>Brak aktywnych sygnałów w zapisanej ocenie.</span>}
+                <small>Wspólne IP: {selectedRiskAccount.signals?.sharedIpAccounts1h ?? 1} kont / 1h · {selectedRiskAccount.signals?.sharedIpAccounts24h ?? 1} / 24h · {selectedRiskAccount.signals?.sharedIpAccounts7d ?? 1} / 7 dni</small>
+              </div>
+              <div className="abuse-related"><b>Powiązane konta (wspólne IP)</b>
+                {selectedRiskAccount.relatedAccounts?.length ? selectedRiskAccount.relatedAccounts.map(rel => <div key={rel.accountId}><span>@{rel.handle}</span><small>{rel.exchangeCount} wspólnych wymian{rel.reciprocal ? " · wzajemne" : ""}</small></div>) : <span className="abuse-muted">Brak wykrytych powiązań.</span>}
+              </div>
+              <div className="abuse-history"><b>Historia ocen</b>
+                {riskHistory.length ? riskHistory.slice(0,8).map((item,i) => <div key={i}><span>{new Date(item.evaluatedAt).toLocaleString("pl-PL")}</span><b>{item.riskLevel} · {item.riskScore}/100</b></div>) : <small>Brak wcześniejszych ocen.</small>}
+              </div>
+              <label className="abuse-note">Notatka administratora<textarea rows="2" maxLength="1000" value={reviewNote} onChange={e=>setReviewNote(e.target.value)} placeholder="Uzasadnienie decyzji lub dalsze kroki…"/></label>
+              <div className="abuse-review-actions">
+                <button disabled={busy} onClick={() => reviewAccount(selectedRiskAccount.accountId,"reviewed")}>Oznacz sprawdzone</button>
+                <button className="outline-button" disabled={busy} onClick={() => reviewAccount(selectedRiskAccount.accountId,"false_positive")}>Fałszywy alarm</button>
+                <button className="danger-button" disabled={busy} onClick={() => reviewAccount(selectedRiskAccount.accountId,"escalated")}>Eskaluj</button>
+                <button className="text-button" disabled={busy} onClick={() => reviewAccount(selectedRiskAccount.accountId,"unreviewed")}>Cofnij status</button>
+              </div>
+            </> : <div className="abuse-empty">Wybierz konto z kolejki, aby zobaczyć sygnały, powiązania i historię ocen.</div>}
+          </section>
+        </div>
+        <section className="abuse-panel abuse-config">
+          <div className="abuse-panel-heading"><div><p className="market-kicker">KONFIGURACJA</p><h3>Progi wykrywania współdzielonego IP</h3></div><span>Bez automatycznych blokad</span></div>
+          <form onSubmit={saveAdminConfig}>
+            <div className="abuse-threshold-grid">
+              {[["1h","review_accounts_1h","step_up_accounts_1h"],["24h","review_accounts_24h","step_up_accounts_24h"],["7d","review_accounts_7d","step_up_accounts_7d"]].map(([label,reviewKey,stepKey]) => <div key={label}>
+                <b>{label}</b>
+                <label>Review<input type="number" min="2" max="1000" required value={adminConfig[reviewKey]} onChange={e=>setAdminConfig({...adminConfig,[reviewKey]:Number(e.target.value)})}/></label>
+                <label>Step-up<input type="number" min="3" max="1000" required value={adminConfig[stepKey]} onChange={e=>setAdminConfig({...adminConfig,[stepKey]:Number(e.target.value)})}/></label>
+              </div>)}
+            </div>
+            <button className="form-submit" disabled={busy}>Zapisz progi</button>
+            <small className="form-note">Liczba różnych kont skojarzonych z tym samym skrótem HMAC. Progi dotyczą okien 1h, 24h i 7 dni. Zmiany są zapisywane w dzienniku audytowym.</small>
+          </form>
+        </section>
+        <section className="abuse-panel abuse-audit">
+          <div className="abuse-panel-heading"><div><p className="market-kicker">AUDYT</p><h3>Ostatnie działania administratorów</h3></div></div>
+          {adminAudit.length ? adminAudit.slice(0,12).map(entry => <div className="abuse-audit-row" key={entry.auditId}><span>{new Date(entry.createdAt).toLocaleString("pl-PL")}</span><b>{entry.action === "config.updated" ? "Zmiana progów" : "Zmiana statusu konta"}</b><small>@{entry.adminHandle}</small></div>) : <div className="abuse-empty">Brak działań administracyjnych.</div>}
+        </section>
       </div>}
     </section>
     <footer className="market-footer"><span>REFERRAL EXCHANGE</span><span>Wersja testowa · Dane demonstracyjne</span><span>Bezpieczna wymiana poleceń</span></footer>
