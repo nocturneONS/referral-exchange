@@ -84,6 +84,7 @@ beforeAll(async () => {
   await pool.query(migration4);
   await pool.query(migration5);
   await pool.query(migration6);
+  await pool.query(migration12);
   await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
 
