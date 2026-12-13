@@ -11,6 +11,7 @@ import {
   marketplaceAdminProviderProposals, marketplaceAdminDecideProviderProposal,
 } from "./auth.js";
 import "./style.css";
+import PublicDirectory from "./PublicDirectory.jsx";
 
 const statusNames = {
   requested: "Oczekuje na akceptację", accepted: "Zaakceptowana",
@@ -319,6 +320,7 @@ function App() {
       <nav className="market-nav">
         <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Odkrywaj</button>
         <button className={activeTab === "providers" ? "nav-active" : ""} onClick={() => setActiveTab("providers")}>Dostawcy</button>
+        <button className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>Katalog publiczny</button>
         {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>Dodaj ofertę</button><button className={activeTab === "propose-provider" ? "nav-active" : ""} onClick={() => { setActiveTab("propose-provider"); refreshMyProviderProposals().catch(e => setError(e.message)); }}>Zaproponuj dostawcę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty <span className="nav-count">{myOffers.length}</span></button>{adminAccess && <><button className={activeTab === "provider-admin" ? "nav-active" : ""} onClick={() => { setActiveTab("provider-admin"); refreshAdminProviderProposals().catch(e => setError(e.message)); }}>Dostawcy · admin</button><button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}>Antyfraud</button></>}</>}
       </nav>
       <div className="market-account">{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <button onClick={() => setActiveTab("account")}>Zaloguj się</button>}</div>
@@ -345,6 +347,7 @@ function App() {
         </article>)}</div> : <div className="empty-state"><span>⌕</span><h3>Nie znaleziono ofert</h3><p>Spróbuj zmienić wyszukiwaną frazę lub odśwież listę.</p></div>}
       </div>}
 
+      {activeTab === "directory" && <PublicDirectory user={user} providers={providerCatalog} adminAccess={adminAccess} busy={busy} runTask={task} />}
       {activeTab === "providers" && <div className="market-section">
         <div className="section-heading"><div><p className="market-kicker">KATALOG</p><h2>Zatwierdzeni dostawcy</h2><p>Oferty można dodawać wyłącznie do zatwierdzonych programów i wariantów rynkowych.</p></div><button className="outline-button" disabled={busy} onClick={() => task(refreshCatalog, "Katalog dostawców odświeżony.")}>↻ Odśwież</button></div>
         {providers.length ? <div className="provider-grid">{providers.map(provider => <article className="provider-card" key={provider.providerId}>
