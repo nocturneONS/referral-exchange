@@ -603,6 +603,10 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     expect(offers.some(offer => offer.offerId === offerId)).toBe(true);
     const exchanges = await service.listMyExchanges({ accountId: requester });
     expect(exchanges.find(exchange => exchange.exchangeId === exchangeId)?.exchangeStatus).toBe("completed");
+    const manualExchange = exchanges.find(exchange => exchange.exchangeId === manualExchangeId);
+    expect(manualExchange).toMatchObject({
+      exchangeStatus: "completed", ownerCompletionConfirmed: true, requesterCompletionConfirmed: true,
+    });
 
     const assertDenied = async (sql: string, values: unknown[] = []) => {
       const client = await marketplacePool!.connect();
