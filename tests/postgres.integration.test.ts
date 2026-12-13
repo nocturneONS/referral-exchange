@@ -88,6 +88,12 @@ beforeAll(async () => {
   await pool.query(migration4);
   await pool.query(migration5);
   await pool.query(migration6);
+  // Production migrations grant permissions to this shared runtime role.
+  // Create it before applying 013–015 in the isolated PostgreSQL test database.
+  await pool.query(`DO $ BEGIN
+    CREATE ROLE referral_exchange_marketplace_runtime NOLOGIN;
+  EXCEPTION WHEN duplicate_object THEN NULL;
+  END $`);
   await pool.query(migration12);
   await pool.query(migration13);
   await pool.query(migration14);
