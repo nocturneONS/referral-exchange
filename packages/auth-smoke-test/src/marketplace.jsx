@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { safeExternalHref } from "./safe-url.js";
 import { createRoot } from "react-dom/client";
 import {
   marketplaceGetSession, marketplaceSignIn, marketplaceSignUp, marketplaceSignOut,
@@ -462,7 +463,7 @@ function App() {
           <div className="provider-card-info"><span className="provider-tag">ZATWIERDZONY DOSTAWCA</span><h3>{provider.providerName}</h3><p>{provider.programs.length} programów · {provider.activeOffers} aktywnych ofert</p>
             {provider.programs.map(program => <div className="provider-program-line" key={program.programId}><b>{program.programName}</b><small>{program.variants.map(v => v.countryCode + " · " + v.currency).join(" / ")}</small></div>)}
           </div>
-          {provider.officialWebsite && <a href={provider.officialWebsite} target="_blank" rel="noreferrer">Oficjalna strona ↗</a>}
+          {safeExternalHref(provider.officialWebsite) && <a href={safeExternalHref(provider.officialWebsite)} target="_blank" rel="noopener noreferrer">Oficjalna strona ↗</a>}
         </article>)}</div> : <div className="empty-state"><span>⌕</span><h3>Katalog jest jeszcze pusty</h3><p>Nowi dostawcy pojawią się po ręcznym zatwierdzeniu przez administrację.</p>{user && <button onClick={() => setActiveTab("propose-provider")}>Zaproponuj dostawcę</button>}</div>}
       </div>}
 
@@ -553,7 +554,7 @@ function App() {
           </div>
           {x.exchangeStatus === "in_progress" && <p className="exchange-confirmation-state">Potwierdzenia: sprzedający <b>{x.ownerCompletionConfirmed ? "potwierdził" : "oczekuje"}</b> · kupujący <b>{x.requesterCompletionConfirmed ? "potwierdził" : "oczekuje"}</b>. {x.role === "owner" ? (x.ownerCompletionConfirmed ? "Twoje potwierdzenie zapisano." : "Potwierdź, gdy Twoja część wymiany jest wykonana.") : (x.requesterCompletionConfirmed ? "Twoje potwierdzenie zapisano." : "Potwierdź, gdy otrzymasz referral i wykonasz wymagane czynności.")}</p>}
           {x.exchangeStatus === "completed" && <p className="exchange-confirmation-state">Obie strony potwierdziły realizację wymiany.</p>}
-          {revealedReferral && revealedReferral.exchangeId === x.exchangeId && <div className="referral-reveal"><b>Dane referralowe</b>{revealedReferral.referralUrl && <a href={revealedReferral.referralUrl} target="_blank" rel="noreferrer">Otwórz link polecający ↗</a>}{revealedReferral.referralCode && <code>{revealedReferral.referralCode}</code>}</div>}
+          {revealedReferral && revealedReferral.exchangeId === x.exchangeId && <div className="referral-reveal"><b>Dane referralowe</b>{safeExternalHref(revealedReferral.referralUrl) && <a href={safeExternalHref(revealedReferral.referralUrl)} target="_blank" rel="noopener noreferrer">Otwórz link polecający ↗</a>}{revealedReferral.referralCode && <code>{revealedReferral.referralCode}</code>}</div>}
         </article>)}</div> : <div className="empty-state"><span>↗</span><h3>Nie masz jeszcze wymian</h3><p>Przejdź do odkrywania ofert i wyślij pierwszą prośbę.</p><button onClick={() => setActiveTab("discover")}>Przeglądaj oferty</button></div>}
       </div>}
 
@@ -564,8 +565,8 @@ function App() {
           <div className="exchange-main"><div><span className="exchange-role">ZGŁOSIŁ: @{p.submitterHandle}</span><h3>{p.providerName} · {p.programName}</h3><p>{p.providerCategory} · {p.officialWebsite} · {Array.isArray(p.countryCodes)?p.countryCodes.join(", "):""}</p></div><span className="exchange-status">{p.status === "needs_changes" ? "Wymaga uzupełnienia" : "Oczekuje"}</span></div>
           <p><b>Opis firmy:</b> {p.companyDescription}</p><p><b>Mechanika referral:</b> {p.referralMechanics}</p><p><b>Warunki:</b> {p.eligibilityAndConditions}</p>
           <p><b>Nagrody i rynki:</b> {Array.isArray(p.rewardDetails) ? p.rewardDetails.map(m=>m.countryCode+" · "+m.currency+" · "+m.rewardType+" · "+m.rewardDescription).join(" | ") : "—"}</p>
-          {p.termsUrl && <p><a href={p.termsUrl} target="_blank" rel="noreferrer">Regulamin ↗</a></p>}
-          {Array.isArray(p.evidenceUrls) && p.evidenceUrls.map(url=><p key={url}><a href={url} target="_blank" rel="noreferrer">Źródło ↗</a></p>)}
+          {safeExternalHref(p.termsUrl) && <p><a href={safeExternalHref(p.termsUrl)} target="_blank" rel="noopener noreferrer">Regulamin ↗</a></p>}
+          {Array.isArray(p.evidenceUrls) && p.evidenceUrls.map(url=>safeExternalHref(url) && <p key={url}><a href={safeExternalHref(url)} target="_blank" rel="noopener noreferrer">Źródło ↗</a></p>)}
           <div className="exchange-actions"><button disabled={busy} onClick={()=>reviewProviderProposal(p.proposalId,"approve")}>Zatwierdź i dodaj do katalogu</button><button className="outline-button" disabled={busy} onClick={()=>reviewProviderProposal(p.proposalId,"needs_changes")}>Poproś o poprawki</button><button className="danger-button" disabled={busy} onClick={()=>reviewProviderProposal(p.proposalId,"reject")}>Odrzuć</button></div>
         </article>)}</div> : <div className="empty-state"><h3>Brak oczekujących propozycji</h3><p>Nowe zgłoszenia pojawią się tutaj po wysłaniu przez użytkowników.</p></div>}
       </div>}
