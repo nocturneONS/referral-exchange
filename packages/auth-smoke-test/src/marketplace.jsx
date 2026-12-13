@@ -158,7 +158,7 @@ function App() {
         <label>Adres e-mail<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="ty@przyklad.com"/></label>
         <label>Hasło<input required type="password" minLength="8" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Minimum 8 znaków"/></label>
         <button className="form-submit" disabled={busy}>{busy ? "Chwileczkę…" : mode === "signin" ? "Zaloguj się →" : "Utwórz konto →"}</button>
-        <small className="form-note">Środowisko testowe. Używaj unikalnego hasła i nie podawaj prawdziwych danych referralowych.</small>
+        <small className="form-note">Środowisko testowe. Używaj unikalnego hasła i nie podawaj prawdziwych danych referralowych.</small></>}
       </form></div>}
 
       {activeTab === "create" && <div className="create-layout"><div><p className="market-kicker">SPRZEDAWCA</p><h2>Dodaj nową ofertę</h2><p>Opisz program i korzyść. Dane referralowe są szyfrowane po stronie Workera przed zapisaniem w bazie.</p><div className="security-note"><b>Twoje dane są chronione</b><span>Link i kod polecający nie są zapisywane w postaci jawnej.</span></div></div>
