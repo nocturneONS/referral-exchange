@@ -83,6 +83,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       const country = (url.searchParams.get("country") || "").toUpperCase();
       if (country && !/^[A-Z]{2}$/.test(country)) throw new DirectoryError(400, "country must be an ISO alpha-2 code");
       const provider = url.searchParams.get("provider") || "";
+      const category = (url.searchParams.get("category") || "").trim().slice(0, 60);
       const result = await deps.db.query(`
         SELECT r.referral_id AS "referralId", r.title, r.description, r.status,
                r.views_count AS "viewsCount", r.clicks_count AS "clicksCount",
@@ -98,8 +99,9 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
           AND ($1 = '' OR to_tsvector('simple', r.title || ' ' || r.description || ' ' || p.display_name) @@ plainto_tsquery('simple', $1))
           AND ($2 = '' OR v.country_code = $2)
           AND ($3 = '' OR p.provider_key = $3)
-        ORDER BY r.created_at DESC LIMIT $4 OFFSET $5`,
-        [q, country, provider, limit, offset]);
+          AND ($4 = '' OR r.category = $4)
+        ORDER BY r.created_at DESC LIMIT $5 OFFSET $6`,
+        [q, country, provider, category, limit, offset]);
       const referrals = await Promise.all(result.rows.map(async row => {
         const { referralUrlCiphertext, referralCodeCiphertext, encryptionKeyRef, ...publicRow } = row as Record<string, any>;
         let secret: { referralUrl?: string; referralCode?: string } = {};
