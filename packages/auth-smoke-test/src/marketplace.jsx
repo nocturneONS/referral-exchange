@@ -69,6 +69,15 @@ function App() {
       .join(" ").toLowerCase().includes(query.toLowerCase())
   ), [offers, query]);
 
+  async function verifyEmail() {
+    await task(async () => {
+      await marketplaceVerifyEmail(email, otp);
+      setPendingVerification(false);
+      setOtp("");
+      setUser(await marketplaceGetSession());
+    }, "Adres e-mail został potwierdzony.");
+  }
+
   async function signIn(e) {
     e.preventDefault();
     await task(async () => { await marketplaceSignIn(email, password); setUser(await marketplaceGetSession()); }, "Zalogowano.");
@@ -77,8 +86,8 @@ function App() {
     e.preventDefault();
     await task(async () => {
       await marketplaceSignUp({ email, password, name: displayName });
-      setNotice("Konto utworzone. Jeśli wymagane jest potwierdzenie adresu e-mail, sprawdź skrzynkę i dokończ weryfikację.");
-      setMode("signin");
+      setPendingVerification(true);
+      setNotice("Konto utworzone. Wpisz kod weryfikacyjny wysłany na adres e-mail.");
     });
   }
   async function createOffer(e) {
