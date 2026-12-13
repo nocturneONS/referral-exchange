@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import type { MarketplaceAuthenticator } from "../../simulation-engine/src/marketplace-authenticator.js";
 import type { PgClient, PgPool } from "../../simulation-engine/src/postgres-event-store.js";
 import { createMarketplaceApiHandler } from "../../simulation-engine/src/marketplace-http-api.js";
+import { handlePublicReferralDirectory } from "../../simulation-engine/src/public-referral-directory-api.js";
 import { createNeonBetterAuthAuthenticator } from "../../simulation-engine/src/neon-better-authenticator.js";
 import { PostgresMarketplaceService } from "../../simulation-engine/src/postgres-marketplace-service.js";
 import { PostgresProviderCatalogService } from "../../simulation-engine/src/postgres-provider-catalog-service.js";
@@ -147,10 +148,31 @@ export default {
         pool: requestPool.pool,
         platformSourceId,
       });
+      const authenticator = createAuthenticator(env);
+      const directoryResponse = await handlePublicReferralDirectory(request, {
+        db: {
+          async query<Row = Record<string, unknown>>(sql: string, values?: unknown[]) {
+            const client = await requestPool!.pool.connect();
+            try { return await client.query<Row>(sql, values); }
+            finally { client.release(); }
+          },
+        },
+        authenticator,
+        marketplace: service,
+        encryptReferral: (input) => {
+          if (!env.REFERRAL_EXCHANGE_ENCRYPTION_KEY) throw new Error("Encryption key binding is unavailable");
+          return encryptReferralSecrets(env.REFERRAL_EXCHANGE_ENCRYPTION_KEY, input);
+        },
+        decryptReferral: (input) => {
+          if (!env.REFERRAL_EXCHANGE_ENCRYPTION_KEY) throw new Error("Encryption key binding is unavailable");
+          return decryptReferralSecrets(env.REFERRAL_EXCHANGE_ENCRYPTION_KEY, input);
+        },
+      });
+      if (directoryResponse) return withCors(directoryResponse, origin);
       const handler = createMarketplaceApiHandler({
         service,
         providerCatalog: new PostgresProviderCatalogService(requestPool.pool),
-        authenticator: createAuthenticator(env),
+        authenticator,
         encryptReferral: (input) => {
           if (!env.REFERRAL_EXCHANGE_ENCRYPTION_KEY) throw new Error("Encryption key binding is unavailable");
           return encryptReferralSecrets(env.REFERRAL_EXCHANGE_ENCRYPTION_KEY, input);
