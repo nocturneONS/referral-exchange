@@ -18,6 +18,7 @@ This work hardens untrusted input at the public referral-directory HTTP boundary
 - Directory SQL statements use positional parameters for user-supplied values.
 - The marketplace command API has a bounded JSON reader, strict content-type handling, field allowlists in command routes, UUID checks, bounded pagination and generic error responses.
 - Worker CORS allows one configured browser origin and a narrow header/method set.
+- Worker API responses now include `nosniff`, frame denial, a restrictive API-only CSP, referrer and permissions policies, and HSTS.
 - Marketplace writes use authenticated identities rather than trusting caller-supplied account IDs.
 - Referral URLs are restricted to credential-free HTTPS URLs at the directory create endpoint.
 - React renders ordinary text values as text nodes; this must remain true (no unsafe HTML rendering for user content).
@@ -25,12 +26,12 @@ This work hardens untrusted input at the public referral-directory HTTP boundary
 ## Remaining work — required before public launch
 
 1. Review every route in `marketplace-http-api.ts` and `public-referral-directory-api.ts` for complete field allowlists, UUID validation, ownership checks and authorization.
-2. Add request rate limiting at the edge for authentication, search, offer creation, reports, exchange actions and admin routes. Current per-account daily referral submission cap is not a substitute for edge-level rate limiting.
+2. Add Cloudflare edge rate limiting for authentication, search, offer creation, reports, exchange actions and admin routes. Current per-account daily referral submission cap is not a substitute for edge-level rate limiting; do not implement an in-memory Worker counter as a substitute.
 3. Add CSRF review for any future cookie-authenticated state-changing endpoint. Current API commands use Bearer tokens; CORS alone is not CSRF protection.
-4. Add security headers and a deliberate Content Security Policy for the frontend deployment. Validate compatibility before enforcing CSP.
+4. Extend security headers and a deliberate Content Security Policy to the frontend deployment. The API Worker headers do not protect the static GitHub Pages frontend; validate frontend compatibility before enforcing CSP.
 5. Review URL destinations, redirect behavior, phishing and unsafe schemes. Keep `target="_blank"` links paired with `rel="noopener noreferrer"`.
 6. Add automated authorization/IDOR tests for every resource route and role boundary.
-7. Review auth-provider throttling, password/OTP policies, session revocation and account enumeration behavior.
+7. Review auth-provider throttling, password/OTP policies, session revocation and account enumeration behavior. Current marketplace API commands use Bearer authorization rather than ambient cookies; revisit CSRF controls if cookie-authenticated mutations are introduced.
 8. Add dependency and secret scanning, lockfile review, and a documented incident/log-retention policy.
 9. Conduct a controlled security test against an isolated test environment only; do not run destructive payloads against beta user data.
 
