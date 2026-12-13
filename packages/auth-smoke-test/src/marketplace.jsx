@@ -227,6 +227,7 @@ function App() {
             {x.role === "owner" && x.exchangeStatus === "requested" && <button disabled={busy} onClick={() => exchangeAction(x.exchangeId,"accept","Wymiana zaakceptowana.")}>Akceptuj</button>}
             {x.role === "requester" && x.exchangeStatus === "accepted" && <button disabled={busy} onClick={() => exchangeAction(x.exchangeId,"start","Wymiana rozpoczęta.")}>Rozpocznij</button>}
             {x.role === "requester" && ["accepted","in_progress","completed"].includes(x.exchangeStatus) && <button className="outline-button" disabled={busy} onClick={() => reveal(x.exchangeId)}>Pokaż referral</button>}
+            {x.exchangeStatus === "in_progress" && !(x.role === "owner" ? x.ownerCompletionConfirmed : x.requesterCompletionConfirmed) && <button disabled={busy} onClick={() => exchangeAction(x.exchangeId,"confirm-completion","Potwierdzono wykonanie Twojej części wymiany.")}>Potwierdź zakończenie</button>}
             {["requested","accepted","in_progress"].includes(x.exchangeStatus) && <button className="danger-button" disabled={busy} onClick={() => exchangeAction(x.exchangeId,"cancel","Wymiana anulowana.")}>Anuluj</button>}
             {["in_progress","completed"].includes(x.exchangeStatus) && <button className="outline-button" disabled={busy} onClick={() => exchangeAction(x.exchangeId,"dispute","Zgłoszono spór.")}>Zgłoś problem</button>}
           </div>
