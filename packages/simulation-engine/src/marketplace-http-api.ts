@@ -311,17 +311,17 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
 
       const adminAuditRoute = request.method === "GET" && path === "/v1/admin/abuse/audit";
       const adminHistoryRoute = request.method === "GET"
-        ? path.match(/^\\/v1\\/admin\\/abuse\\/accounts\\/([0-9a-f-]{36})\\/history$/i)
+        ? path.match(/^\/v1\/admin\/abuse\/accounts\/([0-9a-f-]{36})\/history$/i)
         : null;
       const adminOverviewRoute = request.method === "GET" && path === "/v1/admin/abuse/overview";
       const adminAccountsRoute = request.method === "GET" && path === "/v1/admin/abuse/accounts";
       const adminConfigRoute = request.method === "PATCH" && path === "/v1/admin/abuse/config";
       const adminReviewRoute = request.method === "PATCH"
-        ? path.match(/^\\/v1\\/admin\\/abuse\\/accounts\\/([0-9a-f-]{36})\\/review$/i)
+        ? path.match(/^\/v1\/admin\/abuse\/accounts\/([0-9a-f-]{36})\/review$/i)
         : null;
       if (adminOverviewRoute || adminAccountsRoute || adminConfigRoute || adminReviewRoute || adminAuditRoute || adminHistoryRoute) {
         const authHeader = request.headers.get("authorization");
-        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) {
+        if (!authHeader || !/^Bearer\s+\S+$/i.test(authHeader)) {
           throw new HttpError(401, "Bearer authentication is required");
         }
         let identity: VerifiedMarketplaceIdentity;
