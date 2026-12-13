@@ -14,8 +14,6 @@ export interface NeonBetterAuthOptions {
   jwksUrl: string;
   /** Expected issuer. For Neon Managed Better Auth, use the auth URL origin. */
   issuer: string;
-  /** Expected audience. Keep this equal to the configured API audience. */
-  audience: string;
   /** Optional verifier injection for deterministic cryptographic tests. */
   jwks?: Parameters<typeof jwtVerify>[1];
 }
@@ -77,19 +75,16 @@ export function createNeonBetterAuthAuthenticator(
   options: NeonBetterAuthOptions,
 ): MarketplaceAuthenticator {
   const issuerUrl = new URL(options.issuer);
-  const audienceUrl = new URL(options.audience);
   const jwksUrl = new URL(options.jwksUrl);
-  if (issuerUrl.protocol !== "https:" || audienceUrl.protocol !== "https:" || jwksUrl.protocol !== "https:") {
-    throw new Error("Neon Auth issuer, audience and JWKS URL must use HTTPS");
+  if (issuerUrl.protocol !== "https:" || jwksUrl.protocol !== "https:") {
+    throw new Error("Neon Auth issuer and JWKS URL must use HTTPS");
   }
-  if (issuerUrl.username || issuerUrl.password || audienceUrl.username || audienceUrl.password ||
-      jwksUrl.username || jwksUrl.password) {
+  if (issuerUrl.username || issuerUrl.password || jwksUrl.username || jwksUrl.password) {
     throw new Error("Neon Auth URLs must not contain credentials");
   }
 
   const jwks = options.jwks ?? createRemoteJWKSet(jwksUrl);
   const normalizedIssuer = issuerUrl.origin;
-  const normalizedAudience = audienceUrl.origin;
 
   return {
     async verifyAuthorizationHeader(value: string): Promise<VerifiedMarketplaceIdentity> {
@@ -98,9 +93,8 @@ export function createNeonBetterAuthAuthenticator(
 
       const { payload, protectedHeader } = await jwtVerify(match[1], jwks, {
         issuer: normalizedIssuer,
-        audience: normalizedAudience,
         algorithms: [...ALLOWED_ALGORITHMS],
-        requiredClaims: ["sub", "iss", "aud", "iat", "exp"],
+        requiredClaims: ["sub", "iss", "iat", "exp"],
         maxTokenAge: "15m",
         clockTolerance: 5,
       });
