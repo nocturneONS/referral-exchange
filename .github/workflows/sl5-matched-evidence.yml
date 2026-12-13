@@ -1,0 +1,74 @@
+name: SL5 Matched Evidence Matrix
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Unique reproducible campaign identifier"
+        required: true
+        default: "sl5-matched-controls"
+        type: string
+      seed:
+        description: "Deterministic random seed"
+        required: true
+        default: "20261214"
+        type: string
+      users:
+        description: "Synthetic population size"
+        required: true
+        default: "500"
+        type: string
+      founding:
+        description: "Founding cohort size"
+        required: true
+        default: "25"
+        type: string
+      exchanges:
+        description: "Attack exchanges per scenario; an equal-sized organic control background is added to adversarial scenarios"
+        required: true
+        default: "1200"
+        type: string
+      as_of:
+        description: "Fixed ISO timestamp for deterministic experiment"
+        required: true
+        default: "2026-12-14T10:00:00.000Z"
+        type: string
+
+concurrency:
+  group: sl5-matched-evidence-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  evidence-matrix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - run: npm test
+      - run: npx vitest run tests/scenario-evidence-evaluation.test.ts
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Run matched SL5 evidence matrix
+        run: >
+          npm run simulate --
+          --evidence-matrix
+          --seed="${{ inputs.seed }}"
+          --users="${{ inputs.users }}"
+          --founding="${{ inputs.founding }}"
+          --exchanges="${{ inputs.exchanges }}"
+          --run-id="${{ inputs.run_id }}"
+          --as-of="${{ inputs.as_of }}"
+      - name: Normalize report line endings
+        run: node scripts/normalize-sl5-evidence-report.mjs "${{ inputs.run_id }}"
+      - name: Upload matched evidence reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: sl5-matched-${{ inputs.run_id }}
+          path: |
+            reports/${{ inputs.run_id }}.sl5-scenario-evidence.json
+            reports/${{ inputs.run_id }}.sl5-scenario-evidence.md
+          if-no-files-found: error
+          retention-days: 30
