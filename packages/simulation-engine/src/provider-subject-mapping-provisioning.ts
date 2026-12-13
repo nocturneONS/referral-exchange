@@ -53,3 +53,23 @@ export function providerSubjectMappingDigest(mappingKey: string, sourceId: strin
     .update(subjectReference, "utf8")
     .digest();
 }
+
+export function validateProviderSubjectReferenceInput(input: unknown): { sourceId: string; subjectReference: string } {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    throw new Error("stdin must contain one JSON object");
+  }
+  const value = input as Record<string, unknown>;
+  const { sourceId, subjectReference } = value;
+  if (typeof sourceId !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(sourceId)) {
+    throw new Error("Invalid sourceId");
+  }
+  if (
+    typeof subjectReference !== "string" ||
+    subjectReference.length < 1 ||
+    subjectReference.length > 512 ||
+    subjectReference.trim() !== subjectReference
+  ) {
+    throw new Error("Invalid subjectReference");
+  }
+  return { sourceId, subjectReference };
+}
