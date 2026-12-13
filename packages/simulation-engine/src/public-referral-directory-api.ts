@@ -164,6 +164,8 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         JOIN referral_programs rp ON rp.provider_id=p.provider_id AND rp.program_status='active'
         JOIN program_market_variants v ON v.program_id=rp.program_id AND v.variant_id=$3 AND v.status='active'
         WHERE p.provider_id=$2 AND p.status='active'
+          AND (SELECT count(*) FROM public_referrals prior
+               WHERE prior.owner_account_id=$1 AND prior.created_at > clock_timestamp() - interval '24 hours') < 10
         RETURNING referral_id AS "referralId", status`,
         [accountId, providerId, marketVariantId, title, category, description,
          encrypted.referralUrlCiphertext ? Buffer.from(encrypted.referralUrlCiphertext, "base64") : null,
