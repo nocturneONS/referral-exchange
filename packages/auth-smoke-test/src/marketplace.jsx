@@ -3,7 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   marketplaceGetSession, marketplaceSignIn, marketplaceSignUp, marketplaceSignOut,
   marketplaceListOffers, marketplaceListExchanges, marketplaceCreateOffer,
-  marketplaceOfferAction, marketplaceExchangeAction, callMarketplaceGetReferral,
+  marketplaceOfferAction, marketplaceExchangeAction, callMarketplaceGetReferral,\n  marketplaceVerifyEmail, callMarketplaceRequestExchange,
 } from "./auth.js";
 import "./style.css";
 
@@ -19,7 +19,7 @@ function App() {
   const [user, setUser] = useState(null);
   const [mode, setMode] = useState("signin");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState("");\n  const [otp, setOtp] = useState("");\n  const [pendingVerification, setPendingVerification] = useState(false);
   const [displayName, setDisplayName] = useState("");
   const [offers, setOffers] = useState([]);
   const [exchanges, setExchanges] = useState([]);
@@ -103,7 +103,7 @@ function App() {
   }
   async function reveal(exchangeId) {
     const result = await task(() => callMarketplaceGetReferral(exchangeId), "Dane referralowe są dostępne tylko w tej sesji.");
-    if (result?.ok) setRevealedReferral(result.body?.data || {});
+    if (result?.ok) setRevealedReferral({ ...(result.body?.data || {}), exchangeId });
   }
   async function signOut() {
     await task(async () => { await marketplaceSignOut(); setUser(null); setActiveTab("discover"); }, "Wylogowano.");
@@ -142,7 +142,7 @@ function App() {
 
       {activeTab === "account" && <div className="auth-layout"><div><p className="market-kicker">TWOJE KONTO</p><h2>{mode === "signin" ? "Witaj ponownie." : "Dołącz do wymiany."}</h2><p>Zaloguj się, aby publikować oferty i zarządzać swoimi wymianami.</p></div><form className="market-form auth-card" onSubmit={mode === "signin" ? signIn : signUp}>
         <div className="form-tabs"><button type="button" className={mode === "signin" ? "selected" : ""} onClick={() => setMode("signin")}>Logowanie</button><button type="button" className={mode === "signup" ? "selected" : ""} onClick={() => setMode("signup")}>Rejestracja</button></div>
-        {mode === "signup" && <label>Nazwa wyświetlana<input required minLength="2" maxLength="80" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Jak mamy Cię nazywać?"/></label>}
+        {pendingVerification ? <><label>Kod weryfikacyjny<input required value={otp} onChange={e=>setOtp(e.target.value)} autoComplete="one-time-code" placeholder="Kod z wiadomości e-mail"/></label><button className="form-submit" disabled={busy || otp.trim().length < 4} onClick={verifyEmail}>Potwierdź adres e-mail →</button></> : <>{mode === "signup" && <label>Nazwa wyświetlana<input required minLength="2" maxLength="80" value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Jak mamy Cię nazywać?"/></label>}
         <label>Adres e-mail<input required type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="ty@przyklad.com"/></label>
         <label>Hasło<input required type="password" minLength="8" autoComplete={mode === "signin" ? "current-password" : "new-password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Minimum 8 znaków"/></label>
         <button className="form-submit" disabled={busy}>{busy ? "Chwileczkę…" : mode === "signin" ? "Zaloguj się →" : "Utwórz konto →"}</button>
