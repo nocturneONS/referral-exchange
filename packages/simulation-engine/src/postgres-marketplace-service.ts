@@ -12,6 +12,7 @@ export interface CreateOfferInput {
   actorAccountId: string;
   idempotencyKey: string;
   programId: string;
+  marketVariantId: string;
   title: string;
   description?: string;
   rewardSummary?: string;
@@ -264,6 +265,7 @@ export class PostgresMarketplaceService {
 
   async createOffer(input: CreateOfferInput): Promise<string> {
     uuid(input.programId, "programId");
+    uuid(input.marketVariantId, "marketVariantId");
     nonblank(input.title, "title");
     if (input.title.trim().length < 3 || input.title.length > 120) throw new Error("title must be 3–120 characters");
     if ((input.description?.length ?? 0) > 4000 || (input.rewardSummary?.length ?? 0) > 500) {
@@ -276,18 +278,20 @@ export class PostgresMarketplaceService {
       throw new Error("encryptionKeyRef cannot be supplied without encrypted referral data");
     }
     return this.command(input.actorAccountId, input.idempotencyKey, "create_offer", "offer", {
-      programId: input.programId, title: input.title.trim(), description: input.description ?? "",
+      programId: input.programId, marketVariantId: input.marketVariantId, title: input.title.trim(), description: input.description ?? "",
       rewardSummary: input.rewardSummary ?? "", referralUrlCiphertext: input.referralUrlCiphertext ?? null,
       referralCodeCiphertext: input.referralCodeCiphertext ?? null, encryptionKeyRef: input.encryptionKeyRef ?? null,
     }, async client => {
       const result = await client.query<{ offer_id: string }>(
-        `INSERT INTO referral_offers (owner_account_id, program_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref)
-         SELECT a.account_id, p.program_id, $3, $4, $5, $6, $7, $8
-         FROM accounts a CROSS JOIN referral_programs p
+        `INSERT INTO referral_offers (owner_account_id, program_id, market_variant_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref)
+         SELECT a.account_id, p.program_id, mv.variant_id, $4, $5, $6, $7, $8, $9
+         FROM accounts a
+         JOIN referral_programs p ON p.program_id = $2::uuid AND p.program_status = 'active'
+         JOIN referral_providers provider ON provider.provider_id = p.provider_id AND provider.status = 'active'
+         JOIN program_market_variants mv ON mv.program_id = p.program_id AND mv.variant_id = $3::uuid AND mv.status = 'active'
          WHERE a.account_id = $1::uuid AND a.account_status = 'active'
-           AND p.program_id = $2::uuid AND p.program_status = 'active'
          RETURNING offer_id`,
-        [input.actorAccountId, input.programId, input.title.trim(), input.description ?? "", input.rewardSummary ?? "", input.referralUrlCiphertext ?? null, input.referralCodeCiphertext ?? null, input.encryptionKeyRef ?? null],
+        [input.actorAccountId, input.programId, input.marketVariantId, input.title.trim(), input.description ?? "", input.rewardSummary ?? "", input.referralUrlCiphertext ?? null, input.referralCodeCiphertext ?? null, input.encryptionKeyRef ?? null],
       );
       if (!result.rows[0]) throw new Error("Active account and active referral program are required");
       return { id: result.rows[0].offer_id, event: {
