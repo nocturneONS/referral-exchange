@@ -99,6 +99,29 @@ describe("marketplace HTTP command API", () => {
     expect(decryptReferral).not.toHaveBeenCalled();
   });
 
+  it("does not reveal referral data to a different authenticated account", async () => {
+    const { service } = setup();
+    const outsiderAccountId = "44444444-4444-4444-8444-444444444444";
+    service.provisionAccount = vi.fn().mockResolvedValue(outsiderAccountId);
+    service.getReferralForExchange = vi.fn().mockResolvedValue(null);
+    const decryptReferral = vi.fn();
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator: { verifyAuthorizationHeader: vi.fn().mockResolvedValue({
+        ...identity, subjectId: "different-verified-subject",
+      }) },
+      decryptReferral,
+    });
+    const response = await handler(new Request(`https://marketplace.test/v1/me/exchanges/${exchangeId}/referral`, {
+      headers: { authorization: "Bearer outsider-token" },
+    }));
+    expect(response.status).toBe(404);
+    expect(service.getReferralForExchange).toHaveBeenCalledWith({
+      accountId: outsiderAccountId, exchangeId,
+    });
+    expect(decryptReferral).not.toHaveBeenCalled();
+  });
+
   it("encrypts referral secrets only for an authenticated HTTPS request", async () => {
     const { handler, authenticator } = setup();
     const response = await handler(request("/v1/me/encrypt-referral", {
