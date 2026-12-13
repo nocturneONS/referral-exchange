@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/matrix-referral-wizard
+      - feature/matrix-referral-wizard-v2
   pull_request:
     branches:
       - main
