@@ -29,10 +29,15 @@ For each provider, implement and review all of the following:
    never be stored in PostgreSQL, repository files, logs, or callback responses.
    A database row containing a secret reference is not itself a secret manager.
 3. **Subject resolver** — map the provider's external account/customer reference
-   to one internal account using a reviewed, provider-scoped mapping. Do not
-   accept `subjectId`, `accountId`, `actorId`, or verification flags from the
-   callback payload as authoritative identity. Unknown or ambiguous mappings
-   must be rejected.
+   to one internal account using the asynchronous
+   `PostgresProviderSubjectResolver`. Migration
+   `010_provider_subject_mappings.sql` stores only a provider-scoped HMAC-SHA256
+   digest of the external reference, not the raw identifier. The resolver also
+   requires an active provider source, active mapping and active internal account.
+   Unknown, revoked, locked, closed or ambiguous mappings fail closed. Mapping
+   creation/revocation is intentionally not exposed to callbacks or the runtime
+   role; it must be an operator-controlled workflow. Do not accept `subjectId`,
+   `accountId`, `actorId`, or verification flags from callback payloads.
 4. **Provider normalizer** — validate the provider's actual documented payload
    schema and map only verified facts into the allow-listed event type/version.
    Do not infer `exchange.completed` from a generic status string without
@@ -72,8 +77,15 @@ The HTTP handler enforces JSON content type and a bounded request body.
 - Choose the first provider and obtain its official webhook documentation.
 - Confirm signature canonicalization, timestamp semantics, retry policy,
   delivery-ID stability, event finality, and reversal/refund behavior.
-- Design a provider-scoped external-identity mapping with unique constraints
-  and a controlled account-linking workflow.
+- Provision a separate random mapping key (at least 32 bytes) as a Worker secret.
+  It must be different from all provider HMAC secrets and the referral-encryption
+  key. Never store it in source control or the database.
+- Build a controlled operator workflow to insert/revoke mappings. Provisioning
+  tooling must calculate `providerSubjectReferenceDigest(mappingKey, sourceId,
+  subjectReference)` and insert only the resulting digest, source ID and internal
+  account UUID. Never expose this write capability to provider callbacks.
+- Design and audit account-linking, duplicate-account conflict and unlink/revoke
+  procedures before mapping real users.
 - Define how each provider secret is provisioned, rotated, and revoked without
   putting raw values in the database.
 - Add a provider-specific normalizer and fixtures from documented sample
@@ -95,3 +107,20 @@ above exist.
 
 No provider has been selected in this project yet. Consequently, this document
 does not invent a vendor schema, secret name, callback URL, or event mapping.
+
+
+## Provider subject mapping implementation
+
+The repository now includes `PostgresProviderSubjectResolver` and migration
+`010_provider_subject_mappings.sql`. The table has a provider-scoped primary
+key over `(source_id, external_subject_digest)`; the runtime role receives
+SELECT only. Raw provider account references are converted to a keyed
+HMAC-SHA256 digest using a dedicated mapping key. The resolver joins the active
+provider registry and active platform account, rejects ambiguous results, and
+returns no match for revoked or inactive records.
+
+The resolver is implemented and unit-tested but is not yet wired into the
+Cloudflare Worker. Migration 010 is committed to the feature branch only and
+has **not** been applied to Neon. Applying it requires separate explicit
+approval. A future provisioning utility and provider-specific normalizers are
+still required before a provider can be activated.
