@@ -134,7 +134,6 @@ function createAuthenticator(env: ReferralExchangeWorkerEnv): MarketplaceAuthent
   return createNeonBetterAuthAuthenticator({
     jwksUrl: required(env.NEON_AUTH_JWKS_URL, "NEON_AUTH_JWKS_URL"),
     issuer,
-    audience: issuer,
   });
 }
 
