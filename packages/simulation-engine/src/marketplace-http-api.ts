@@ -601,6 +601,22 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
       }
       throw new HttpError(404, "Route not found");
     } catch (error) {
+      if (!(error instanceof HttpError)) {
+        const dbError = error && typeof error === "object"
+          ? error as { name?: unknown; code?: unknown; constraint?: unknown; table?: unknown; column?: unknown }
+          : {};
+        // Log only structured PostgreSQL diagnostics. Never log request bodies,
+        // credentials, SQL text, referral secrets, or raw database messages.
+        console.error("marketplace_api_unhandled_error", {
+          method: request.method,
+          path,
+          errorName: typeof dbError.name === "string" ? dbError.name : "Error",
+          postgresCode: typeof dbError.code === "string" ? dbError.code : undefined,
+          constraint: typeof dbError.constraint === "string" ? dbError.constraint : undefined,
+          table: typeof dbError.table === "string" ? dbError.table : undefined,
+          column: typeof dbError.column === "string" ? dbError.column : undefined,
+        });
+      }
       return errorResponse(error);
     }
   };
