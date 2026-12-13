@@ -326,8 +326,12 @@ function App() {
     const result = await task(() => callMarketplaceGetReferral(exchangeId), "Dane referralowe są dostępne tylko w tej sesji.");
     if (result?.ok) setRevealedReferral({ ...(result.body?.data || {}), exchangeId });
   }
+  function beginReferralFlow(destination) {
+    if (!user) { setNotice("Zaloguj się lub utwórz konto, aby dodać referral."); setActiveTab("account"); return; }
+    setCreateDestination(destination); setCreateStep(1); setProviderSearch(""); setActiveTab("wizard");
+  }
   async function signOut() {
-    await task(async () => { await marketplaceSignOut(); setUser(null); setActiveTab("discover"); }, "Wylogowano.");
+    await task(async () => { await marketplaceSignOut(); setUser(null); setActiveTab("start"); }, "Wylogowano.");
   }
 
   return <main className="market-shell" data-theme={theme}>
@@ -389,10 +393,10 @@ function App() {
         <h1>Co chcesz <em>zrobić?</em></h1>
         <p className="rx-subtitle">Wybierz, jak chcesz wykorzystać swój referral.</p>
         <div className="rx-choice-grid">
-          <button className="rx-choice rx-choice-catalog" onClick={() => { setCreateDestination("directory"); setCreateStep(1); setActiveTab("wizard"); }}>
+          <button className="rx-choice rx-choice-catalog" onClick={() => beginReferralFlow("directory")}>
             <span className="rx-choice-icon">▱</span><h2>Katalog</h2><p>Chcesz dodać referral do katalogu?</p><strong>Dodaj do katalogu <span>→</span></strong>
           </button>
-          <button className="rx-choice rx-choice-exchange" onClick={() => { setCreateDestination("exchange"); setCreateStep(1); setActiveTab("wizard"); }}>
+          <button className="rx-choice rx-choice-exchange" onClick={() => beginReferralFlow("exchange")}>
             <span className="rx-choice-icon">⇄</span><h2>Giełda</h2><p>Wolisz wystawić referral na giełdzie?</p><strong>Wystaw na giełdę <span>→</span></strong>
           </button>
         </div>
