@@ -58,12 +58,18 @@ deploy. The deploy step requires the repository Actions secret
 `CLOUDFLARE_API_TOKEN`; never put that token in source control or chat.
 
 The runtime database grants are tracked in
-`migrations/007_marketplace_runtime_grants.sql`. They are assigned to the
-NOLOGIN `referral_exchange_marketplace_runtime` group inherited by the
-dedicated test login. The runtime cannot delete records, mutate the append-only
-event ledger, or modify evidence-source registries. Keep the Worker private;
-a separate explicit approval is required before adding any public URL, route,
-or custom domain.
+`migrations/007_marketplace_runtime_grants.sql`, narrowed for updates by
+`migrations/008_marketplace_runtime_column_grants.sql`, and narrowed for offer
+reads by `migrations/009_marketplace_offer_column_select.sql`. The last migration
+removes table-wide SELECT on offers and grants only the fields used by the API;
+this includes encrypted referral fields because the trusted Worker must decrypt
+them for an eligible requester. These grants do not replace requester checks in
+the application service. They are assigned to the NOLOGIN
+`referral_exchange_marketplace_runtime` group inherited by the dedicated test
+login. The runtime cannot delete records, mutate the append-only event ledger,
+or modify evidence-source registries. Keep the Worker private; a separate
+explicit approval is required before adding any public URL, route, or custom
+domain.
 
 The esbuild artifact produced on ordinary pushes is a diagnostic bundle only;
 the actual deploy uses Wrangler's Cloudflare-aware bundler so Node compatibility
