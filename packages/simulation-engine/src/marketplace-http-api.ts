@@ -304,6 +304,84 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         }
       }
 
+
+      const adminOverviewRoute = request.method === "GET" && path === "/v1/admin/abuse/overview";
+      const adminAccountsRoute = request.method === "GET" && path === "/v1/admin/abuse/accounts";
+      const adminConfigRoute = request.method === "PATCH" && path === "/v1/admin/abuse/config";
+      const adminReviewRoute = request.method === "PATCH"
+        ? path.match(/^\\/v1\\/admin\\/abuse\\/accounts\\/([0-9a-f-]{36})\\/review$/i)
+        : null;
+      if (adminOverviewRoute || adminAccountsRoute || adminConfigRoute || adminReviewRoute) {
+        const authHeader = request.headers.get("authorization");
+        if (!authHeader || !/^Bearer\\s+\\S+$/i.test(authHeader)) {
+          throw new HttpError(401, "Bearer authentication is required");
+        }
+        let identity: VerifiedMarketplaceIdentity;
+        try { identity = await options.authenticator.verifyAuthorizationHeader(authHeader); }
+        catch { throw new HttpError(401, "Authentication failed"); }
+        if (!identity || !identity.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
+          throw new HttpError(401, "Authentication did not provide a verified account identity");
+        }
+        const adminAccountId = await provisionAuthenticatedAccount(options, identity, request);
+        if (!await options.service.isMarketplaceAdmin(adminAccountId)) {
+          throw new HttpError(403, "Administrator access is required");
+        }
+        if (adminOverviewRoute) {
+          return json(200, { data: await options.service.getAbuseAdminOverview() });
+        }
+        if (adminAccountsRoute) {
+          const riskLevel = url.searchParams.get("riskLevel") ?? undefined;
+          const reviewStatus = url.searchParams.get("reviewStatus") ?? undefined;
+          if (riskLevel && !["low", "review", "step_up"].includes(riskLevel)) {
+            throw new HttpError(400, "riskLevel is invalid");
+          }
+          if (reviewStatus && !["unreviewed", "reviewed", "false_positive", "escalated"].includes(reviewStatus)) {
+            throw new HttpError(400, "reviewStatus is invalid");
+          }
+          const accounts = await options.service.listAbuseRiskAccounts({
+            ...(riskLevel ? { riskLevel: riskLevel as "low" | "review" | "step_up" } : {}),
+            ...(reviewStatus ? { reviewStatus: reviewStatus as "unreviewed" | "reviewed" | "false_positive" | "escalated" } : {}),
+          });
+          return json(200, { data: { accounts } });
+        }
+        if (adminConfigRoute) {
+          const body = await readJson(request, maxBodyBytes);
+          const keys = [
+            "review_accounts_1h", "step_up_accounts_1h",
+            "review_accounts_24h", "step_up_accounts_24h",
+            "review_accounts_7d", "step_up_accounts_7d",
+          ] as const;
+          assertOnlyKeys(body, keys);
+          if (keys.some(key => !Number.isInteger(body[key]) || Number(body[key]) < 2 || Number(body[key]) > 1000)) {
+            throw new HttpError(400, "Every threshold must be an integer between 2 and 1000");
+          }
+          const config = Object.fromEntries(keys.map(key => [key, Number(body[key])])) as unknown as IpRiskThresholds;
+          if (config.step_up_accounts_1h <= config.review_accounts_1h ||
+              config.step_up_accounts_24h <= config.review_accounts_24h ||
+              config.step_up_accounts_7d <= config.review_accounts_7d) {
+            throw new HttpError(400, "Each step-up threshold must be higher than its review threshold");
+          }
+          const updated = await options.service.updateAbuseRiskConfig({ actorAccountId: adminAccountId, config });
+          return json(200, { data: { config: updated } });
+        }
+        if (adminReviewRoute) {
+          const body = await readJson(request, maxBodyBytes);
+          assertOnlyKeys(body, ["reviewStatus", "note"]);
+          const reviewStatus = requireString(body, "reviewStatus", 32);
+          if (!["unreviewed", "reviewed", "false_positive", "escalated"].includes(reviewStatus)) {
+            throw new HttpError(400, "reviewStatus is invalid");
+          }
+          const note = body.note === undefined || body.note === null ? null : editableString(body, "note", 1000);
+          await options.service.reviewAbuseAccount({
+            actorAccountId: adminAccountId,
+            targetAccountId: adminReviewRoute[1]!,
+            reviewStatus: reviewStatus as "unreviewed" | "reviewed" | "false_positive" | "escalated",
+            note,
+          });
+          return json(200, { data: { accountId: adminReviewRoute[1], reviewStatus } });
+        }
+      }
+
       const isOfferPatch = request.method === "PATCH" && /^\/v1\/offers\/[0-9a-f-]{36}$/i.test(path);
       if (request.method !== "POST" && !isOfferPatch) return json(405, { error: "Method not allowed" });
       const authHeader = request.headers.get("authorization");
