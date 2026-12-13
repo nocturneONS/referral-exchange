@@ -85,7 +85,7 @@ describe("public referral directory input security", () => {
 
   it("rejects invalid UUIDs in owner and moderation routes before querying the database", async () => {
     const { deps, db } = setup();
-    const request = new Request("https://marketplace.test/v1/directory/me/referrals/not-a-uuid", {
+    const request = new Request("https://marketplace.test/v1/directory/me/referrals/00000000-0000-0000-0000-000000000000", {
       method: "PATCH",
       headers: {
         authorization: "Bearer valid-test-token",
