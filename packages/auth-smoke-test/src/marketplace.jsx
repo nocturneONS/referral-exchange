@@ -21,6 +21,13 @@ const statusNames = {
 const moneylessDate = (value) => value ? new Date(value).toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: "numeric" }) : "—";
 
 function App() {
+  const [theme, setTheme] = useState(() => {
+    try { return localStorage.getItem("referral-exchange-theme") || "dark"; } catch { return "dark"; }
+  });
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem("referral-exchange-theme", theme); } catch {}
+  }, [theme]);
   const [user, setUser] = useState(null);
   const [mode, setMode] = useState("signin");
   const [email, setEmail] = useState("");
@@ -318,7 +325,7 @@ function App() {
     await task(async () => { await marketplaceSignOut(); setUser(null); setActiveTab("discover"); }, "Wylogowano.");
   }
 
-  return <main className="market-shell">
+  return <main className="market-shell" data-theme={theme}>
     <header className="market-header">
       <a className="market-brand" href="#" aria-label="Referral Exchange — strona główna"><span className="market-mark">↔</span><b>Referral Exchange</b></a>
       <nav className="market-nav">
@@ -327,7 +334,7 @@ function App() {
         <button className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>Katalog publiczny</button>
         {user && <><button className={activeTab === "create" ? "nav-active" : ""} onClick={() => setActiveTab("create")}>＋ Dodaj referral</button><button className={activeTab === "propose-provider" ? "nav-active" : ""} onClick={() => { setActiveTab("propose-provider"); refreshMyProviderProposals().catch(e => setError(e.message)); }}>Zaproponuj dostawcę</button><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Moje wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty <span className="nav-count">{myOffers.length}</span></button>{adminAccess && <><button className={activeTab === "provider-admin" ? "nav-active" : ""} onClick={() => { setActiveTab("provider-admin"); refreshAdminProviderProposals().catch(e => setError(e.message)); }}>Dostawcy · admin</button><button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}>Antyfraud</button></>}</>}
       </nav>
-      <div className="market-account">{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <button onClick={() => setActiveTab("account")}>Zaloguj się</button>}</div>
+      <div className="market-account"><button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"} title={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><span>{theme === "dark" ? "Light" : "Dark"}</span></button>{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <button onClick={() => setActiveTab("account")}>Zaloguj się</button>}</div>
     </header>
 
     <section className="market-hero marketplace-hero">
