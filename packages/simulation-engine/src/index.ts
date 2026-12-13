@@ -49,3 +49,19 @@ export * from "./provider-callback-http-api.js";
 export * from "./neon-better-authenticator.js";
 export * from "./postgres-provider-subject-resolver.js";
 export * from "./provider-normalizer-registry.js";
+
+export {
+  SIMULATION_LAB_VERSION,
+  validateSimulationRunConfig,
+  createSimulationRunManifest,
+  transitionSimulationRun,
+  isTerminalSimulationRunStatus,
+} from "./simulation-run-manifest.js";
+export type {
+  SimulationRunStatus,
+  SimulationEnvironment,
+  SimulationRunConfig as SimulationLabRunConfig,
+  SimulationRunManifest,
+} from "./simulation-run-manifest.js";
+
+export * from "./local-simulation-lab.js";
