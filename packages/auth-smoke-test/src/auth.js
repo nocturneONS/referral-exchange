@@ -112,8 +112,8 @@ export async function callMarketplaceEncryptReferral({ referralUrl, referralCode
       return {
         status: response.status,
         ok: false,
-        body: encryptedBody,
-        error: encryptedBody?.error || `Worker odrzucił żądanie szyfrowania (HTTP ${response.status}).`,
+        body,
+        error: body?.error || `Worker odrzucił żądanie szyfrowania (HTTP ${response.status}).`,
       };
     }
     const data = body?.data ?? {};
