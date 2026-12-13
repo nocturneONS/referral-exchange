@@ -60,3 +60,5 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+# Trigger deployment for merged public directory and theme switch.
