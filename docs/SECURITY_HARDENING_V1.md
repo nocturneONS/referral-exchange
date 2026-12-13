@@ -51,13 +51,13 @@ These checks are local/test code changes. They do not write to Neon, create acco
 ## Worker exposure review
 
 - The test Worker workflow now deploys only on an explicit `workflow_dispatch`; ordinary pushes build and upload a diagnostic bundle only.
-- The Wrangler deployment configuration sets `workers_dev: false` and `preview_urls: false`, so this test Worker is not assigned a public workers.dev or preview URL. No custom domain or route is configured.
+- The Wrangler deployment configuration keeps the existing `workers_dev: true` API hostname because the beta frontend calls it directly, while `preview_urls: false` prevents additional preview endpoints. No custom domain or route is configured.
 - HSTS is scoped to the Worker hostname (`max-age=31536000`) and deliberately omits `includeSubDomains`, because `workers.dev` is a shared parent domain.
-- This change intentionally prevents accidental public exposure. A future publicly reachable API requires a separate explicit decision and a deliberate route/domain configuration.
+- The API is already publicly reachable on its test `workers.dev` hostname. CORS is not an access-control boundary; bearer-token verification and server-side authorization remain mandatory. A future production endpoint requires a separate explicit decision.
 
 ## Rate limiting deployment requirement
 
-The current API has a per-account daily referral-submission cap, but that is not a substitute for edge rate limiting: public search/detail reads, reports, authentication attempts, and requests made before account provisioning can still be flooded. The Worker does not yet have a configured Cloudflare rate-limiting binding or account-level WAF rate-limit rules. Before public exposure, configure edge limits for at least:
+The current API has a per-account daily referral-submission cap, but that is not a substitute for edge rate limiting: public search/detail reads, reports, authentication attempts, and requests made before account provisioning can still be flooded. The Worker does not yet have configured Cloudflare edge rate-limiting rules or an application-level shared atomic limiter. Before public exposure, configure edge limits for at least:
 - unauthenticated public directory search and detail reads (per source IP);
 - authentication and account-provisioning routes (per source IP, with stricter burst limits);
 - referral submission and reports (per account plus edge IP);
