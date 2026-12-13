@@ -78,6 +78,10 @@ beforeAll(async () => {
   const migration5 = await readFile(new URL("../migrations/005_marketplace_offer_events.sql", import.meta.url), "utf8");
   const migration6 = await readFile(new URL("../migrations/006_marketplace_runtime_support.sql", import.meta.url), "utf8");
   const migration12 = await readFile(new URL("../migrations/012_exchange_two_party_completion.sql", import.meta.url), "utf8");
+  const migration13 = await readFile(new URL("../migrations/013_shared_ip_abuse_signals.sql", import.meta.url), "utf8");
+  const migration14 = await readFile(new URL("../migrations/014_abuse_admin_console.sql", import.meta.url), "utf8");
+  const migration15 = await readFile(new URL("../migrations/015_provider_catalog_and_proposals.sql", import.meta.url), "utf8");
+  const migration16 = await readFile(new URL("../migrations/016_provider_proposal_program_name.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
@@ -85,6 +89,10 @@ beforeAll(async () => {
   await pool.query(migration5);
   await pool.query(migration6);
   await pool.query(migration12);
+  await pool.query(migration13);
+  await pool.query(migration14);
+  await pool.query(migration15);
+  await pool.query(migration16);
   await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
 
