@@ -22,6 +22,7 @@ function setup() {
     updateOffer: vi.fn().mockResolvedValue(offerId),
     listActiveOffers: vi.fn().mockResolvedValue([{ offerId, title: "Hosting referral" }]),
     listMyExchanges: vi.fn().mockResolvedValue([{ exchangeId, exchangeStatus: "requested" }]),
+    listMyOffers: vi.fn().mockResolvedValue([{ offerId, title: "My offer", offerStatus: "active" }]),
     getReferralForExchange: vi.fn().mockResolvedValue(null),
     requestExchange: vi.fn().mockResolvedValue(exchangeId),
     acceptExchange: vi.fn().mockResolvedValue(exchangeId),
@@ -156,6 +157,26 @@ describe("marketplace HTTP command API", () => {
     const invalidPage = await handler(new Request("https://marketplace.test/v1/offers?limit=500"));
     expect(invalidPage.status).toBe(400);
     expect(service.listActiveOffers).toHaveBeenCalledTimes(1);
+  });
+
+  it("serves only the authenticated account's own offers with bounded pagination", async () => {
+    const { handler, service } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/me/offers?limit=7&offset=2", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { offers: [{ offerId, title: "My offer", offerStatus: "active" }] } });
+    expect(service.provisionAccount).toHaveBeenCalledWith({
+      authProvider: identity.authProvider, verifiedSubjectId: identity.subjectId,
+      handle: identity.handle, displayName: identity.displayName,
+    });
+    expect(service.listMyOffers).toHaveBeenCalledWith({ accountId, limit: 7, offset: 2 });
+    const unauthenticated = await handler(new Request("https://marketplace.test/v1/me/offers"));
+    expect(unauthenticated.status).toBe(401);
+    const invalid = await handler(new Request("https://marketplace.test/v1/me/offers?limit=51", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(invalid.status).toBe(400);
   });
 
   it("serves only the authenticated account's exchanges", async () => {
