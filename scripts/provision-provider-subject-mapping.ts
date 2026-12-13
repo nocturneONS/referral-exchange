@@ -1,43 +1,11 @@
-import { createHmac } from "node:crypto";
+import { providerSubjectMappingDigest, validateProviderSubjectMappingInput } from "../packages/simulation-engine/src/provider-subject-mapping-provisioning.js";
 import { stdin } from "node:process";
 import { Client } from "pg";
-
-interface MappingInput {
-  sourceId: string;
-  subjectReference: string;
-  accountId: string;
-}
 
 async function readStdin(): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of stdin) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   return Buffer.concat(chunks).toString("utf8");
-}
-
-function validate(input: unknown): MappingInput {
-  if (!input || typeof input !== "object" || Array.isArray(input)) {
-    throw new Error("stdin must contain one JSON object");
-  }
-  const value = input as Record<string, unknown>;
-  const { sourceId, subjectReference, accountId } = value;
-  if (typeof sourceId !== "string" || !/^[A-Za-z0-9._:-]{1,128}$/.test(sourceId)) {
-    throw new Error("Invalid sourceId");
-  }
-  if (
-    typeof subjectReference !== "string" ||
-    subjectReference.length < 1 ||
-    subjectReference.length > 512 ||
-    subjectReference.trim() !== subjectReference
-  ) {
-    throw new Error("Invalid subjectReference");
-  }
-  if (
-    typeof accountId !== "string" ||
-    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(accountId)
-  ) {
-    throw new Error("Invalid accountId (expected UUID)");
-  }
-  return { sourceId, subjectReference, accountId };
 }
 
 async function main(): Promise<void> {
