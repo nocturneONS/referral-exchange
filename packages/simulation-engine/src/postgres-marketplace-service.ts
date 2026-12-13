@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { PgClient, PgPool } from "./postgres-event-store.js";
+import { calculateIpCoAccessRisk, DEFAULT_IP_RISK_THRESHOLDS, type IpRiskThresholds } from "./abuse-risk.js";
 
 export interface MarketplaceServiceOptions {
   pool: PgPool;
@@ -724,4 +725,75 @@ export class PostgresMarketplaceService {
       } };
     });
   }
+
+  /** Store only keyed IP fingerprints and refresh a non-blocking risk assessment. */
+  async recordAccountIpObservation(input: { accountId: string; ipFingerprint: Buffer }): Promise<void> {
+    uuid(input.accountId, "accountId");
+    if (!Buffer.isBuffer(input.ipFingerprint) || input.ipFingerprint.length !== 32) {
+      throw new Error("ipFingerprint must be a 32-byte HMAC-SHA-256 digest");
+    }
+    const client = await this.options.pool.connect();
+    let inTransaction = false;
+    try {
+      await client.query("BEGIN");
+      inTransaction = true;
+      await client.query(
+        `INSERT INTO account_ip_observations (account_id, ip_fingerprint)
+         VALUES ($1::uuid, $2)
+         ON CONFLICT (account_id, ip_fingerprint) DO UPDATE
+           SET last_seen_at = clock_timestamp(),
+               request_count = account_ip_observations.request_count + 1`,
+        [input.accountId, input.ipFingerprint],
+      );
+      await client.query(
+        "DELETE FROM account_ip_observations WHERE last_seen_at < clock_timestamp() - interval '30 days'",
+      );
+      const configResult = await client.query<IpRiskThresholds>(
+        `SELECT review_accounts_1h, step_up_accounts_1h,
+                review_accounts_24h, step_up_accounts_24h,
+                review_accounts_7d, step_up_accounts_7d
+         FROM abuse_detection_config WHERE config_key = 'default'`,
+      );
+      const thresholds = configResult.rows[0] ?? DEFAULT_IP_RISK_THRESHOLDS;
+      const countResult = await client.query<{
+        accounts_1h: number; accounts_24h: number; accounts_7d: number;
+      }>(
+        `SELECT
+           count(DISTINCT a.account_id) FILTER (WHERE a.created_at >= clock_timestamp() - interval '1 hour')::int AS accounts_1h,
+           count(DISTINCT a.account_id) FILTER (WHERE a.created_at >= clock_timestamp() - interval '24 hours')::int AS accounts_24h,
+           count(DISTINCT a.account_id)::int AS accounts_7d
+         FROM account_ip_observations o
+         JOIN accounts a ON a.account_id = o.account_id
+         WHERE o.ip_fingerprint = $1
+           AND o.last_seen_at >= clock_timestamp() - interval '7 days'`,
+        [input.ipFingerprint],
+      );
+      const counts = countResult.rows[0] ?? { accounts_1h: 1, accounts_24h: 1, accounts_7d: 1 };
+      const assessment = calculateIpCoAccessRisk({
+        accounts1h: Number(counts.accounts_1h ?? 1),
+        accounts24h: Number(counts.accounts_24h ?? 1),
+        accounts7d: Number(counts.accounts_7d ?? 1),
+      }, thresholds);
+      await client.query(
+        `INSERT INTO account_risk_assessments (account_id, risk_score, risk_level, signals, evaluated_at)
+         VALUES ($1::uuid, $2, $3, $4::jsonb, clock_timestamp())
+         ON CONFLICT (account_id) DO UPDATE
+           SET risk_score = EXCLUDED.risk_score,
+               risk_level = EXCLUDED.risk_level,
+               signals = EXCLUDED.signals,
+               evaluated_at = EXCLUDED.evaluated_at`,
+        [input.accountId, assessment.score, assessment.level, JSON.stringify(assessment.signals)],
+      );
+      await client.query("COMMIT");
+      inTransaction = false;
+    } catch (error) {
+      if (inTransaction) {
+        try { await client.query("ROLLBACK"); } catch { /* preserve original error */ }
+      }
+      throw error;
+    } finally {
+      client.release();
+    }
+  }
+
 }
