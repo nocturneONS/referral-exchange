@@ -346,14 +346,14 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         if (adminAccountsRoute) {
           const riskLevel = url.searchParams.get("riskLevel") ?? undefined;
           const reviewStatus = url.searchParams.get("reviewStatus") ?? undefined;
-          if (riskLevel && !["low", "review", "step_up"].includes(riskLevel)) {
+          if (riskLevel && !["low", "review", "step_up", "elevated"].includes(riskLevel)) {
             throw new HttpError(400, "riskLevel is invalid");
           }
           if (reviewStatus && !["unreviewed", "reviewed", "false_positive", "escalated"].includes(reviewStatus)) {
             throw new HttpError(400, "reviewStatus is invalid");
           }
           const accounts = await options.service.listAbuseRiskAccounts({
-            ...(riskLevel ? { riskLevel: riskLevel as "low" | "review" | "step_up" } : {}),
+            ...(riskLevel ? { riskLevel: riskLevel as "low" | "review" | "step_up" | "elevated" } : {}),
             ...(reviewStatus ? { reviewStatus: reviewStatus as "unreviewed" | "reviewed" | "false_positive" | "escalated" } : {}),
           });
           return json(200, { data: { accounts } });
