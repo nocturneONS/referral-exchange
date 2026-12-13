@@ -83,6 +83,7 @@ jobs:
             --exchanges="$SL7_EXCHANGES" \
             --as-of="$SL7_AS_OF"
       - name: Upload SL7 research reports
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: sl7-diverse-scenarios-${{ inputs.run_id || format('sl7-push-{0}', github.sha) }}
