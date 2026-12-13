@@ -296,10 +296,10 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         const body = await readJson(request, maxBodyBytes);
         assertOnlyKeys(body, ["providerName", "providerCategory", "officialWebsite", "programName", "countryMarkets",
           "companyDescription", "referralMechanics", "eligibilityAndConditions", "termsUrl", "evidenceUrls", "submitterNote"]);
-        if (!Array.isArray(body.countryMarkets) || body.countryMarkets.length < 1 || body.countryMarkets.length > 30) {
-          throw new HttpError(400, "countryMarkets must contain between 1 and 30 market variants");
+        if (!Array.isArray(body.countryMarkets) || body.countryMarkets.length < 1 || body.countryMarkets.length > 20) {
+          throw new HttpError(400, "countryMarkets must contain between 1 and 20 market variants");
         }
-        const countryMarkets = body.countryMarkets.map((item, index) => {
+        const countryMarkets = body.countryMarkets.map(item => {
           const market = objectBody(item);
           assertOnlyKeys(market, ["countryCode", "locale", "currency", "rewardType", "rewardValue", "rewardDescription"]);
           return {
