@@ -51,3 +51,5 @@ export * from "./postgres-provider-subject-resolver.js";
 export * from "./provider-normalizer-registry.js";
 
 export * from "./simulation-run-manifest.js";
+
+export * from "./local-simulation-lab.js";
