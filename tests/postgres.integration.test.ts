@@ -246,6 +246,23 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     await service.acceptExchange({ actorAccountId: owner, idempotencyKey: "accept-exchange-" + suffix, entityId: exchangeId });
     await service.startExchange({ actorAccountId: requester, idempotencyKey: "start-exchange-" + suffix, entityId: exchangeId });
 
+    const outsider = await service.provisionAccount({
+      authProvider: "market-test", verifiedSubjectId: "outsider-subject-" + suffix,
+      handle: "market_out_" + suffix, displayName: "Unrelated participant",
+    });
+    await expect(service.confirmExchangeCompletion({
+      actorAccountId: outsider, idempotencyKey: "confirm-exchange-outsider-" + suffix, entityId: exchangeId,
+    })).rejects.toThrow(/not a participant/i);
+    const afterRejectedConfirmation = await pool!.query(
+      "SELECT exchange_status, owner_completion_confirmed_at, requester_completion_confirmed_at FROM exchanges WHERE exchange_id = $1::uuid",
+      [exchangeId],
+    );
+    expect(afterRejectedConfirmation.rows[0]).toEqual({
+      exchange_status: "in_progress",
+      owner_completion_confirmed_at: null,
+      requester_completion_confirmed_at: null,
+    });
+
     const providerSource = "market-provider-source-" + suffix;
     await provisionSource(providerSource, "referral.attribution_verified");
     const evidence = await new PostgresEventStore(pg).ingest({
@@ -254,6 +271,12 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       sourceId: providerSource, sourceRecordId: "provider-ref-" + suffix,
       idempotencyKey: "provider-delivery-" + suffix, payloadDigest: "sha256-provider-" + suffix,
     });
+    await expect(service.verifyProviderAttribution({
+      actorAccountId: owner, idempotencyKey: "verify-attribution-owner-" + suffix,
+      entityId: exchangeId, providerSourceId: providerSource,
+      providerKey: "market-provider-" + suffix, providerReference: "ref-" + suffix,
+      evidenceEventId: evidence.event.eventId,
+    })).rejects.toThrow();
     await service.verifyProviderAttribution({
       actorAccountId: requester, idempotencyKey: "verify-attribution-" + suffix,
       entityId: exchangeId, providerSourceId: providerSource,
