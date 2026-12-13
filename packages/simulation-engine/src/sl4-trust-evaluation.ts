@@ -1,3 +1,7 @@
+import { createHash } from "node:crypto";
+import type { ReputationEvidenceProfile } from "./reputation-evidence.js";
+import type { ReliabilityEvidenceProfile } from "./reliability-evidence.js";
+
 /**
  * SL4: analyst-side evaluation of synthetic cohorts.
  *
@@ -6,11 +10,11 @@
  * outcomes. It is never passed into a reputation/reliability evaluator.
  * This module is descriptive research tooling, not a production policy.
  */
-export const SL4_EVALUATION_VERSION = "1.0.0" as const;
+export const SL4_EVALUATION_VERSION = "1.1.0" as const;
 
 export interface ObservableTrustProfile {
   subjectId: string;
-  /** Stable canonical serialization/digest of all evaluator-visible inputs. */
+  /** SHA-256 of canonical evaluator-visible metrics; subject identity is excluded. */
   observableFingerprint: string;
   eligibleCompletedExchanges: number;
   providerVerifiedCompletions: number;
@@ -77,6 +81,105 @@ function ratio(numerator: number, denominator: number): number | null {
 }
 
 /**
+ * Joins the existing descriptive reputation and reliability profiles into the
+ * observable SL4 input. The two profiles must describe the same subject and
+ * evaluation instant. No analyst/oracle fields are accepted by this adapter.
+ *
+ * The fingerprint excludes subjectId and profile timestamps so genuinely
+ * identical observable metric histories can be compared across cohorts.
+ */
+export function buildSl4ObservableProfiles(
+  reputationProfiles: ReputationEvidenceProfile[],
+  reliabilityProfiles: ReliabilityEvidenceProfile[],
+): ObservableTrustProfile[] {
+  if (!Array.isArray(reputationProfiles) || !Array.isArray(reliabilityProfiles)) {
+    throw new Error("reputationProfiles and reliabilityProfiles must be arrays");
+  }
+  const reliabilityBySubject = new Map<string, ReliabilityEvidenceProfile>();
+  for (const profile of reliabilityProfiles) {
+    if (!profile || typeof profile.subjectId !== "string" || !profile.subjectId.trim()) {
+      throw new Error("Every reliability profile needs a subjectId");
+    }
+    if (reliabilityBySubject.has(profile.subjectId)) throw new Error("Duplicate reliability profile: " + profile.subjectId);
+    reliabilityBySubject.set(profile.subjectId, profile);
+  }
+  const seen = new Set<string>();
+  const result = reputationProfiles.map(profile => {
+    if (!profile || typeof profile.subjectId !== "string" || !profile.subjectId.trim()) {
+      throw new Error("Every reputation profile needs a subjectId");
+    }
+    if (seen.has(profile.subjectId)) throw new Error("Duplicate reputation profile: " + profile.subjectId);
+    seen.add(profile.subjectId);
+    const reliability = reliabilityBySubject.get(profile.subjectId);
+    if (!reliability) throw new Error("Missing reliability profile for subject: " + profile.subjectId);
+    if (Date.parse(profile.asOf) !== Date.parse(reliability.asOf)) {
+      throw new Error("Reputation and reliability profiles must share the same asOf timestamp: " + profile.subjectId);
+    }
+    const metrics = {
+      eligibleCompletedExchanges: profile.eligibleCompletedExchanges,
+      providerVerifiedCompletions: profile.providerVerifiedCompletions,
+      mutualConfirmations: profile.mutualConfirmations,
+      unresolvedDisputes: profile.unresolvedDisputes,
+      reversals: profile.reversals,
+      uniqueCounterparties: profile.uniqueCounterparties,
+      mostFrequentCounterpartyShare: profile.mostFrequentCounterpartyShare,
+      reliabilitySampleSize: reliability.sampleSize,
+      conflictingConfirmations: reliability.confirmationConsistency.conflicting,
+      missingSources: reliability.sourceCompleteness.missing,
+    };
+    const observableFingerprint = createHash("sha256")
+      .update(JSON.stringify(metrics))
+      .digest("hex");
+    return { subjectId: profile.subjectId, observableFingerprint, ...metrics };
+  });
+  if (seen.size !== reliabilityBySubject.size) {
+    const unmatched = [...reliabilityBySubject.keys()].find(subjectId => !seen.has(subjectId));
+    throw new Error("Reliability profile has no matching reputation profile: " + unmatched);
+  }
+  return result.sort((a, b) => a.subjectId.localeCompare(b.subjectId));
+}
+
+/**
+ * Convenience adapter for the existing evidence derivation outputs. Oracle
+ * labels remain a separate argument to the analyst report and are never used
+ * to construct or fingerprint observable profiles.
+ */
+export function buildSl4EvaluationReportFromEvidenceProfiles(
+  reputationProfiles: ReputationEvidenceProfile[],
+  reliabilityProfiles: ReliabilityEvidenceProfile[],
+  oracle: AnalystOracleEntry[],
+  generatedAt: string,
+): Sl4EvaluationReport {
+  return buildSl4EvaluationReport(
+    buildSl4ObservableProfiles(reputationProfiles, reliabilityProfiles),
+    oracle,
+    generatedAt,
+  );
+}
+
+function parseObservableProfile(profile: ObservableTrustProfile): void {
+  if (!profile || typeof profile.subjectId !== "string" || !profile.subjectId.trim()) throw new Error("Every profile needs a subjectId");
+  if (typeof profile.observableFingerprint !== "string" || !profile.observableFingerprint.trim()) throw new Error("Every profile needs an observableFingerprint");
+  for (const [field, value] of Object.entries({
+    eligibleCompletedExchanges: profile.eligibleCompletedExchanges,
+    providerVerifiedCompletions: profile.providerVerifiedCompletions,
+    mutualConfirmations: profile.mutualConfirmations,
+    unresolvedDisputes: profile.unresolvedDisputes,
+    reversals: profile.reversals,
+    uniqueCounterparties: profile.uniqueCounterparties,
+    mostFrequentCounterpartyShare: profile.mostFrequentCounterpartyShare,
+    reliabilitySampleSize: profile.reliabilitySampleSize,
+    conflictingConfirmations: profile.conflictingConfirmations,
+    missingSources: profile.missingSources,
+  })) finiteNonNegative(value, field);
+  if (profile.mostFrequentCounterpartyShare > 1) throw new Error("mostFrequentCounterpartyShare must be between 0 and 1");
+  if (profile.providerVerifiedCompletions > profile.eligibleCompletedExchanges ||
+      profile.mutualConfirmations > profile.eligibleCompletedExchanges) {
+    throw new Error("Each verification count cannot exceed eligible completions");
+  }
+}
+
+/**
  * Build a report from already-derived observable profiles and a separate,
  * analyst-only oracle. Oracle labels cannot affect any profile metric.
  */
@@ -90,26 +193,8 @@ export function buildSl4EvaluationReport(
   if (!Number.isFinite(time)) throw new Error("generatedAt must be a valid timestamp");
   const bySubject = new Map<string, ObservableTrustProfile>();
   for (const profile of profiles) {
-    if (!profile || typeof profile.subjectId !== "string" || !profile.subjectId.trim()) throw new Error("Every profile needs a subjectId");
-    if (typeof profile.observableFingerprint !== "string" || !profile.observableFingerprint.trim()) throw new Error("Every profile needs an observableFingerprint");
+    parseObservableProfile(profile);
     if (bySubject.has(profile.subjectId)) throw new Error("Duplicate profile subject: " + profile.subjectId);
-    for (const [field, value] of Object.entries({
-      eligibleCompletedExchanges: profile.eligibleCompletedExchanges,
-      providerVerifiedCompletions: profile.providerVerifiedCompletions,
-      mutualConfirmations: profile.mutualConfirmations,
-      unresolvedDisputes: profile.unresolvedDisputes,
-      reversals: profile.reversals,
-      uniqueCounterparties: profile.uniqueCounterparties,
-      mostFrequentCounterpartyShare: profile.mostFrequentCounterpartyShare,
-      reliabilitySampleSize: profile.reliabilitySampleSize,
-      conflictingConfirmations: profile.conflictingConfirmations,
-      missingSources: profile.missingSources,
-    })) finiteNonNegative(value, field);
-    if (profile.mostFrequentCounterpartyShare > 1) throw new Error("mostFrequentCounterpartyShare must be between 0 and 1");
-    if (profile.providerVerifiedCompletions > profile.eligibleCompletedExchanges ||
-        profile.mutualConfirmations > profile.eligibleCompletedExchanges) {
-      throw new Error("Each verification count cannot exceed eligible completions");
-    }
     bySubject.set(profile.subjectId, profile);
   }
 
@@ -192,7 +277,7 @@ export function buildSl4EvaluationReport(
     ],
     limitations: [
       "This report evaluates cohort-level descriptive differences; it does not train or validate a fraud classifier.",
-      "Observable fingerprints must be generated from the exact evaluator-visible inputs, using canonical serialization.",
+      "Observable fingerprints are SHA-256 digests of canonical evaluator-visible metrics and exclude subject identity.",
       "Identical fingerprints across different oracle cohorts demonstrate a fundamental identifiability limit for this feature set.",
       "Different fingerprints do not establish intent, collusion, identity independence or fraud.",
       "Means and shares can hide within-cohort variation; inspect distributions and sample sizes before any policy discussion.",
