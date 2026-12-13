@@ -235,6 +235,7 @@ export class PostgresProviderCatalogService {
       );
       const proposal = selected.rows[0];
       if (!proposal || !["pending_review", "needs_changes"].includes(proposal.status)) throw new Error("Proposal is not available for review");
+      let resultingProviderId: string | undefined;
       if (input.decision === "needs_changes") {
         await client.query(
           `UPDATE provider_proposals SET status = 'needs_changes', review_note = $2, reviewed_by = $3::uuid,
@@ -266,6 +267,7 @@ export class PostgresProviderCatalogService {
           );
           providerId = inserted.rows[0]!.provider_id;
         }
+        resultingProviderId = providerId;
         const programKey = slug(proposal.proposed_program_name);
         const program = await client.query<{ program_id: string }>(
           `INSERT INTO referral_programs (provider_id, provider_key, program_key, program_name, program_status)
@@ -306,7 +308,7 @@ export class PostgresProviderCatalogService {
           input.note],
       );
       await client.query("COMMIT"); inTransaction = false;
-      return { proposalId: input.proposalId, ...(input.decision === "approve" ? { providerId: input.mergeProviderId ?? undefined } : {}) };
+      return { proposalId: input.proposalId, ...(resultingProviderId ? { providerId: resultingProviderId } : {}) };
     } catch (error) {
       if (inTransaction) { try { await client.query("ROLLBACK"); } catch { /* preserve original */ } }
       throw error;
