@@ -775,6 +775,11 @@ export class PostgresMarketplaceService {
         accounts7d: Number(counts.accounts_7d ?? 1),
       }, thresholds);
       await client.query(
+        `INSERT INTO account_risk_assessment_history (account_id, risk_score, risk_level, signals, evaluated_at)
+         VALUES ($1::uuid, $2, $3, $4::jsonb, clock_timestamp())`,
+        [input.accountId, assessment.score, assessment.level, JSON.stringify(assessment.signals)],
+      );
+      await client.query(
         `INSERT INTO account_risk_assessments (account_id, risk_score, risk_level, signals, evaluated_at)
          VALUES ($1::uuid, $2, $3, $4::jsonb, clock_timestamp())
          ON CONFLICT (account_id) DO UPDATE
@@ -841,8 +846,8 @@ export class PostgresMarketplaceService {
           c.review_accounts_1h, c.step_up_accounts_1h,
           c.review_accounts_24h, c.step_up_accounts_24h,
           c.review_accounts_7d, c.step_up_accounts_7d, c.updated_at AS config_updated_at
-         FROM account_risk_assessments r
-         CROSS JOIN abuse_detection_config c
+         FROM abuse_detection_config c
+         LEFT JOIN account_risk_assessments r ON true
          WHERE c.config_key = 'default'
          GROUP BY c.review_accounts_1h, c.step_up_accounts_1h,
                   c.review_accounts_24h, c.step_up_accounts_24h,
@@ -1018,6 +1023,58 @@ export class PostgresMarketplaceService {
     } catch (error) {
       if (inTransaction) { try { await client.query("ROLLBACK"); } catch { /* preserve original */ } }
       throw error;
+    } finally { client.release(); }
+  }
+
+
+  async listAbuseRiskHistory(targetAccountId: string): Promise<Array<{
+    riskScore: number; riskLevel: string; signals: Record<string, unknown>; evaluatedAt: string;
+  }>> {
+    uuid(targetAccountId, "targetAccountId");
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{
+        risk_score: number; risk_level: string; signals: Record<string, unknown>; evaluated_at: Date | string;
+      }>(
+        `SELECT risk_score, risk_level, signals, evaluated_at
+         FROM account_risk_assessment_history
+         WHERE account_id = $1::uuid
+         ORDER BY evaluated_at DESC
+         LIMIT 50`,
+        [targetAccountId],
+      );
+      return result.rows.map(row => ({
+        riskScore: Number(row.risk_score), riskLevel: row.risk_level,
+        signals: row.signals ?? {}, evaluatedAt: new Date(row.evaluated_at).toISOString(),
+      }));
+    } finally { client.release(); }
+  }
+
+  async listAbuseAdminAuditLog(limit = 50): Promise<Array<{
+    auditId: number; action: string; targetAccountId: string | null;
+    adminHandle: string; beforeState: Record<string, unknown>;
+    afterState: Record<string, unknown>; createdAt: string;
+  }>> {
+    const safeLimit = Math.max(1, Math.min(100, Math.trunc(limit)));
+    const client = await this.options.pool.connect();
+    try {
+      const result = await client.query<{
+        audit_id: number; action: string; target_account_id: string | null;
+        admin_handle: string; before_state: Record<string, unknown>;
+        after_state: Record<string, unknown>; created_at: Date | string;
+      }>(
+        `SELECT l.audit_id, l.action, l.target_account_id, a.handle_normalized AS admin_handle,
+                l.before_state, l.after_state, l.created_at
+         FROM abuse_admin_audit_log l
+         JOIN accounts a ON a.account_id = l.admin_account_id
+         ORDER BY l.created_at DESC LIMIT $1`,
+        [safeLimit],
+      );
+      return result.rows.map(row => ({
+        auditId: Number(row.audit_id), action: row.action, targetAccountId: row.target_account_id,
+        adminHandle: row.admin_handle, beforeState: row.before_state ?? {},
+        afterState: row.after_state ?? {}, createdAt: new Date(row.created_at).toISOString(),
+      }));
     } finally { client.release(); }
   }
 
