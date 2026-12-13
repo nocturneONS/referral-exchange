@@ -44,10 +44,13 @@ describe("SL5 scenario-to-evidence evaluation", () => {
     expect(controls.every(exchange => !coordinated.has(exchange.participantA) && !coordinated.has(exchange.participantB))).toBe(true);
     const organic = result.report.cohortSummaries.find(row => row.cohort === "organic_control");
     expect(organic).toBeDefined();
-    // The control cohort should have a non-trivial history comparable to the
-    // standalone organic baseline, rather than a structurally empty profile.
-    expect(organic!.meanEligibleCompletions).toBeGreaterThan(2.5);
-    expect(organic!.meanEligibleCompletions).toBeLessThan(6.5);
+    // 120 control exchanges are distributed across 94 non-coordinated accounts.
+    // With the scenario's 84% completion rate, the expected mean is about
+    // (120 * 0.84 * 2) / 94 = 2.15 eligible completions per organic account.
+    // Use a broad deterministic sanity interval around that population-adjusted
+    // expectation; the standalone 500-account baseline is not comparable here.
+    expect(organic!.meanEligibleCompletions).toBeGreaterThan(1.5);
+    expect(organic!.meanEligibleCompletions).toBeLessThan(3);
   });
 
   it("does not label the trusted hub's unrelated newcomers as coordinated operators", () => {
