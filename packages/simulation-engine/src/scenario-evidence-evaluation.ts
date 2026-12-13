@@ -6,6 +6,7 @@ import { deriveReputationEvidenceProfile, type TrustedExchangeEvidence } from ".
 import { deriveReliabilityEvidenceProfile, type ReliabilityEvidenceRecord } from "./reliability-evidence.js";
 import {
   buildSl4EvaluationReportFromEvidenceProfiles,
+  buildSl4ObservableProfiles,
   type AnalystOracleEntry,
   type Sl4EvaluationReport,
   type ObservableTrustProfile,
@@ -152,6 +153,7 @@ export function runScenarioEvidenceEvaluation(
       : targets.has(subjectId) ? "newcomer"
       : "organic_control",
   }));
+  const observableProfiles = buildSl4ObservableProfiles(reputationProfiles, reliabilityProfiles);
   const report = buildSl4EvaluationReportFromEvidenceProfiles(
     reputationProfiles,
     reliabilityProfiles,
@@ -169,11 +171,7 @@ export function runScenarioEvidenceEvaluation(
     exchanges: generated.exchanges,
     reputationProfiles,
     reliabilityProfiles,
-    observableProfiles: report.profileCount ? subjectIds.map(id => {
-      // The public SL4 adapter is used again to expose evaluator-visible rows, never oracle labels.
-      const { buildSl4ObservableProfiles } = requireObservableAdapter();
-      return buildSl4ObservableProfiles(reputationProfiles, reliabilityProfiles).find(row => row.subjectId === id)!;
-    }) : [],
+    observableProfiles,
     analystOracle,
     attackOracle: generated.oracle,
     report,
