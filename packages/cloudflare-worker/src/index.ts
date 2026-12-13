@@ -59,7 +59,7 @@ function withCors(response: Response, origin: string | null): Response {
 function createPreflightResponse(request: Request): Response {
   const origin = request.headers.get("origin");
   if (origin !== ALLOWED_BROWSER_ORIGIN) {
-    return Response.json({ error: "Origin not allowed" }, { status: 403 });
+    return withSecurityHeaders(Response.json({ error: "Origin not allowed" }, { status: 403 }));
   }
 
   const requestedHeaders = (request.headers.get("access-control-request-headers") ?? "")
@@ -67,7 +67,7 @@ function createPreflightResponse(request: Request): Response {
     .map((header) => header.trim().toLowerCase())
     .filter(Boolean);
   if (requestedHeaders.some((header) => !ALLOWED_CORS_HEADERS.has(header))) {
-    return Response.json({ error: "CORS request headers not allowed" }, { status: 403 });
+    return withSecurityHeaders(Response.json({ error: "CORS request headers not allowed" }, { status: 403 }));
   }
 
   return withSecurityHeaders(new Response(null, {
