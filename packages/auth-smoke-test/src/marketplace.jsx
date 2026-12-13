@@ -102,6 +102,11 @@ function App() {
   }
   async function createOffer(e) {
     e.preventDefault();
+    if (!offerForm.referralUrl.trim() && !offerForm.referralCode.trim()) {
+      setError("Dodaj link polecający lub kod referralowy — bez tych danych nie można zapisać oferty.");
+      setNotice("");
+      return;
+    }
     const result = await task(() => marketplaceCreateOffer({ ...offerForm, programId: TEST_PROGRAM_ID }), "Oferta została utworzona jako szkic.");
     if (result?.ok && result.body?.data?.offerId) {
       setCreatedOfferId(result.body.data.offerId);
@@ -189,7 +194,7 @@ function App() {
           <div className="form-divider"><span>DANE REFERRALOWE</span><small>Szyfrowane przed zapisem</small></div>
           <label>Link polecający<input type="url" value={offerForm.referralUrl} onChange={e=>setOfferForm({...offerForm,referralUrl:e.target.value})} placeholder="https://…"/></label>
           <label>Kod polecający<input value={offerForm.referralCode} onChange={e=>setOfferForm({...offerForm,referralCode:e.target.value})} placeholder="Kod (opcjonalnie)"/></label>
-          <button className="form-submit" disabled={busy || (!offerForm.referralUrl.trim() && !offerForm.referralCode.trim())}>{busy ? "Zapisuję…" : "Utwórz szkic oferty →"}</button>
+          <button className="form-submit" disabled={busy}>{busy ? "Zapisuję…" : "Utwórz szkic oferty →"}</button>
           {createdOfferId && <div className="created-box"><b>Szkic utworzony</b><code>{createdOfferId}</code><button type="button" onClick={publishCreated} disabled={busy}>Opublikuj ofertę</button></div>}
           <small className="form-note">Obecnie dostępny jest testowy program demonstracyjny. Oferta powstaje jako szkic i wymaga osobnej publikacji.</small>
         </form>
