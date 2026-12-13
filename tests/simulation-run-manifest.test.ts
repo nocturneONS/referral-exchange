@@ -31,9 +31,9 @@ describe("Simulation Lab run manifest", () => {
   });
 
   it("rejects non-local environments and unsafe run limits", () => {
-    expect(() => validateSimulationRunConfig({ ...config, environment: "isolated-neon" as const })).toThrow(/Only the local/);
+    expect(() => validateSimulationRunConfig({ ...config, environment: "isolated-neon" } as unknown as typeof config)).toThrow(/Only the local/);
     expect(() => validateSimulationRunConfig({ ...config, accountCount: 101 })).toThrow(/accountCount/);
-    expect(() => validateSimulationRunConfig({ ...config, dryRun: false as true })).toThrow(/dryRun/);
+    expect(() => validateSimulationRunConfig({ ...config, dryRun: false } as unknown as typeof config)).toThrow(/dryRun/);
     expect(() => validateSimulationRunConfig({ ...config, maxConcurrency: 6 })).toThrow(/maxConcurrency/);
   });
 
