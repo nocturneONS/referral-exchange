@@ -4,6 +4,7 @@ import type { PgClient, PgPool } from "../../simulation-engine/src/postgres-even
 import { createMarketplaceApiHandler } from "../../simulation-engine/src/marketplace-http-api.js";
 import { createNeonBetterAuthAuthenticator } from "../../simulation-engine/src/neon-better-authenticator.js";
 import { PostgresMarketplaceService } from "../../simulation-engine/src/postgres-marketplace-service.js";
+import { PostgresProviderCatalogService } from "../../simulation-engine/src/postgres-provider-catalog-service.js";
 import { decryptReferralSecrets, encryptReferralSecrets } from "./referral-encryption.js";
 
 interface HyperdriveBinding {
@@ -148,6 +149,7 @@ export default {
       });
       const handler = createMarketplaceApiHandler({
         service,
+        providerCatalog: new PostgresProviderCatalogService(requestPool.pool),
         authenticator: createAuthenticator(env),
         encryptReferral: (input) => {
           if (!env.REFERRAL_EXCHANGE_ENCRYPTION_KEY) throw new Error("Encryption key binding is unavailable");
