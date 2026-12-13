@@ -65,3 +65,5 @@ export type {
 } from "./simulation-run-manifest.js";
 
 export * from "./local-simulation-lab.js";
+
+export * from "./local-marketplace-journey.js";
