@@ -43,10 +43,15 @@ For each provider, implement and review all of the following:
    Do not infer `exchange.completed` from a generic status string without
    provider-specific semantics, finality rules, reversal handling, and a stable
    provider record ID.
-5. **Durable ingestion** — use the existing PostgreSQL event store and nonce
+5. **Normalizer registry** — register an explicit normalizer for each configured
+   source ID using `ProviderNormalizerRegistry`. There is no default/fallback
+   normalizer; an authenticated source without a dedicated adapter is rejected.
+   Each normalizer must validate the provider's actual documented schema.
+6. **Durable ingestion** — use the existing PostgreSQL event store and nonce
    store. The database independently rechecks source status and event
    permissions. Keep event insertion and outbox creation in the same
-   transaction.
+   transaction. The async ingestion path now supports database-backed subject
+   resolution without changing the synchronous in-memory reference API.
 
 ## Callback wire protocol currently implemented
 
@@ -111,7 +116,8 @@ does not invent a vendor schema, secret name, callback URL, or event mapping.
 
 ## Provider subject mapping implementation
 
-The repository now includes `PostgresProviderSubjectResolver` and migration
+The repository now includes `ProviderNormalizerRegistry`,
+`PostgresProviderSubjectResolver` and migration
 `010_provider_subject_mappings.sql`. The table has a provider-scoped primary
 key over `(source_id, external_subject_digest)`; the runtime role receives
 SELECT only. Raw provider account references are converted to a keyed
