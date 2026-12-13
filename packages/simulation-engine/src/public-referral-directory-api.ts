@@ -104,7 +104,8 @@ function safeUuid(value: string): boolean {
 export async function handlePublicReferralDirectory(request: Request, deps: Dependencies): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/$/, "") || "/";
-  if (!path.startsWith("/v1/directory")) return null;
+  if (!(path === "/v1/directory" || path.startsWith("/v1/directory/") ||
+        path === "/v1/admin/directory" || path.startsWith("/v1/admin/directory/"))) return null;
   try {
     if (request.method === "GET" && path === "/v1/directory/referrals") {
       const limit = pageNumber(url, "limit", 20, 50);
