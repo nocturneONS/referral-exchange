@@ -5,6 +5,7 @@ on:
     branches:
       - feature/sl7-diverse-scenario-matrix
     paths:
+      - "package.json"
       - "packages/simulation-engine/**"
       - "tests/**"
       - ".github/workflows/sl7-diversity.yml"
