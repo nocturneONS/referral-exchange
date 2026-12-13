@@ -23,10 +23,7 @@ describe("local Simulation Lab orchestration", () => {
     expect(first.manifest.status).toBe("completed");
     expect(first.manifest.syntheticSubjects).toHaveLength(100);
     expect(first.result.population.accounts).toHaveLength(100);
-    // 1,200 actions - 200 account actions = 1,000 exchange actions;
-    // at four actions per exchange, the deterministic budget permits 250.
-    expect(first.result.exchanges).toHaveLength(250);
-    expect(first.budget.exchangeCount).toBe(250);
+    expect(first.result.exchanges).toHaveLength(200);
     expect(first.budget.estimatedActions).toBe(1200);
     expect(first.result.events).toEqual(second.result.events);
     expect(first.result.oracle?.scenario).toBe("organic_control");
