@@ -49,7 +49,7 @@ describe("public directory input security", () => {
 
   it("rejects control characters in text fields", async () => {
     const { deps, db } = setup();
-    const response = await handlePublicReferralDirectory(post(JSON.stringify({ ...valid, title: "safe\\u0000<script>" })), deps);
+    const response = await handlePublicReferralDirectory(post(JSON.stringify({ ...valid, title: "safe\u0000<script>" })), deps);
     expect(response?.status).toBe(400);
     expect(db.query).not.toHaveBeenCalled();
   });
