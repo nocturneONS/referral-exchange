@@ -33,7 +33,7 @@ CREATE INDEX IF NOT EXISTS public_referrals_directory_idx
 CREATE INDEX IF NOT EXISTS public_referrals_owner_idx
   ON public_referrals (owner_account_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS public_referrals_search_idx
-  ON public_referrals USING gin (to_tsvector('simple', title || ' ' || description));
+  ON public_referrals USING gin (to_tsvector('simple', title || ' ' || category || ' ' || description));
 CREATE TABLE IF NOT EXISTS public_referral_reports (
   report_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   referral_id uuid NOT NULL REFERENCES public_referrals(referral_id) ON DELETE CASCADE,
