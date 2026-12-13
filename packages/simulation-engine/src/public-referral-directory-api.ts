@@ -2,7 +2,7 @@ import type { MarketplaceAuthenticator, VerifiedMarketplaceIdentity } from "./ma
 import type { PostgresMarketplaceService } from "./postgres-marketplace-service.js";
 
 type Db = {
-  query<Row = Record<string, unknown>>(sql: string, values?: unknown[]): Promise<{ rows: Row[]; rowCount: number | null }>;
+  query<Row = Record<string, unknown>>(sql: string, values?: unknown[]): Promise<{ rows: Row[]; rowCount?: number | null }>;
 };
 type Dependencies = {
   db: Db;
