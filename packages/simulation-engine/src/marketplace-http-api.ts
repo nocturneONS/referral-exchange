@@ -522,7 +522,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         assertOnlyKeys(body, ["title", "description", "rewardSummary"]);
         if (Object.keys(body).length === 0) throw new HttpError(400, "At least one editable field is required");
       } else if (path === "/v1/offers") {
-        assertOnlyKeys(body, ["programId", "title", "description", "rewardSummary", "referralUrlCiphertext", "referralCodeCiphertext", "encryptionKeyRef"]);
+        assertOnlyKeys(body, ["programId", "marketVariantId", "title", "description", "rewardSummary", "referralUrlCiphertext", "referralCodeCiphertext", "encryptionKeyRef"]);
       } else if (match?.[2] && match?.[3]) {
         assertOnlyKeys(body, []);
       } else {
@@ -549,6 +549,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
           actorAccountId: accountId,
           idempotencyKey: key,
           programId: requireString(body, "programId", 36),
+          marketVariantId: requireString(body, "marketVariantId", 36),
           title: requireString(body, "title", 120),
           description: optionalString(body, "description", 4000),
           rewardSummary: optionalString(body, "rewardSummary", 500),
