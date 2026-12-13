@@ -300,7 +300,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
 
       const key = idempotencyKey(request);
       const body = await readJson(request, maxBodyBytes);
-      const match = path.match(/^\/v1\/(offers|exchanges)(?:\/([0-9a-f-]{36}))?(?:\/(publish|pause|close|exchanges|accept|start|cancel|dispute))?$/i);
+      const match = path.match(/^\/v1\/(offers|exchanges)(?:\/([0-9a-f-]{36}))?(?:\/(publish|pause|close|exchanges|accept|start|confirm-completion|cancel|dispute))?$/i);
       if (path !== "/v1/offers" && !match) throw new HttpError(404, "Route not found");
       if (isOfferPatch && match?.[1] === "offers" && match?.[2] && !match?.[3]) {
         assertOnlyKeys(body, ["title", "description", "rewardSummary"]);
