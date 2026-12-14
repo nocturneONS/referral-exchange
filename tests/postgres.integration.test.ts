@@ -109,6 +109,7 @@ beforeAll(async () => {
   const migration19 = await readFile(new URL("../migrations/019_my_referrals_provider_memberships.sql", import.meta.url), "utf8");
   const migration20 = await readFile(new URL("../migrations/020_canonical_my_referrals.sql", import.meta.url), "utf8");
   const migration21 = await readFile(new URL("../migrations/021_canonical_referral_lifecycle.sql", import.meta.url), "utf8");
+  const migration22 = await readFile(new URL("../migrations/022_canonical_membership_archive_semantics.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
@@ -137,6 +138,7 @@ beforeAll(async () => {
   // integration database before seeding legacy rows for a real backfill/idempotency test.
   await pool.query(migration20);
   await pool.query(migration21);
+  await pool.query(migration22);
   const resetMarketplaceTestData = `TRUNCATE
     referral_entry_activity, referral_entry_reports,
     referral_link_validation_events, marketplace_listing_wanted_providers, marketplace_listings,
@@ -199,6 +201,7 @@ beforeAll(async () => {
   // The migration is safe to re-run and imports both old sources without changing offer IDs.
   await pool.query(migration20);
   await pool.query(migration21);
+  await pool.query(migration22);
   const migration20Audit = await pool.query(
     `SELECT e.referral_entry_id, e.legacy_source_type, e.validation_status, e.catalog_status,
             l.listing_status, l.legacy_offer_id,
@@ -241,6 +244,24 @@ beforeAll(async () => {
     [migration20Owner, migration20Provider.rows[0].provider_id],
   );
   expect(migration20Membership.rows[0].count).toBe(1);
+
+  // The canonical record is authoritative after linking: archiving it removes the
+  // provider membership even while compatibility rows and historical exchange IDs remain.
+  await pool.query(
+    "UPDATE referral_entries SET archived_at=clock_timestamp() WHERE owner_account_id=$1::uuid",
+    [migration20Owner],
+  );
+  const archivedMembership = await pool.query(
+    "SELECT count(*)::int AS count FROM account_referral_provider_memberships WHERE account_id=$1::uuid",
+    [migration20Owner],
+  );
+  expect(archivedMembership.rows[0].count).toBe(0);
+  const preservedExchange = await pool.query(
+    "SELECT count(*)::int AS count FROM exchanges WHERE exchange_id=$1::uuid AND offer_id=$2::uuid",
+    [migration20Exchange, migration20Offer],
+  );
+  expect(preservedExchange.rows[0].count).toBe(1);
+
   const migration20Issues = await pool.query(
     "SELECT count(*)::int AS count FROM referral_entry_backfill_issues",
   );
