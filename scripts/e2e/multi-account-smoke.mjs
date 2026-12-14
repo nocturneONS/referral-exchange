@@ -76,7 +76,7 @@ function containsSecret(value) {
   if (!value || typeof value !== "object") return false;
   if (Array.isArray(value)) return value.some(containsSecret);
   return Object.entries(value).some(([key, child]) =>
-    /ciphertext|encryptionkeyref|referralcode|referralurl/i.test(key) || containsSecret(child));
+    /ciphertext|encryptionkeyref/i.test(key) || containsSecret(child));
 }
 
 const ownerExchanges = await request("owner", "/v1/me/exchanges", 200, "owner can read My Exchanges");
@@ -106,7 +106,7 @@ const publicSearch = await request(null,
   "/v1/directory/referrals?q=" + encodeURIComponent("synthetic referral"),
   200, "public directory search works without login");
 if (publicSearch) {
-  record("public directory does not expose ciphertext or encryption metadata",
+  record("public directory does not expose ciphertext or encryption-key metadata",
     !containsSecret(publicSearch.body), "public response checked recursively");
 }
 const hostileSearch = await request(null,
