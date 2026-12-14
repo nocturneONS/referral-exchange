@@ -558,3 +558,203 @@ body{background:#080d19!important}
   border:0!important;border-bottom:1px solid rgba(151,174,214,.2)!important;
   border-radius:0!important;outline:0!important;box-shadow:none!important;
 }
+
+
+/* Referral Exchange navbar refresh */
+.market-shell .market-header{
+  display:grid!important;
+  grid-template-columns:auto minmax(0,1fr) auto!important;
+  align-items:center!important;
+  gap:22px!important;
+  padding:16px clamp(18px,3vw,42px)!important;
+  min-height:82px;
+}
+.market-shell .market-nav{
+  display:flex!important;
+  align-items:center;
+  justify-content:center;
+  gap:clamp(3px,.55vw,9px);
+  min-width:0;
+  overflow:visible;
+}
+.market-shell .market-nav button{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-height:42px;
+  padding:10px clamp(10px,1.1vw,17px);
+  border:1px solid transparent;
+  border-radius:12px;
+  background:transparent;
+  color:#b9c6d6;
+  font:600 13px "DM Sans",sans-serif;
+  white-space:nowrap;
+}
+.market-shell .market-nav button.nav-active{
+  color:#bdebd1;
+  border-color:rgba(132,205,166,.2);
+  background:rgba(105,174,135,.12);
+}
+.market-shell .market-nav button.nav-add{
+  padding-inline:19px;
+  color:#0a1c13;
+  border-color:transparent;
+  background:linear-gradient(110deg,#b6f0cf,#79d5a5);
+  box-shadow:0 7px 24px rgba(104,205,151,.2);
+  font-weight:800;
+}
+.market-shell .market-nav button.nav-register{
+  padding-inline:18px;
+  color:#08192e;
+  border-color:transparent;
+  background:linear-gradient(110deg,#a8d1ff,#6fa8f8);
+  box-shadow:0 7px 24px rgba(92,151,241,.2);
+  font-weight:800;
+}
+.market-shell .market-account{
+  display:flex!important;
+  align-items:center;
+  justify-content:flex-end;
+  gap:9px!important;
+  min-width:0;
+  flex-wrap:nowrap!important;
+}
+.market-shell .nav-popover-wrap{position:relative;display:inline-flex;align-items:center}
+.market-shell .nav-search-button,
+.market-shell .nav-icon-button,
+.market-shell .avatar-button,
+.market-shell .account-login{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  min-height:42px;padding:0 13px;border:1px solid rgba(146,169,210,.24);
+  border-radius:12px;background:rgba(255,255,255,.035);color:#d8e4f2;
+  font:600 12px "DM Sans",sans-serif;white-space:nowrap;
+}
+.market-shell .nav-search-button svg,
+.market-shell .nav-icon-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.market-shell .nav-icon-button{width:42px;padding:0;position:relative}
+.market-shell .notification-badge{
+  position:absolute;right:-5px;top:-5px;display:grid;place-items:center;
+  min-width:18px;height:18px;padding:0 4px;border:2px solid #0d1218;border-radius:20px;
+  background:#e28a72;color:#1c1110;font:800 9px "DM Mono",monospace;
+}
+.market-shell .theme-toggle{
+  display:grid;place-items:center;width:42px;height:42px;min-width:42px;
+  padding:0;border:1px solid rgba(146,169,210,.24);border-radius:12px;
+  background:rgba(255,255,255,.035);color:#d8e4f2;
+}
+.market-shell .avatar-button{padding:4px 10px 4px 5px;gap:9px}
+.market-shell .avatar-initial{
+  display:grid;place-items:center;width:31px;height:31px;border-radius:10px;
+  background:linear-gradient(145deg,#b6f0cf,#65b98d);color:#10251a;
+  font:800 13px Manrope,sans-serif;
+}
+.market-shell .avatar-name{max-width:118px;overflow:hidden;text-overflow:ellipsis}
+.market-shell .avatar-chevron{color:#8296aa;font-size:15px}
+.market-shell .nav-popover{
+  position:absolute;z-index:120;top:calc(100% + 12px);right:0;
+  width:300px;padding:15px;border:1px solid rgba(143,168,203,.25);
+  border-radius:15px;background:#111b27;color:#edf4fb;
+  box-shadow:0 22px 65px rgba(0,0,0,.42);
+}
+.market-shell .nav-popover-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.market-shell .nav-popover-heading b{display:block;font:700 14px Manrope,sans-serif}
+.market-shell .nav-popover-heading small{display:block;margin-top:4px;color:#8296aa;font:10px "DM Mono",monospace}
+.market-shell .nav-popover-heading>button{
+  display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;
+  border-radius:8px;background:transparent;color:#9aabba;font-size:20px;
+}
+.market-shell .nav-search-popover{width:350px}
+.market-shell .nav-search-scopes{display:flex;gap:6px;margin-bottom:12px}
+.market-shell .nav-search-scopes button{
+  flex:1;padding:8px 10px;border:1px solid #314356;border-radius:8px;
+  background:transparent;color:#aab9c8;font-size:11px;
+}
+.market-shell .nav-search-scopes button.selected{border-color:#6eaa89;background:#1a3328;color:#b8ebcf}
+.market-shell .nav-search-field input{
+  width:100%;height:44px;padding:0 12px;border:1px solid #34485b;
+  border-radius:9px;background:#0b131d;color:#eef5fb;font-size:12px;
+}
+.market-shell .nav-search-submit{
+  width:100%;margin-top:11px;padding:11px;border:0;border-radius:9px;
+  background:#a4e2c1;color:#102017;font-size:12px;font-weight:800;
+}
+.market-shell .nav-search-submit:disabled{opacity:.45}
+.market-shell .notifications-popover{width:340px}
+.market-shell .notification-list{display:grid;gap:4px}
+.market-shell .notification-list>button{
+  display:grid;grid-template-columns:8px minmax(0,1fr) 12px;align-items:start;gap:10px;
+  width:100%;padding:11px 8px;border:0;border-radius:9px;background:transparent;
+  color:#dce7f1;text-align:left;
+}
+.market-shell .notification-list>button:hover,
+.market-shell .avatar-menu>button:hover{background:#1b2b3a}
+.market-shell .notification-dot{width:7px;height:7px;margin-top:5px;border-radius:50%;background:#a4e2c1}
+.market-shell .notification-list b{display:block;font-size:12px}
+.market-shell .notification-list small{display:block;margin-top:4px;color:#91a1b2;font:10px "DM Mono",monospace;overflow-wrap:anywhere}
+.market-shell .notification-arrow{color:#7d93a7;font-size:20px}
+.market-shell .notification-empty{display:grid;justify-items:center;gap:7px;padding:22px 12px;text-align:center}
+.market-shell .notification-empty>span{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#1b3429;color:#a4e2c1}
+.market-shell .notification-empty b{font:600 12px Manrope}
+.market-shell .notification-empty small{max-width:230px;color:#91a1b2;font:10px/1.6 "DM Mono",monospace}
+.market-shell .notification-footer{
+  width:100%;margin-top:10px;padding:10px;border:1px solid #314356;border-radius:9px;
+  background:transparent;color:#a4e2c1;font-size:11px;
+}
+.market-shell .avatar-menu{width:245px;padding:10px}
+.market-shell .avatar-menu-identity{padding:9px 10px 13px;border-bottom:1px solid #29394a;margin-bottom:6px}
+.market-shell .avatar-menu-identity b{display:block;color:#edf4fb;font:700 13px Manrope}
+.market-shell .avatar-menu-identity small{display:block;margin-top:5px;color:#91a1b2;font:10px "DM Mono",monospace;overflow-wrap:anywhere}
+.market-shell .avatar-menu>button{
+  display:block;width:100%;padding:10px;border:0;border-radius:8px;
+  background:transparent;color:#cbd8e5;text-align:left;font-size:12px;
+}
+.market-shell .avatar-menu .avatar-logout{color:#f0a8a8}
+.market-shell .avatar-menu-divider{height:1px;margin:6px 4px;background:#29394a}
+.market-shell .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.market-shell .my-referrals-page .section-heading{align-items:center}
+.market-shell .my-referral-card{margin-bottom:12px}
+.market-shell[data-theme="light"] .nav-search-button,
+.market-shell[data-theme="light"] .nav-icon-button,
+.market-shell[data-theme="light"] .avatar-button,
+.market-shell[data-theme="light"] .account-login,
+.market-shell[data-theme="light"] .theme-toggle{background:#fff;border-color:#cbd8e8;color:#28415f}
+.market-shell[data-theme="light"] .nav-popover{background:#fff;border-color:#d4dfed;color:#1b2e47;box-shadow:0 20px 55px rgba(38,63,97,.18)}
+.market-shell[data-theme="light"] .nav-popover-heading b,
+.market-shell[data-theme="light"] .avatar-menu-identity b{color:#1b2e47}
+.market-shell[data-theme="light"] .nav-popover-heading small,
+.market-shell[data-theme="light"] .avatar-menu-identity small,
+.market-shell[data-theme="light"] .notification-list small{color:#647991}
+.market-shell[data-theme="light"] .nav-search-field input{background:#f6f9fd;border-color:#ccd8e7;color:#1b2e47}
+.market-shell[data-theme="light"] .nav-search-scopes button{border-color:#ccd8e7;color:#526b88}
+.market-shell[data-theme="light"] .nav-search-scopes button.selected{background:#e8f4ec;border-color:#83bd9c;color:#246341}
+.market-shell[data-theme="light"] .notification-list>button,
+.market-shell[data-theme="light"] .avatar-menu>button{color:#28415f}
+.market-shell[data-theme="light"] .notification-list>button:hover,
+.market-shell[data-theme="light"] .avatar-menu>button:hover{background:#f0f5fb}
+.market-shell[data-theme="light"] .avatar-menu-identity,
+.market-shell[data-theme="light"] .avatar-menu-divider{border-color:#dce5ef;background-color:transparent}
+.market-shell[data-theme="light"] .notification-empty b{color:#28415f}
+.market-shell[data-theme="light"] .notification-footer{border-color:#cbd8e8;color:#246341}
+@media(max-width:1120px){
+  .market-shell .market-header{grid-template-columns:auto minmax(0,1fr) auto!important;gap:10px!important;padding-inline:16px!important}
+  .market-shell .market-brand b{font-size:17px}
+  .market-shell .market-nav{gap:2px}
+  .market-shell .market-nav button{padding-inline:9px;font-size:12px}
+  .market-shell .market-account{gap:6px!important}
+  .market-shell .avatar-name{display:none}
+}
+@media(max-width:760px){
+  .market-shell .market-header{grid-template-columns:1fr auto!important;gap:8px 10px!important;padding:12px 14px!important}
+  .market-shell .market-nav{grid-column:1/-1;grid-row:2;justify-content:flex-start;overflow-x:auto;padding:3px 0 2px}
+  .market-shell .market-nav button{min-height:40px;padding:8px 12px;font-size:12px}
+  .market-shell .market-account{grid-column:2;grid-row:1;gap:6px!important}
+  .market-shell .nav-search-button{width:40px;padding:0;font-size:0}
+  .market-shell .nav-search-button svg{width:18px}
+  .market-shell .theme-toggle{width:38px;height:38px;min-width:38px}
+  .market-shell .nav-icon-button{width:38px;height:38px}
+  .market-shell .avatar-button{width:40px;height:40px;padding:4px}
+  .market-shell .avatar-chevron{display:none}
+  .market-shell .nav-search-popover{position:fixed;top:76px;left:14px;right:14px;width:auto}
+  .market-shell .notifications-popover{position:fixed;top:76px;right:14px;width:min(340px,calc(100vw - 28px))}
+  .market-shell .avatar-menu{position:fixed;top:76px;right:14px}
+}
