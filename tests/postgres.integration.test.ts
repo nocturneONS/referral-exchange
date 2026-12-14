@@ -299,6 +299,14 @@ beforeAll(async () => {
     INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (program_id, program_status, program_name, provider_key, provider_id) ON referral_programs TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT ON referral_providers, program_market_variants TO ${marketplaceRoleName}`);
+  // security_invoker views require the caller to hold SELECT on both the view and
+  // the exact base-table columns used by its definition.
+  await pool.query(`GRANT SELECT ON account_referral_provider_memberships TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (owner_account_id, provider_id, archived_at) ON referral_entries TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (offer_id, owner_account_id, referral_entry_id) ON referral_offers TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (program_id, provider_id) ON referral_programs TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (referral_id, owner_account_id, provider_id) ON public_referrals TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT (source_type, source_record_id, referral_entry_id) ON referral_entry_sources TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (offer_id, owner_account_id, program_id, offer_status, title, description, reward_summary,
     created_at, updated_at, published_at, closed_at, has_referral_secret, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref, market_variant_id),
     INSERT (owner_account_id, program_id, market_variant_id, title, description, reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref),
