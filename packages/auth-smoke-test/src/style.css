@@ -1090,3 +1090,84 @@ body{background:#050d1b;color:#edf5ff}
   .market-shell .provider-proposal-page>.provider-proposal-heading>div{width:100%}
   .market-shell .provider-proposal-form{padding:18px 15px}
 }
+
+
+/* Exchange marketplace — centered intro, compact toolbar and offer rows */
+.market-shell .exchange-hero{
+  display:block!important;min-height:0!important;margin:26px auto 18px!important;
+  padding:28px 0 8px!important;border:0!important;border-radius:0!important;
+  background:transparent!important;overflow:visible!important;text-align:center!important
+}
+.market-shell .exchange-hero .marketplace-hero-copy{width:100%;max-width:900px;margin:0 auto;text-align:center!important}
+.market-shell .exchange-hero h1{margin:0;color:var(--mx-text)!important;font:800 clamp(30px,4vw,43px)/1.12 Manrope;letter-spacing:-.05em}
+.market-shell .exchange-hero h1 em{color:#55aef2!important;font-style:normal}
+.market-shell .exchange-hero .market-lead{max-width:760px;margin:12px auto 0;color:var(--mx-muted)!important;font-size:13px;line-height:1.6;text-align:center!important}
+.market-shell .exchange-page{display:block!important;max-width:1120px;margin:0 auto}
+.market-shell .exchange-toolbar{
+  display:grid;grid-template-columns:minmax(220px,1.5fr) repeat(3,minmax(150px,1fr));
+  align-items:center;gap:10px;width:100%;margin:0 0 17px;padding:0;
+  border:0!important;background:transparent!important;box-shadow:none!important
+}
+.market-shell .exchange-search{display:flex;align-items:center;gap:9px;min-width:0;height:40px;padding:0 12px;border:1px solid #30445c;border-radius:9px;background:#0b1727;color:#9eb3ca}
+.market-shell .exchange-search>span{font-size:19px;line-height:1}
+.market-shell .exchange-search input{width:100%;min-width:0;border:0!important;outline:0;background:transparent!important;color:var(--mx-text)!important;font-size:11px;box-shadow:none!important}
+.market-shell .exchange-toolbar select{width:100%;height:40px;min-width:0;padding:0 11px;border:1px solid #30445c;border-radius:9px;background:#0b1727!important;color:#dbe8f6!important;font-size:10px;cursor:pointer}
+.market-shell .exchange-toolbar select:focus,.market-shell .exchange-search:focus-within{border-color:#4da9eb;outline:none;box-shadow:0 0 0 2px #4da9eb20}
+.market-shell .exchange-page .marketplace-listing{width:100%;min-width:0}
+.market-shell .exchange-page .listing-toolbar{display:flex;justify-content:space-between;align-items:center;margin:0 0 9px;color:#90a7c0;font-size:10px}
+.market-shell .exchange-page .listing-toolbar b{color:#dbe9f8}
+.market-shell .exchange-offer-list{display:grid;grid-template-columns:1fr;gap:8px}
+.market-shell .exchange-row{
+  display:grid!important;grid-template-columns:minmax(175px,1.45fr) minmax(90px,.8fr) minmax(100px,.85fr) minmax(120px,1fr) 76px;
+  grid-template-rows:auto;align-items:center;gap:12px;margin:0;padding:10px 12px;
+  min-height:58px;border:1px solid #253b55!important;border-radius:10px!important;
+  background:#0b1727!important;box-shadow:none!important
+}
+.market-shell .exchange-row:hover{border-color:#3e78a6!important;background:#0e1c2f!important;transform:translateY(-1px)}
+.market-shell .exchange-row .offer-card-top{grid-column:1;grid-row:1;min-width:0;margin:0}
+.market-shell .exchange-row .provider-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.market-shell .exchange-row .provider-logo{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border:1px solid #294969;border-radius:9px;background:#112c49;color:#8bc9ff;font:800 13px Manrope}
+.market-shell .exchange-row .provider-identity>div{min-width:0}
+.market-shell .exchange-row .provider-identity b{display:block;overflow:hidden;color:#eff6ff;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.market-shell .exchange-row .provider-identity small{display:block;margin-top:3px;overflow:hidden;color:#91a8c1;font-size:9px;letter-spacing:0;text-overflow:ellipsis;white-space:nowrap}
+.market-shell .exchange-category{justify-self:start;padding:5px 9px;border:1px solid #2a4968;border-radius:20px;background:#10243a;color:#a8c9ea;font-size:9px;white-space:nowrap}
+.market-shell .exchange-status-pill{justify-self:start;padding:5px 9px;border:1px solid #276b55;border-radius:20px;background:#102d27;color:#72deb1;font-size:9px;white-space:nowrap}
+.market-shell .exchange-status-pill.is-wanted{border-color:#2b6896;background:#102b45;color:#82caff}
+.market-shell .exchange-value{display:grid;gap:3px;min-width:0}
+.market-shell .exchange-value small{color:#7f99b4;font-size:8px;letter-spacing:.08em}
+.market-shell .exchange-value b{overflow:hidden;color:#e3edf8;font-size:10px;text-overflow:ellipsis;white-space:nowrap}
+.market-shell .exchange-row-actions{display:flex;justify-content:flex-end;gap:6px}
+.market-shell .exchange-row-actions .icon-action{display:grid;place-items:center;width:30px;height:30px;padding:0;border:1px solid #2e4a66;border-radius:8px;background:#10223a;color:#bbd6f1;font-size:14px}
+.market-shell .exchange-row-actions .icon-action.primary{border-color:#367db7;background:#14395b;color:#a6d8ff}
+.market-shell .exchange-row-actions .icon-action:disabled{opacity:.45;cursor:not-allowed}
+.market-shell .exchange-detail-panel{position:relative;margin:13px 0;padding:18px;border:1px solid #294969;border-radius:11px;background:#0d1b2c;color:#dbe9f8}
+.market-shell .exchange-detail-panel h3{margin:0 0 8px;font:700 16px Manrope}
+.market-shell .exchange-detail-panel p{color:#9db1c7;font-size:12px}
+.market-shell .exchange-detail-panel .detail-close{position:absolute;right:10px;top:8px;border:0;background:none;color:#b9cde0;font-size:20px}
+.market-shell .exchange-detail-panel>button:not(.detail-close){padding:9px 13px;border:1px solid #398fe5;border-radius:8px;background:#1a75b8;color:#fff;font-size:10px}
+.market-shell[data-theme="light"] .exchange-search,.market-shell[data-theme="light"] .exchange-toolbar select{background:#fff!important;color:#1b3855!important;border-color:#ccdaea}
+.market-shell[data-theme="light"] .exchange-row{background:#fff!important;border-color:#d4e0ed!important}
+.market-shell[data-theme="light"] .exchange-row .provider-identity b,.market-shell[data-theme="light"] .exchange-value b{color:#1b3855}
+.market-shell[data-theme="light"] .exchange-row .provider-identity small{color:#627c96}
+.market-shell[data-theme="light"] .exchange-category{background:#edf5fc;color:#496b8c;border-color:#d4e2ef}
+.market-shell[data-theme="light"] .exchange-status-pill{background:#e5f7ef;color:#18734d;border-color:#b8e4d0}
+@media(max-width:850px){
+  .market-shell .exchange-page{width:100%}
+  .market-shell .exchange-toolbar{grid-template-columns:minmax(180px,1fr) 1fr 1fr;gap:8px}
+  .market-shell .exchange-toolbar select:last-child{grid-column:3}
+  .market-shell .exchange-row{grid-template-columns:minmax(145px,1.3fr) minmax(80px,.7fr) minmax(90px,.8fr) 68px;gap:8px}
+  .market-shell .exchange-value{display:none}
+}
+@media(max-width:560px){
+  .market-shell .exchange-hero{margin:18px auto 12px!important;padding-top:20px!important}
+  .market-shell .exchange-hero h1{font-size:30px}
+  .market-shell .exchange-hero .market-lead{font-size:11px}
+  .market-shell .exchange-toolbar{grid-template-columns:1fr 1fr}
+  .market-shell .exchange-search{grid-column:1/-1}
+  .market-shell .exchange-toolbar select:last-child{grid-column:auto}
+  .market-shell .exchange-row{grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;padding:11px}
+  .market-shell .exchange-row .offer-card-top{grid-column:1;grid-row:1}
+  .market-shell .exchange-category{grid-column:1;grid-row:2}
+  .market-shell .exchange-status-pill{grid-column:1;grid-row:3}
+  .market-shell .exchange-row-actions{grid-column:2;grid-row:1/4;align-self:center}
+}
