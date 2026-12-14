@@ -180,6 +180,22 @@ async function provisionAuthenticatedAccount(
   return accountId;
 }
 
+async function optionalAuthenticatedAccount(
+  options: MarketplaceApiOptions,
+  request: Request,
+): Promise<string | undefined> {
+  const header = request.headers.get("authorization");
+  if (header === null) return undefined;
+  if (!/^Bearer\s+\S+$/i.test(header)) throw new HttpError(401, "Authentication failed");
+  let identity: VerifiedMarketplaceIdentity;
+  try { identity = await options.authenticator.verifyAuthorizationHeader(header); }
+  catch { throw new HttpError(401, "Authentication failed"); }
+  if (!identity?.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
+    throw new HttpError(401, "Authentication did not provide a verified account identity");
+  }
+  return provisionAuthenticatedAccount(options, identity, request);
+}
+
 /**
  * Framework-neutral HTTP API handler. The injected authenticator MUST verify signature,
  * issuer, audience, expiry and token purpose before returning a subject. No caller-supplied
@@ -208,8 +224,10 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         if (programId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(programId)) {
           throw new HttpError(400, "programId must be a UUID");
         }
+        const viewerAccountId = await optionalAuthenticatedAccount(options, request);
         const offers = await options.service.listActiveOffers({
           ...(programId ? { programId } : {}),
+          ...(viewerAccountId ? { viewerAccountId } : {}),
           limit: parsePage("limit", 20, 50),
           offset: parsePage("offset", 0, 10_000),
         });
