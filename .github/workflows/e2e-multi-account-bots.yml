@@ -1,6 +1,12 @@
-name: Referral Exchange — multi-account bot smoke
+name: Referral Exchange — real Neon multi-account browser E2E
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "packages/auth-smoke-test/**"
+      - "scripts/e2e/**"
+      - ".github/workflows/e2e-multi-account-bots.yml"
   workflow_dispatch:
 
 permissions:
@@ -11,28 +17,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  read-only-bot-smoke:
+  neon-auth-browser-e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     env:
-      REFERRAL_EXCHANGE_E2E_API: https://referral-exchange-api-test.psz3ola4.workers.dev
-      E2E_BOT_OWNER_TOKEN: ${{ secrets.E2E_BOT_OWNER_TOKEN }}
-      E2E_BOT_REQUESTER_TOKEN: ${{ secrets.E2E_BOT_REQUESTER_TOKEN }}
-      E2E_ADMIN_MODERATOR_TOKEN: ${{ secrets.E2E_ADMIN_MODERATOR_TOKEN }}
+      VITE_NEON_AUTH_URL: https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Validate isolated test target and bot identities
+          cache: npm
+      - name: Install project dependencies
+        run: npm install
+      - name: Install isolated Playwright browser
         run: |
-          test "$REFERRAL_EXCHANGE_E2E_API" = "https://referral-exchange-api-test.psz3ola4.workers.dev"
-          test -n "$E2E_BOT_OWNER_TOKEN"
-          test -n "$E2E_BOT_REQUESTER_TOKEN"
-          test -n "$E2E_ADMIN_MODERATOR_TOKEN"
-          test "$E2E_BOT_OWNER_TOKEN" != "$E2E_BOT_REQUESTER_TOKEN"
-          test "$E2E_BOT_OWNER_TOKEN" != "$E2E_ADMIN_MODERATOR_TOKEN"
-          test "$E2E_BOT_REQUESTER_TOKEN" != "$E2E_ADMIN_MODERATOR_TOKEN"
-          echo "Private E2E endpoint and three distinct actor tokens are configured."
-      - name: Run read-only multi-account API smoke tests
-        run: node scripts/e2e/multi-account-smoke.mjs
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Start local Neon SDK harness
+        run: |
+          npm run dev --workspace @referral-exchange/auth-smoke-test -- --host 127.0.0.1 --port 4173 > /tmp/referral-e2e-vite.log 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:4173/e2e-bot.html >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/referral-e2e-vite.log
+          exit 1
+      - name: Run real Neon Auth two-bot API journey (read-only)
+        run: node scripts/e2e/multi-account-neon-browser.mjs
