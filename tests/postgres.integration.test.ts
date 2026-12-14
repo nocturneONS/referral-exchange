@@ -110,6 +110,7 @@ beforeAll(async () => {
   const migration20 = await readFile(new URL("../migrations/020_canonical_my_referrals.sql", import.meta.url), "utf8");
   const migration21 = await readFile(new URL("../migrations/021_canonical_referral_lifecycle.sql", import.meta.url), "utf8");
   const migration22 = await readFile(new URL("../migrations/022_canonical_membership_archive_semantics.sql", import.meta.url), "utf8");
+  const migration23 = await readFile(new URL("../migrations/023_provider_proposal_idempotency.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
@@ -139,6 +140,7 @@ beforeAll(async () => {
   await pool.query(migration20);
   await pool.query(migration21);
   await pool.query(migration22);
+  await pool.query(migration23);
   const resetMarketplaceTestData = `TRUNCATE
     referral_entry_activity, referral_entry_reports,
     referral_link_validation_events, marketplace_listing_wanted_providers, marketplace_listings,
@@ -963,8 +965,9 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     );
     const catalog = new PostgresProviderCatalogService(pg);
     const hostname = "referral-" + suffix + ".example.com";
-    const proposalId = await catalog.submitProposal({
+    const proposalInput = {
       accountId: submitter,
+      idempotencyKey: "proposal-submit-" + suffix,
       providerName: "Example Referral " + suffix,
       providerCategory: "Financial services",
       officialWebsite: "https://" + hostname + "/referral-program",
@@ -980,9 +983,26 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       termsUrl: "https://" + hostname + "/terms",
       evidenceUrls: ["https://" + hostname + "/help/referrals"],
       submitterNote: "Automated integration test proposal",
-    });
+    };
+    const proposalId = await catalog.submitProposal(proposalInput);
+    expect(await catalog.submitProposal(proposalInput)).toBe(proposalId);
+    await expect(catalog.submitProposal({
+      ...proposalInput, providerName: "Changed content with same key",
+    })).rejects.toThrow(/idempotency key.*different request content/i);
 
-    expect(await catalog.listMyProposals(submitter)).toHaveLength(1);
+    // One slot remains. Concurrent submissions from the same account must
+    // serialize so exactly one can consume it and the other is rejected.
+    const concurrentSubmissions = await Promise.allSettled([1, 2].map(index => catalog.submitProposal({
+      ...proposalInput,
+      idempotencyKey: "proposal-concurrent-" + suffix + "-" + index,
+      providerName: "Concurrent Provider " + index + " " + suffix,
+      officialWebsite: "https://concurrent-" + index + "-" + suffix + ".example.com",
+      programName: "Concurrent program " + index + " " + suffix,
+    })));
+    expect(concurrentSubmissions.filter(result => result.status === "fulfilled")).toHaveLength(1);
+    expect(concurrentSubmissions.filter(result => result.status === "rejected")).toHaveLength(1);
+
+    expect(await catalog.listMyProposals(submitter)).toHaveLength(2);
     expect(await catalog.listMyProposals(viewer)).toHaveLength(0);
     expect(await catalog.listAdminProposals()).toEqual(
       expect.arrayContaining([expect.objectContaining({ proposalId, status: "pending_review" })]),
