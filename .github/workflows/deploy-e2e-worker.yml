@@ -23,11 +23,11 @@ jobs:
       - name: Check out the verified application source
         uses: actions/checkout@v4
         with:
-          ref: 4c2b51f2ef872c0a3214dbedac510931cc3d4d9e
+          ref: 60d73a70a4ec5f2f076830f8277b4d22bef08a83
 
       - name: Verify source revision
         run: |
-          test "$(git rev-parse HEAD)" = "4c2b51f2ef872c0a3214dbedac510931cc3d4d9e"
+          test "$(git rev-parse HEAD)" = "60d73a70a4ec5f2f076830f8277b4d22bef08a83"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
