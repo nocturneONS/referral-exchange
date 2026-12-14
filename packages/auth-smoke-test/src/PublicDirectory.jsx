@@ -8,12 +8,12 @@ import {
 
 const statusLabel = { pending_review: "Weryfikacja", published: "Opublikowany", paused: "Wstrzymany", rejected: "Odrzucony" };
 
-export default function PublicDirectory({ user, providers, adminAccess, busy, runTask }) {
+export default function PublicDirectory({ user, providers, adminAccess, busy, runTask, initialSearch = "" }) {
   const [items, setItems] = useState([]);
   const [mine, setMine] = useState([]);
   const [queue, setQueue] = useState([]);
   const [reports, setReports] = useState([]);
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
   const [country, setCountry] = useState("");
   const [provider, setProvider] = useState("");
   const [category, setCategory] = useState("");
@@ -47,6 +47,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
     setQueue(r.body?.data?.referrals || []);
     setReports(rr.body?.data?.reports || []);
   }
+  useEffect(() => { setSearch(initialSearch || ""); }, [initialSearch]);
   useEffect(() => { load().catch(e => setLocalError(e.message)); }, [search, country, provider, category, user]);
   useEffect(() => { if (user && view === "mine") loadMine().catch(e => setLocalError(e.message)); }, [user, view]);
   useEffect(() => { if (adminAccess && view === "moderation") loadQueue().catch(e => setLocalError(e.message)); }, [adminAccess, view]);
