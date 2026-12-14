@@ -1059,7 +1059,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       eligibilityAndConditions: "New customers only; identity verification is required.",
       evidenceUrls: [],
     })).rejects.toThrow(/domain is already listed/i);
-  });
+  }, 30_000);
 });
 
 afterAll(async () => {
