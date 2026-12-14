@@ -37,8 +37,8 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           VITE_BASE_PATH: /referral-exchange/
-          VITE_NEON_AUTH_URL: https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth
-          VITE_NEON_AUTH_JWKS_URL: https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json
+          VITE_NEON_AUTH_URL: https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth
+          VITE_NEON_AUTH_JWKS_URL: https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth/.well-known/jwks.json
       - name: Build isolated E2E auth panel
         run: |
           npm run build --workspace @referral-exchange/auth-smoke-test
@@ -47,8 +47,8 @@ jobs:
         env:
           GITHUB_PAGES: "true"
           VITE_BASE_PATH: /referral-exchange/e2e/
-          VITE_NEON_AUTH_URL: https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth
-          VITE_NEON_AUTH_JWKS_URL: https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json
+          VITE_NEON_AUTH_URL: https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth
+          VITE_NEON_AUTH_JWKS_URL: https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth/.well-known/jwks.json
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

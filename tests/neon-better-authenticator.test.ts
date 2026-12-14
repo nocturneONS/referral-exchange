@@ -100,9 +100,22 @@ describe("Neon Managed Better Auth authenticator", () => {
     await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ typ: "at+jwt" })}`)).rejects.toThrow("Invalid token purpose");
   });
 
+  it("rejects oversized authorization headers before JWT parsing", async () => {
+    await expect(authenticator.verifyAuthorizationHeader(`Bearer ${"a".repeat(8192)}`)).rejects.toThrow("Invalid bearer token");
+  });
+
   it("rejects expired, malformed and non-bearer credentials", async () => {
     await expect(authenticator.verifyAuthorizationHeader(`Bearer ${await token({ expiration: "-1h" })}`)).rejects.toThrow();
     await expect(authenticator.verifyAuthorizationHeader("Bearer not.a.jwt")).rejects.toThrow();
     await expect(authenticator.verifyAuthorizationHeader("Basic abc")).rejects.toThrow("Invalid bearer token");
+  });
+});
+
+describe("Neon Better Auth configuration", () => {
+  it("rejects a JWKS endpoint hosted outside the configured issuer origin", () => {
+    expect(() => createNeonBetterAuthAuthenticator({
+      issuer,
+      jwksUrl: "https://attacker.example/.well-known/jwks.json",
+    })).toThrow("Neon Auth JWKS URL must share the issuer origin");
   });
 });

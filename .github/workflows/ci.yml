@@ -2,7 +2,7 @@ name: Trust Laboratory CI & Simulation
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/marketplace-security-hardening]
   pull_request:
     branches: [main, feature/marketplace-http-api-v1]
   workflow_dispatch:
@@ -294,7 +294,7 @@ jobs:
 
   neon-integration:
     # The Neon project is a dedicated disposable test database. Never point DATABASE_URL at production.
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'workflow_dispatch' && vars.REFERRAL_EXCHANGE_NEON_INTEGRATION_ENABLED == 'true'
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}

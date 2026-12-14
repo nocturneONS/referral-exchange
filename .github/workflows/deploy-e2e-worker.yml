@@ -1,11 +1,6 @@
-name: Deploy private E2E Cloudflare Worker
+name: Deploy Referral Exchange E2E Worker (gated)
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/deploy-e2e-worker.yml"
   workflow_dispatch:
 
 permissions:
@@ -17,17 +12,32 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    # The variable is intentionally absent until the new synthetic-only Neon
+    # project and its least-privilege Hyperdrive config are fully provisioned.
+    if: github.ref == 'refs/heads/main' && vars.REFERRAL_EXCHANGE_E2E_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the verified application source
+      - name: Check out the explicitly selected main revision
         uses: actions/checkout@v4
         with:
-          ref: d260f062a5bcc7fc9a160824f31b3de975ebd898
+          ref: ${{ github.sha }}
 
-      - name: Verify source revision
+      - name: Verify selected source revision
         run: |
-          test "$(git rev-parse HEAD)" = "d260f062a5bcc7fc9a160824f31b3de975ebd898"
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
+
+      - name: Verify isolated E2E bindings are configured
+        env:
+          HYPERDRIVE_ID: ${{ vars.REFERRAL_EXCHANGE_E2E_HYPERDRIVE_ID }}
+          NEON_AUTH_BASE_URL: ${{ vars.REFERRAL_EXCHANGE_E2E_NEON_AUTH_BASE_URL }}
+          NEON_AUTH_JWKS_URL: ${{ vars.REFERRAL_EXCHANGE_E2E_NEON_AUTH_JWKS_URL }}
+          PLATFORM_SOURCE_ID: ${{ vars.REFERRAL_EXCHANGE_E2E_PLATFORM_SOURCE_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$HYPERDRIVE_ID" || { echo "::error::E2E Hyperdrive is not configured"; exit 1; }
+          test -n "$NEON_AUTH_BASE_URL" || { echo "::error::E2E Neon Auth base URL is not configured"; exit 1; }
+          test -n "$NEON_AUTH_JWKS_URL" || { echo "::error::E2E Neon Auth JWKS URL is not configured"; exit 1; }
+          test -n "$PLATFORM_SOURCE_ID" || { echo "::error::E2E platform source ID is not configured"; exit 1; }
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -38,10 +48,15 @@ jobs:
         run: npm install
 
       - name: Configure isolated E2E Worker
+        env:
+          HYPERDRIVE_ID: ${{ vars.REFERRAL_EXCHANGE_E2E_HYPERDRIVE_ID }}
+          NEON_AUTH_BASE_URL: ${{ vars.REFERRAL_EXCHANGE_E2E_NEON_AUTH_BASE_URL }}
+          NEON_AUTH_JWKS_URL: ${{ vars.REFERRAL_EXCHANGE_E2E_NEON_AUTH_JWKS_URL }}
+          PLATFORM_SOURCE_ID: ${{ vars.REFERRAL_EXCHANGE_E2E_PLATFORM_SOURCE_ID }}
         run: |
-          cat > wrangler.jsonc <<'JSON'
+          cat > wrangler.jsonc <<JSON
           {
-            "name": "referral-exchange-api-test",
+            "name": "referral-exchange-sandbox-api",
             "main": "packages/cloudflare-worker/src/index.ts",
             "compatibility_date": "2026-12-11",
             "compatibility_flags": ["nodejs_compat"],
@@ -53,17 +68,40 @@ jobs:
               "traces": { "enabled": true }
             },
             "hyperdrive": [
-              { "binding": "REFERRAL_EXCHANGE_DB", "id": "6898455108f34062b665955dc71b954b" }
+              { "binding": "REFERRAL_EXCHANGE_DB", "id": "$HYPERDRIVE_ID" }
+            ],
+            "ratelimits": [
+              {
+                "name": "REFERRAL_EXCHANGE_IP_LIMITER",
+                "namespace_id": "4812026101",
+                "simple": { "limit": 180, "period": 60 }
+              },
+              {
+                "name": "REFERRAL_EXCHANGE_IP_MUTATION_LIMITER",
+                "namespace_id": "4812026102",
+                "simple": { "limit": 30, "period": 60 }
+              },
+              {
+                "name": "REFERRAL_EXCHANGE_ACCOUNT_LIMITER",
+                "namespace_id": "4812026103",
+                "simple": { "limit": 90, "period": 60 }
+              },
+              {
+                "name": "REFERRAL_EXCHANGE_ACCOUNT_MUTATION_LIMITER",
+                "namespace_id": "4812026104",
+                "simple": { "limit": 20, "period": 60 }
+              }
             ],
             "vars": {
-              "NEON_AUTH_BASE_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth",
-              "NEON_AUTH_JWKS_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
-              "MARKETPLACE_PLATFORM_SOURCE_ID": "market-platform-bd10b748f8f0"
+              "NEON_AUTH_BASE_URL": "$NEON_AUTH_BASE_URL",
+              "NEON_AUTH_JWKS_URL": "$NEON_AUTH_JWKS_URL",
+              "MARKETPLACE_PLATFORM_SOURCE_ID": "$PLATFORM_SOURCE_ID",
+              "WORKER_SERVICE_NAME": "referral-exchange-sandbox-api"
             }
           }
           JSON
 
-      - name: Deploy only the private E2E Worker
+      - name: Deploy only the isolated E2E Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "77e51a021d7127143e58c45b9faabe8b"
@@ -75,12 +113,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base="https://referral-exchange-api-test.psz3ola4.workers.dev"
+          base="https://referral-exchange-sandbox-api.psz3ola4.workers.dev"
 
           health_code="000"
           for attempt in {1..10}; do
             health_code="$(curl -sS --max-time 10 -o /tmp/health.json -w '%{http_code}' "$base/healthz" || true)"
-            if [[ "$health_code" == "200" ]] && jq -e '.status == "ok" and .service == "referral-exchange-api-test"' /tmp/health.json >/dev/null; then
+            if [[ "$health_code" == "200" ]] && jq -e '.status == "ok" and .service == "referral-exchange-sandbox-api"' /tmp/health.json >/dev/null; then
               break
             fi
             sleep 2

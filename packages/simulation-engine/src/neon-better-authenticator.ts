@@ -20,6 +20,7 @@ export interface NeonBetterAuthOptions {
 
 const ALLOWED_ALGORITHMS = ["EdDSA"] as const;
 const TOKEN_TYPE = "JWT";
+const MAX_AUTHORIZATION_HEADER_LENGTH = 8 * 1024;
 
 function requiredClaimString(payload: JWTPayload, key: "sub"): string {
   const value = payload[key];
@@ -82,12 +83,22 @@ export function createNeonBetterAuthAuthenticator(
   if (issuerUrl.username || issuerUrl.password || jwksUrl.username || jwksUrl.password) {
     throw new Error("Neon Auth URLs must not contain credentials");
   }
+  // The verifier's signing keys must come from the same Neon Auth origin as
+  // the expected issuer. This prevents a misconfigured JWKS URL from turning
+  // token verification into a trust decision against an unrelated host.
+  if (issuerUrl.origin !== jwksUrl.origin) {
+    throw new Error("Neon Auth JWKS URL must share the issuer origin");
+  }
 
   const jwks = options.jwks ?? createRemoteJWKSet(jwksUrl);
   const normalizedIssuer = issuerUrl.origin;
 
   return {
     async verifyAuthorizationHeader(value: string): Promise<VerifiedMarketplaceIdentity> {
+      // Bound work before splitting/parsing attacker-controlled JWT segments.
+      if (typeof value !== "string" || value.length > MAX_AUTHORIZATION_HEADER_LENGTH) {
+        throw new Error("Invalid bearer token");
+      }
       const match = /^Bearer ([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/i.exec(value.trim());
       if (!match) throw new Error("Invalid bearer token");
 
