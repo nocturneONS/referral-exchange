@@ -629,3 +629,105 @@ describe("marketplace HTTP command API", () => {
 
 
 });
+
+
+describe("provider proposal HTTP routes", () => {
+  const validProposal = {
+    providerName: "Synthetic Partner",
+    providerCategory: "retail",
+    officialWebsite: "https://synthetic-partner.example",
+    programName: "Synthetic Rewards",
+    countryMarkets: [{
+      countryCode: "PL", locale: "pl-PL", currency: "PLN",
+      rewardType: "percentage", rewardValue: "10", rewardDescription: "10% reward",
+    }],
+    companyDescription: "Synthetic company for API tests.",
+    referralMechanics: "Share a referral link.",
+    eligibilityAndConditions: "New customers only.",
+    termsUrl: "https://synthetic-partner.example/terms",
+    evidenceUrls: ["https://synthetic-partner.example/help"],
+    submitterNote: "Please review.",
+  };
+
+  function providerHandler(isAdmin: boolean) {
+    const { service, authenticator } = setup();
+    service.isMarketplaceAdmin.mockResolvedValue(isAdmin);
+    const providerCatalog = {
+      submitProposal: vi.fn().mockResolvedValue("55555555-5555-4555-8555-555555555555"),
+      listMyProposals: vi.fn().mockResolvedValue([{ proposalId: "55555555-5555-4555-8555-555555555555", status: "pending_review" }]),
+      listAdminProposals: vi.fn().mockResolvedValue([{ proposalId: "55555555-5555-4555-8555-555555555555", status: "pending_review" }]),
+      decideProposal: vi.fn().mockResolvedValue({ proposalId: "55555555-5555-4555-8555-555555555555" }),
+    };
+    const handler = createMarketplaceApiHandler({
+      service: service as unknown as PostgresMarketplaceService,
+      authenticator,
+      providerCatalog: providerCatalog as unknown as PostgresProviderCatalogService,
+    });
+    return { handler, service, providerCatalog };
+  }
+
+  it("submits a provider proposal for the authenticated submitter with a stable idempotency key", async () => {
+    const { handler, providerCatalog, service } = providerHandler(false);
+    const response = await handler(request("/v1/me/provider-proposals", validProposal, {
+      "idempotency-key": "provider-http-test-001",
+    }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({
+      data: { proposalId: "55555555-5555-4555-8555-555555555555", status: "pending_review" },
+    });
+    expect(providerCatalog.submitProposal).toHaveBeenCalledWith(expect.objectContaining({
+      accountId, idempotencyKey: "provider-http-test-001",
+      providerName: "Synthetic Partner", officialWebsite: "https://synthetic-partner.example",
+    }));
+    expect(service.provisionAccount).toHaveBeenCalledOnce();
+  });
+
+  it("rejects unknown fields and malformed market variants before calling the proposal service", async () => {
+    const { handler, providerCatalog } = providerHandler(false);
+    const unknownField = await handler(request("/v1/me/provider-proposals", {
+      ...validProposal, admin: true,
+    }, { "idempotency-key": "provider-http-test-002" }));
+    const malformedMarket = await handler(request("/v1/me/provider-proposals", {
+      ...validProposal, countryMarkets: [{ ...validProposal.countryMarkets[0], unexpected: "x" }],
+    }, { "idempotency-key": "provider-http-test-003" }));
+    expect(unknownField.status).toBe(400);
+    expect(malformedMarket.status).toBe(400);
+    expect(providerCatalog.submitProposal).not.toHaveBeenCalled();
+  });
+
+  it("denies provider moderation queue and decisions to ordinary users", async () => {
+    const { handler, providerCatalog, service } = providerHandler(false);
+    const list = await handler(new Request("https://marketplace.test/v1/admin/provider-proposals", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    const decision = await handler(request(
+      "/v1/admin/provider-proposals/55555555-5555-4555-8555-555555555555/decision",
+      { decision: "approve", note: "No." },
+    ));
+    expect(list.status).toBe(403);
+    expect(decision.status).toBe(403);
+    expect(providerCatalog.listAdminProposals).not.toHaveBeenCalled();
+    expect(providerCatalog.decideProposal).not.toHaveBeenCalled();
+    expect(service.isMarketplaceAdmin).toHaveBeenCalledTimes(2);
+  });
+
+  it("allows an administrator to list proposals and decide one", async () => {
+    const { handler, providerCatalog } = providerHandler(true);
+    const list = await handler(new Request("https://marketplace.test/v1/admin/provider-proposals", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    const decision = await handler(request(
+      "/v1/admin/provider-proposals/55555555-5555-4555-8555-555555555555/decision",
+      { decision: "needs_changes", note: "Please add current terms." },
+    ));
+    expect(list.status).toBe(200);
+    expect(await list.json()).toMatchObject({ data: { proposals: [{ status: "pending_review" }] } });
+    expect(decision.status).toBe(200);
+    expect(providerCatalog.decideProposal).toHaveBeenCalledWith(expect.objectContaining({
+      actorAccountId: accountId,
+      proposalId: "55555555-5555-4555-8555-555555555555",
+      decision: "needs_changes",
+      note: "Please add current terms.",
+    }));
+  });
+});
