@@ -904,3 +904,52 @@ body{background:#050d1b;color:#edf5ff}
 .market-shell[data-theme="light"] .directory-provider-logo{background:#f3f7fc}
 @media(max-width:560px){.market-shell .directory-heading{margin:22px 0 18px}.market-shell .directory-search-row{gap:7px}.market-shell .directory-search{height:46px;padding:0 11px}.market-shell .directory-country{flex-basis:112px}.market-shell .directory-country select{height:46px;padding:0 8px}.market-shell .directory-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.market-shell .directory-card{padding:12px;min-height:180px}.market-shell .directory-card h3{font-size:14px}}
 @media(max-width:380px){.market-shell .directory-grid{grid-template-columns:1fr}}
+
+
+/* Provider proposal — blue two-column review panel */
+.market-shell .provider-proposal-page{padding-top:8px}
+.market-shell .provider-proposal-page>.section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;margin:12px 0 26px}
+.market-shell .provider-proposal-page>.section-heading>div{max-width:780px}
+.market-shell .provider-proposal-page .market-kicker{margin:0 0 10px;color:#67c9f5;letter-spacing:.08em}
+.market-shell .provider-proposal-page .section-heading h2{margin:0;color:#f4f8ff;font:800 clamp(30px,3.4vw,42px) Manrope;letter-spacing:-.045em}
+.market-shell .provider-proposal-page .section-heading h2 em{color:#50b5f5;font-style:normal}
+.market-shell .provider-proposal-page .section-heading>div>p:last-child{max-width:780px;margin:9px 0 0;color:#9eafc5;font-size:13px;line-height:1.55}
+.market-shell .provider-proposal-page>.section-heading>.outline-button{flex:0 0 auto;margin-top:12px;padding:12px 20px;border:1px solid #398fe5;border-radius:12px;background:transparent;color:#d9ecff;font-size:12px}
+.market-shell .provider-proposal-layout{grid-template-columns:minmax(300px,.78fr) minmax(0,1.22fr);gap:22px;align-items:stretch}
+.market-shell .provider-proposal-intro,.market-shell .provider-proposal-form{min-width:0;min-height:100%;padding:24px;border:1px solid #27517b;border-radius:17px;background:linear-gradient(145deg,#0d1d32,#091626)!important;box-shadow:0 12px 32px #0003}
+.market-shell .provider-proposal-intro{display:flex;flex-direction:column;gap:0}
+.market-shell .provider-proposal-intro .security-note{position:relative;max-width:none;margin:4px 0 26px;padding:18px 18px 18px 62px;border:1px solid #249bd4;border-radius:13px;background:linear-gradient(110deg,#10385a,#102a49)}
+.market-shell .provider-proposal-intro .security-note:before{content:"i";position:absolute;left:19px;top:18px;display:grid;place-items:center;width:30px;height:30px;border:2px solid #42c8f5;border-radius:50%;color:#57d2ff;font:700 20px Manrope}
+.market-shell .provider-proposal-intro .security-note b{color:#f0f7ff;font:750 16px Manrope}
+.market-shell .provider-proposal-intro .security-note span{color:#c0d5e9;font-size:12px;line-height:1.55}
+.market-shell .provider-proposal-intro>h3{display:flex;align-items:center;gap:11px;margin:0 0 13px;color:#f0f6ff;font:750 19px Manrope}
+.market-shell .provider-proposal-intro>h3:before{content:"▤";color:#b8d5f2;font-size:20px}
+.market-shell .provider-proposal-intro>p{margin:0;color:#9aadc2;font-size:12px}
+.market-shell .provider-proposal-intro .provider-program-line{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 12px;margin:0;padding:15px 12px;border:1px solid #233e5d;border-bottom:0;background:#0b1a2c}
+.market-shell .provider-proposal-intro .provider-program-line:first-of-type{border-radius:11px 11px 0 0}
+.market-shell .provider-proposal-intro .provider-program-line:last-child{border-bottom:1px solid #233e5d;border-radius:0 0 11px 11px}
+.market-shell .provider-proposal-intro .provider-program-line b{color:#f0f6ff;font-size:13px}
+.market-shell .provider-proposal-intro .provider-program-line small{grid-column:2;grid-row:1/3;justify-self:end;padding:7px 10px;border:1px solid #315c83;border-radius:22px;background:#102e4c;color:#8fd3ff;font-size:10px;letter-spacing:0;text-align:center}
+.market-shell .provider-proposal-intro .provider-program-line p{grid-column:1;color:#9aadc2}
+.market-shell .provider-proposal-form{display:grid;align-content:start;gap:14px;padding:23px 26px}
+.market-shell .provider-proposal-form>label{display:grid;gap:7px;color:#e3edf8;font-size:12px;font-weight:650}
+.market-shell .provider-proposal-form input,.market-shell .provider-proposal-form select,.market-shell .provider-proposal-form textarea{width:100%;min-height:42px;padding:11px 13px;border:1px solid #294968;border-radius:9px;background:#0b1a2d;color:#e8f2ff;font:12px "DM Sans";outline:none;box-shadow:none}
+.market-shell .provider-proposal-form textarea{min-height:78px;resize:vertical;line-height:1.5}
+.market-shell .provider-proposal-form input:focus,.market-shell .provider-proposal-form select:focus,.market-shell .provider-proposal-form textarea:focus{border-color:#45b7f4;box-shadow:0 0 0 3px #45b7f41c}
+.market-shell .provider-proposal-form input::placeholder,.market-shell .provider-proposal-form textarea::placeholder{color:#8197b0}
+.market-shell .provider-proposal-form .proposal-field-icon{display:grid;grid-template-columns:24px minmax(0,1fr);align-items:start;gap:10px}
+.market-shell .provider-proposal-form .proposal-field-icon>span{padding-top:2px;color:#d1e5f8;font-size:19px}
+.market-shell .provider-proposal-form .proposal-field-icon>div{display:grid;gap:7px}
+.market-shell .provider-proposal-form .form-divider{margin:7px 0 0;border-color:#263e59}
+.market-shell .provider-proposal-form .form-divider span{color:#8dcfff}
+.market-shell .provider-proposal-form .form-submit{min-height:50px;margin-top:6px;border:1px solid #53baf8;border-radius:11px;background:linear-gradient(100deg,#67c8ff,#168ce7)!important;color:#03172a!important;font-size:13px;font-weight:850;box-shadow:0 7px 20px #168ce733}
+.market-shell .provider-proposal-form .form-submit:disabled{opacity:.65}
+.market-shell .provider-proposal-form .form-note{color:#839bb4}
+.market-shell[data-theme="light"] .provider-proposal-page .section-heading h2{color:#17334f}
+.market-shell[data-theme="light"] .provider-proposal-page .section-heading>div>p:last-child{color:#5d7690}
+.market-shell[data-theme="light"] .provider-proposal-intro,.market-shell[data-theme="light"] .provider-proposal-form{background:linear-gradient(145deg,#fff,#f2f7fd)!important;border-color:#c8dced}
+.market-shell[data-theme="light"] .provider-proposal-intro>h3,.market-shell[data-theme="light"] .provider-proposal-intro .provider-program-line b,.market-shell[data-theme="light"] .provider-proposal-form>label{color:#1b3855}
+.market-shell[data-theme="light"] .provider-proposal-intro .provider-program-line{background:#f8fbff;border-color:#d6e3ef}
+.market-shell[data-theme="light"] .provider-proposal-form input,.market-shell[data-theme="light"] .provider-proposal-form select,.market-shell[data-theme="light"] .provider-proposal-form textarea{background:#fff;color:#1b3855;border-color:#cbdbea}
+@media(max-width:850px){.market-shell .provider-proposal-layout{grid-template-columns:1fr}.market-shell .provider-proposal-intro{min-height:0}.market-shell .provider-proposal-page>.section-heading{flex-direction:column}.market-shell .provider-proposal-page>.section-heading>.outline-button{margin-top:0}}
+@media(max-width:560px){.market-shell .provider-proposal-intro,.market-shell .provider-proposal-form{padding:16px}.market-shell .provider-proposal-form{gap:12px}.market-shell .provider-proposal-intro .provider-program-line{grid-template-columns:1fr}.market-shell .provider-proposal-intro .provider-program-line small{grid-column:1;grid-row:auto;justify-self:start}}
