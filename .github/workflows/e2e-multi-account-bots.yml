@@ -1,6 +1,12 @@
 name: Referral Exchange — real Neon multi-account browser E2E
 
 on:
+  push:
+    branches: [test/multi-account-e2e-bots]
+    paths:
+      - "packages/auth-smoke-test/**"
+      - "scripts/e2e/**"
+      - ".github/workflows/e2e-multi-account-bots.yml"
   pull_request:
     branches: [main]
     paths:
