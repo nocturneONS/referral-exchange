@@ -221,7 +221,9 @@ Pierwszy etap wdrożenia serwerowego filtra My Referrals został dodany na gał�
 - Klient dołącza token tylko wtedy, gdy istnieje sesja, a listy odświeżają się po zalogowaniu/wylogowaniu.
 - Dodano testy kontraktów API i test integracyjny sprawdzający wykluczenie po wpisie draft w `referral_offers` oraz po wpisie oczekującym w `public_referrals`.
 
-**Granica tego etapu:** źródła referralów nadal są rozdzielone. Widok zapewnia wspólne wyliczanie obecności dostawcy, ale nie jest jeszcze docelowym, kanonicznym modelem wpisu. Migracja 019 została zastosowana wyłącznie na testowej gałęzi Neon `referral-exchange-e2e-20261211`. Weryfikacja uprawnień jako `referral_exchange_app_test` zwróciła 6 relacji dostawca-konto; testowe zapytanie dla konta z dwoma dostawcami zmniejszyło liczbę kwalifikujących się ofert z 2 do 0. Testowy Worker referral-exchange-api-test został wdrożony z kodem z commita d260f062a5bcc7fc9a160824f31b3de975ebd898. Smoke testy HTTP zakończyły się sukcesem: /healthz, anonimowe GET /v1/offers i GET /v1/directory/referrals zwróciły HTTP 200, a CORS preflight HTTP 204. Po wdrożeniu potwierdzono zachowanie wszystkich sześciu bindingów, w tym sekretów, klucza szyfrowania i Hyperdrive. Produkcja nie została zmieniona. Pełna konsolidacja Katalogu i Giełdy pozostaje kolejnym etapem. Test HTTP dla spersonalizowanego filtrowania z prawidłowym tokenem użytkownika pozostaje do wykonania; logika SQL i widok członkostwa zostały wcześniej zweryfikowane na gałęzi E2E.
+**Aktualny stan granicy migracji:** migracja 019 nadal zapewnia przejściową projekcję członkostwa dostawców, a migracja 020 dodała kanoniczny model bez usuwania starych tabel. Na testowej gałęzi Neon `referral-exchange-e2e-20261211` utworzono 8 wpisów kanonicznych, 8 mapowań źródłowych i 8 opcjonalnych listingów Giełdy; liczba nierozwiązanych problemów backfillu wynosi 0. Wszystkie 6 istniejących wymian zachowało powiązanie ze starym `offer_id`. Widok członkostwa zwraca 6 relacji dostawca-konto, a rola `referral_exchange_app_test` ma dostęp SELECT do nowych tabel i widoku. W danych testowych 6 starych ofert nie ma wariantu rynku, a jedna nie ma zaszyfrowanego linku ani kodu; zostały zachowane jako `legacy_unverified`, bez wymuszania brakujących pól i bez automatycznej publikacji w Katalogu. W rejestrze reguł URL nie ma jeszcze aktywnych reguł, więc automatyczna walidacja i publikacja nie są jeszcze uruchomione.
+
+Testowy Worker `referral-exchange-api-test` został wdrożony z kodem z commita `d260f062a5bcc7fc9a160824f31b3de975ebd898`. Smoke testy HTTP zakończyły się sukcesem: `/healthz`, anonimowe `GET /v1/offers` i `GET /v1/directory/referrals` zwróciły HTTP 200, a CORS preflight HTTP 204. Po wdrożeniu potwierdzono zachowanie wszystkich sześciu bindingów, w tym sekretów, klucza szyfrowania i Hyperdrive. Produkcja nie została zmieniona. Test HTTP dla spersonalizowanego filtrowania z prawidłowym tokenem użytkownika oraz przełączenie handlerów na kanoniczne wpisy pozostają do wykonania.
 
 ## 13. Uzgodnione decyzje i jedna kwestia do doprecyzowania
 
@@ -301,3 +303,36 @@ Nazwy są propozycją do potwierdzenia w audycie schematu. Migracja musi być ad
 7. Oba tryby wystawienia działają, a lista oczekiwanych dostawców jest walidowana względem kanonicznego katalogu dostawców.
 8. Wycofanie oferty z Giełdy nie usuwa wpisu z Katalogu ani My Referrals.
 9. Edycja referral URL powoduje ponowną walidację przed dalszą publikacją.
+
+
+## 15. Navbar — wariant zalogowany i gość
+
+### Użytkownik zalogowany
+Kolejność elementów nawigacji:
+1. Wyróżniony przycisk **Dodaj** — otwiera jeden przepływ tworzenia wpisu My Referrals.
+2. **Moje polecenia** — wspólny ekran zarządzania wpisami.
+3. **Katalog**.
+4. **Giełda**.
+5. Przycisk wyszukiwarki z wyborem zakresu Katalog/Giełda.
+6. **Powiadomienia** — lista aktualizacji i działań dotyczących wymian.
+7. Przełącznik dark/light.
+8. Avatar z dropdownem: konto, Moje polecenia, Moje wymiany, panel administratora (jeśli uprawniony), wylogowanie.
+
+### Użytkownik niezalogowany
+Kolejność:
+1. Wyróżniony przycisk **Zarejestruj się**.
+2. **Katalog**.
+3. **Giełda**.
+4. Przycisk wyszukiwarki z wyborem zakresu.
+5. Przełącznik dark/light.
+6. **Zaloguj się**.
+
+Navbar ma układ responsywny: na mniejszych ekranach elementy nawigacyjne przewijają się poziomo, a wyszukiwarka i dropdowny pozostają dostępne. Elementy wymagające sesji nie są pokazywane gościowi.
+
+### Status implementacji UI
+- Wdrożono dwa warianty nawigacji zależne od sesji, przyciski Dodaj/Zarejestruj się, wyszukiwarkę z zakresem Katalog/Giełda, przełącznik motywu, panel powiadomień oparty na aktualnych wymianach oraz dropdown avatara.
+- Ekran Moje polecenia agreguje przejściowo rekordy z obu starych źródeł i zachowuje ich dotychczasowe akcje. To jeden ekran zarządzania, ale backend nadal korzysta z dwóch źródeł do czasu zakończenia migracji API.
+- Build obu wariantów GitHub Pages zakończył się sukcesem. Nie oznacza to jeszcze pełnego E2E testu wszystkich akcji menu.
+
+### Granica automatycznej walidacji
+Migracja 020 tworzy rejestr `provider_referral_link_rules` i audyt `referral_link_validation_events`, ale nie dodaje jeszcze aktywnych reguł ani endpointu walidacji. Do czasu zatwierdzenia reguł i wdrożenia serwerowego walidatora nowe wpisy nie mogą być oznaczane jako `verified` przez klienta ani automatycznie publikowane na podstawie samego formatu URL. Brak reguły powinien skutkować `review_required`, a nie fałszywym potwierdzeniem.
