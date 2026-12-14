@@ -471,3 +471,75 @@ html[data-theme="light"],html[data-theme="light"] body{background:#f4f7f5!import
 .market-shell[data-theme="light"] .rx-form label{color:#34445f}
 .market-shell[data-theme="light"] .rx-form input,.market-shell[data-theme="light"] .rx-form textarea,.market-shell[data-theme="light"] .rx-form select{background:#fff;color:#1b2b48;border-color:#c4d2e8}
 @media(max-width:760px){.rx-choice-grid{grid-template-columns:1fr}.rx-choice{min-height:250px}.rx-wizard-top{grid-template-columns:1fr}.rx-wizard-top .rx-stepper{grid-column:1;grid-row:2}.rx-crumb{display:none}.rx-form{grid-template-columns:1fr}.rx-form label,.rx-form label:nth-child(2),.rx-form label:nth-child(3){grid-column:1}.rx-benefits{gap:14px;flex-wrap:wrap}.rx-summary{grid-template-columns:1fr}.rx-start{margin-top:26px}.market-header{padding:12px 18px}}
+
+
+/* Main navbar — reference-matched layout */
+.market-shell .market-header{
+  box-sizing:border-box;display:grid;grid-template-columns:minmax(230px,1fr) auto minmax(260px,1fr);
+  align-items:center;gap:28px;min-height:80px;padding:10px clamp(22px,3.8vw,64px);
+  border-bottom:1px solid rgba(151,174,214,.2);background:rgba(7,12,24,.96);
+  backdrop-filter:blur(18px);position:relative;z-index:20;
+}
+.market-shell .market-brand{min-width:0;gap:13px;color:#f5f8ff;text-decoration:none}
+.market-shell .market-brand b{font:800 clamp(19px,1.65vw,26px)/1 Manrope,sans-serif;letter-spacing:-.045em;white-space:nowrap}
+.market-shell .market-mark{width:46px;height:46px;flex:0 0 46px;border:0;border-radius:0;background:transparent;color:#78b5ff;font-size:0}
+.market-shell .market-mark svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.market-shell .market-nav{display:flex;align-items:center;justify-content:center;gap:clamp(5px,1.5vw,24px);min-width:0;white-space:nowrap}
+.market-shell .market-nav button{
+  display:inline-flex;align-items:center;justify-content:center;gap:11px;min-height:48px;
+  padding:10px 17px;border:1px solid transparent;border-radius:999px;background:transparent;
+  color:#d0d9e9;font:500 16px/1.1 "DM Sans",sans-serif;transition:background .18s,border-color .18s,box-shadow .18s,color .18s
+}
+.market-shell .market-nav button svg{width:24px;height:24px;flex:0 0 24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.market-shell .market-nav button:hover{color:#fff;background:rgba(95,142,220,.1)}
+.market-shell .market-nav button.nav-active{
+  color:#f8fbff;border-color:rgba(103,166,255,.82);
+  background:linear-gradient(110deg,rgba(56,116,218,.22),rgba(67,100,180,.12));
+  box-shadow:0 0 0 1px rgba(67,135,255,.12),0 0 24px rgba(65,137,255,.2),inset 0 0 18px rgba(75,144,255,.08)
+}
+.market-shell .nav-count{min-width:19px;height:19px;margin-left:0;background:rgba(94,147,229,.2);color:#cfe3ff}
+.market-shell .market-account{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-width:0;flex-wrap:nowrap;color:#cbd6e8;font-size:13px}
+.market-shell .market-account .theme-toggle{
+  width:36px;height:36px;min-width:36px;justify-content:center;padding:0;border:1px solid rgba(146,169,210,.25);
+  border-radius:50%;background:rgba(255,255,255,.025);color:#b9c9e3;font-size:16px
+}
+.market-shell .market-account .theme-toggle span:first-child{font-size:17px}
+.market-shell .market-account>button.secondary,
+.market-shell .market-account>.account-primary{
+  min-height:48px;padding:0 25px;border:1px solid rgba(160,180,220,.36);border-radius:16px;
+  background:rgba(255,255,255,.025);color:#f0f5ff;font:600 15px "DM Sans",sans-serif;white-space:nowrap
+}
+.market-shell .market-account>.account-primary{
+  border-color:transparent;background:linear-gradient(110deg,#83baff,#5d9ef4);
+  box-shadow:0 5px 20px rgba(62,133,242,.2);color:#07172c;font-weight:700
+}
+.market-shell .market-account .text-button{color:#b8c8e3;font-size:13px;white-space:nowrap}
+.market-shell .market-account .account-identity{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.market-shell[data-theme="light"] .market-header{background:rgba(248,251,255,.96);border-color:#d6e0ef}
+.market-shell[data-theme="light"] .market-brand{color:#172944}
+.market-shell[data-theme="light"] .market-nav button{color:#52647d}
+.market-shell[data-theme="light"] .market-nav button.nav-active{color:#174c91;border-color:#82b5f1;background:#eaf3ff;box-shadow:0 0 18px rgba(69,135,221,.13)}
+.market-shell[data-theme="light"] .market-account>button.secondary{color:#203754;background:#fff;border-color:#c8d6e8}
+.market-shell[data-theme="light"] .market-account .text-button{color:#52647d}
+@media(max-width:1120px){
+  .market-shell .market-header{grid-template-columns:auto 1fr auto;gap:14px;padding-inline:20px}
+  .market-shell .market-brand b{font-size:19px}
+  .market-shell .market-nav{gap:4px;overflow-x:auto;justify-content:flex-start;scrollbar-width:none}
+  .market-shell .market-nav::-webkit-scrollbar{display:none}
+  .market-shell .market-nav button{gap:7px;padding:9px 12px;font-size:14px}
+  .market-shell .market-nav button svg{width:20px;height:20px;flex-basis:20px}
+  .market-shell .market-account{gap:7px}
+  .market-shell .market-account>button.secondary,.market-shell .market-account>.account-primary{padding-inline:14px}
+}
+@media(max-width:760px){
+  .market-shell .market-header{grid-template-columns:1fr auto;gap:8px 12px;min-height:0;padding:12px 16px}
+  .market-shell .market-brand{gap:8px}
+  .market-shell .market-mark,.market-shell .market-mark svg{width:36px;height:36px;flex-basis:36px}
+  .market-shell .market-brand b{font-size:18px}
+  .market-shell .market-nav{grid-column:1/-1;grid-row:2;width:100%;order:0;padding:3px 0 1px}
+  .market-shell .market-nav button{min-height:40px;padding:8px 12px;font-size:13px}
+  .market-shell .market-account{grid-column:2;grid-row:1}
+  .market-shell .market-account .theme-toggle{width:32px;height:32px;min-width:32px}
+  .market-shell .market-account>button.secondary,.market-shell .market-account>.account-primary{min-height:38px;padding-inline:11px;border-radius:12px;font-size:12px}
+  .market-shell .market-account .account-identity{display:none}
+}
