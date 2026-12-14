@@ -130,6 +130,54 @@ describe("public referral directory input security", () => {
     expect(insertCall[1]).toContain("66666666-6666-4666-8666-666666666666");
   });
 
+  it("creates an Exchange listing in wanted-provider mode only for a verified owned referral", async () => {
+    const referralEntryId = "55555555-5555-4555-8555-555555555555";
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ count: 1 }] })
+      .mockResolvedValueOnce({ rows: [{
+        listingId: "99999999-9999-4999-8999-999999999999",
+        referralEntryId, offerId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        listingStatus: "active", matchingMode: "wanted_providers",
+      }] });
+    const { deps } = setup(query);
+    const response = await handlePublicReferralDirectory(new Request(
+      `https://marketplace.test/v1/directory/me/referrals/${referralEntryId}/listing`,
+      {
+        method: "POST",
+        headers: {
+          authorization: "Bearer valid-test-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ matchingMode: "wanted_providers", wantedProviderIds: [providerId] }),
+      },
+    ), deps);
+    expect(response?.status).toBe(201);
+    const payload = await response!.json() as { data: { listing: { matchingMode: string; listingStatus: string } } };
+    expect(payload.data.listing).toMatchObject({ matchingMode: "wanted_providers", listingStatus: "active" });
+    const [sql, values] = query.mock.calls[1]!;
+    expect(sql).toContain("validation_status='verified'");
+    expect(sql).toContain("catalog_status='published'");
+    expect(sql).toContain("owner_account_id=$1");
+    expect(values).toEqual([accountId, referralEntryId, "wanted_providers", [providerId]]);
+  });
+
+  it("does not allow open Exchange listings to carry provider restrictions", async () => {
+    const { deps, db } = setup();
+    const response = await handlePublicReferralDirectory(new Request(
+      "https://marketplace.test/v1/directory/me/referrals/55555555-5555-4555-8555-555555555555/listing",
+      {
+        method: "POST",
+        headers: {
+          authorization: "Bearer valid-test-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ matchingMode: "open_to_proposals", wantedProviderIds: [providerId] }),
+      },
+    ), deps);
+    expect(response?.status).toBe(400);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
   it("allows only administrators to inspect provider link rules", async () => {
     const { deps, db, marketplace } = setup();
     const response = await handlePublicReferralDirectory(new Request(
