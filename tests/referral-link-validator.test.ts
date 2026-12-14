@@ -59,6 +59,50 @@ describe("validateProviderReferralLink", () => {
       .toMatchObject({ status: "review_required", reasonCode: "code_only_not_approved" });
   });
 
+  it("requires all configured query and path referral signals", () => {
+    const combinedRule = {
+      ...rule,
+      requiredPathPrefixes: ["/invite/referral"],
+    };
+    expect(validateProviderReferralLink({
+      referralUrl: "https://refer.example.com/invite/referral",
+      rule: combinedRule,
+    })).toMatchObject({ status: "review_required", reasonCode: "referral_signal_missing" });
+    expect(validateProviderReferralLink({
+      referralUrl: "https://refer.example.com/invite/referral?code=abc",
+      rule: combinedRule,
+    })).toMatchObject({ status: "verified", reasonCode: "verified_url" });
+  });
+
+  it("rejects duplicate required query parameters as ambiguous", () => {
+    expect(validateProviderReferralLink({
+      referralUrl: "https://refer.example.com/invite?code=one&code=two",
+      rule,
+    })).toMatchObject({ status: "review_required", reasonCode: "referral_signal_missing" });
+  });
+
+  it("allows host-only URLs only when the administrator explicitly enables that mode", () => {
+    expect(validateProviderReferralLink({
+      referralUrl: "https://refer.example.com/invite",
+      rule: { ...rule, requiredQueryKeys: [], allowHostOnly: true },
+    })).toMatchObject({ status: "verified", reasonCode: "verified_url" });
+    expect(validateProviderReferralLink({
+      referralUrl: "https://refer.example.com/invite",
+      rule: { ...rule, requiredQueryKeys: [] },
+    })).toMatchObject({ status: "review_required", reasonCode: "referral_signal_missing" });
+  });
+
+  it("rejects ambiguous backslashes and encoded path separators", () => {
+    expect(validateProviderReferralLink({
+      referralUrl: "https://refer.example.com\\invite?code=abc",
+      rule,
+    })).toMatchObject({ status: "rejected", reasonCode: "invalid_url" });
+    expect(validateProviderReferralLink({
+      referralUrl: "https://refer.example.com/invite%2fadmin?code=abc",
+      rule: { ...rule, allowedPathPrefixes: ["/invite"] },
+    })).toMatchObject({ status: "rejected", reasonCode: "ambiguous_path_encoding" });
+  });
+
   it("never exposes submitted URL or referral code in validation details", () => {
     const result = validateProviderReferralLink({
       referralUrl: "https://refer.example.com/invite?code=secret-token",
