@@ -37,7 +37,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
   }
   async function loadMine() {
     const r = await directoryMyReferrals();
-    if (!r.ok) throw new Error(r.body?.error || "Nie udało się pobrać Twoich referralów.");
+    if (!r.ok) throw new Error(r.body?.error || "Nie udało się pobrać Twoich poleceń.");
     setMine(r.body?.data?.referrals || []);
   }
   async function loadQueue() {
@@ -47,7 +47,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
     setQueue(r.body?.data?.referrals || []);
     setReports(rr.body?.data?.reports || []);
   }
-  useEffect(() => { load().catch(e => setLocalError(e.message)); }, [search, country, provider, category]);
+  useEffect(() => { load().catch(e => setLocalError(e.message)); }, [search, country, provider, category, user]);
   useEffect(() => { if (user && view === "mine") loadMine().catch(e => setLocalError(e.message)); }, [user, view]);
   useEffect(() => { if (adminAccess && view === "moderation") loadQueue().catch(e => setLocalError(e.message)); }, [adminAccess, view]);
 
@@ -56,7 +56,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
     const result = await runTask(() => directoryCreateReferral({
       providerId: form.providerId, marketVariantId: form.marketVariantId,
       title: form.title, category: form.category, description: form.description, referralUrl: form.referralUrl, referralCode: form.referralCode,
-    }), "Referral wysłany do moderacji. Po zatwierdzeniu pojawi się publicznie.");
+    }), "Polecenie wysłane do moderacji. Po zatwierdzeniu pojawi się publicznie.");
     if (result?.ok) {
       setForm({ providerId: "", marketVariantId: "", title: "", category: "Finanse", description: "", referralUrl: "", referralCode: "" });
       setView("mine"); await loadMine();
@@ -68,7 +68,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
     setDetail(result.body?.data?.referral || null);
   }
   async function pause(id, status) {
-    const result = await runTask(() => directoryUpdateReferral(id, status), status === "paused" ? "Referral został wstrzymany." : "Referral ponownie wysłany do moderacji.");
+    const result = await runTask(() => directoryUpdateReferral(id, status), status === "paused" ? "Polecenie zostało wstrzymane." : "Polecenie ponownie wysłane do moderacji.");
     if (result?.ok) await loadMine();
   }
   async function sendReport(e) {
@@ -77,7 +77,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
     if (result?.ok) { setReporting(null); setReport({ reason: "broken_link", details: "" }); }
   }
   async function decide(id, decision) {
-    const result = await runTask(() => directoryAdminDecision(id, decision, moderationNote), decision === "publish" ? "Referral opublikowany." : "Referral odrzucony.");
+    const result = await runTask(() => directoryAdminDecision(id, decision, moderationNote), decision === "publish" ? "Polecenie opublikowane." : "Polecenie odrzucone.");
     if (result?.ok) await loadQueue();
   }
   async function resolveReport(id, status) {
@@ -93,7 +93,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
     </div>
     <div className="directory-tabs">
       <button className={view === "browse" ? "selected" : ""} onClick={() => setView("browse")}>⌕ Przeglądaj</button>
-      {user && <><button className={view === "add" ? "selected" : ""} onClick={() => setView("add")}>＋ Dodaj referral</button><button className={view === "mine" ? "selected" : ""} onClick={() => setView("mine")}>▤ Moje wpisy</button></>}
+      {user && <><button className={view === "add" ? "selected" : ""} onClick={() => setView("add")}>＋ Dodaj polecenie</button><button className={view === "mine" ? "selected" : ""} onClick={() => setView("mine")}>▤ Moje polecenia</button></>}
       {adminAccess && <button className={view === "moderation" ? "selected" : ""} onClick={() => setView("moderation")}>◈ Moderacja <span>{queue.length}</span></button>}
     </div>
     {localError && <p className="directory-error">{localError}</p>}
@@ -116,7 +116,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
       {reporting && <form className="directory-report-form" onSubmit={sendReport}><b>ZGŁOŚ WPIS</b><select value={report.reason} onChange={e=>setReport({...report,reason:e.target.value})}><option value="broken_link">Link nie działa</option><option value="expired">Program wygasł</option><option value="misleading">Nieprawidłowe informacje</option><option value="abuse">Nadużycie</option><option value="other">Inne</option></select><textarea value={report.details} onChange={e=>setReport({...report,details:e.target.value})} maxLength="1000" placeholder="Dodatkowe informacje…"/><button disabled={busy}>Wyślij zgłoszenie</button><button type="button" className="quiet" onClick={()=>setReporting(null)}>Anuluj</button></form>}
     </>}
     {view === "add" && user && <div className="directory-add-layout">
-      <div className="directory-info"><b>CONTRIBUTE TO THE NETWORK</b><h3>Dodaj swój referral</h3><p>Link lub kod będzie publiczny dopiero po zatwierdzeniu. Dane są szyfrowane w bazie.</p><div>01 // Wybierz zatwierdzoną markę i rynek</div><div>02 // Dodaj link lub kod polecający</div><div>03 // Poczekaj na moderację</div></div>
+      <div className="directory-info"><b>CONTRIBUTE TO THE NETWORK</b><h3>Dodaj swoje polecenie</h3><p>Link lub kod będzie publiczny dopiero po zatwierdzeniu. Dane są szyfrowane w bazie.</p><div>01 // Wybierz zatwierdzoną markę i rynek</div><div>02 // Dodaj link lub kod polecający</div><div>03 // Poczekaj na moderację</div></div>
       <form className="directory-form" onSubmit={submit}>
         <label>Dostawca<select required value={form.providerId} onChange={e=>setForm({...form,providerId:e.target.value,marketVariantId:""})}><option value="">Wybierz markę</option>{providers.map(p=><option key={p.providerId} value={p.providerId}>{p.providerName}</option>)}</select></label>
         <label>Wariant rynku<select required value={form.marketVariantId} onChange={e=>setForm({...form,marketVariantId:e.target.value})}><option value="">Wybierz kraj / program</option>{variants.map(v=><option key={v.variantId} value={v.variantId}>{v.programName} · {v.countryCode} · {v.currency}</option>)}</select></label>
@@ -128,7 +128,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
         <button disabled={busy || !form.providerId || !form.marketVariantId}>Wyślij do moderacji →</button>
       </form>
     </div>}
-    {view === "mine" && user && <div className="directory-own-list">{mine.length ? mine.map(item=><article key={item.referralId}><div><small>{item.providerName} · {item.countryCode}</small><h3>{item.title}</h3><p>{item.viewsCount} wyświetleń</p>{item.moderationNote && <p className="directory-note">{item.moderationNote}</p>}</div><span className={"directory-status state-"+item.status}>{statusLabel[item.status] || item.status}</span><div className="directory-actions">{item.status === "published" && <button onClick={()=>pause(item.referralId,"paused")} disabled={busy}>Wstrzymaj</button>}{["paused","rejected"].includes(item.status) && <button onClick={()=>pause(item.referralId,"pending_review")} disabled={busy}>Wyślij ponownie</button>}</div></article>) : <div className="directory-empty"><b>YOUR DIRECTORY IS EMPTY</b><span>Dodaj pierwszy wpis, aby udostępnić referral społeczności.</span><button onClick={()=>setView("add")}>Dodaj referral</button></div>}</div>}
+    {view === "mine" && user && <div className="directory-own-list">{mine.length ? mine.map(item=><article key={item.referralId}><div><small>{item.providerName} · {item.countryCode}</small><h3>{item.title}</h3><p>{item.viewsCount} wyświetleń</p>{item.moderationNote && <p className="directory-note">{item.moderationNote}</p>}</div><span className={"directory-status state-"+item.status}>{statusLabel[item.status] || item.status}</span><div className="directory-actions">{item.status === "published" && <button onClick={()=>pause(item.referralId,"paused")} disabled={busy}>Wstrzymaj</button>}{["paused","rejected"].includes(item.status) && <button onClick={()=>pause(item.referralId,"pending_review")} disabled={busy}>Wyślij ponownie</button>}</div></article>) : <div className="directory-empty"><b>YOUR DIRECTORY IS EMPTY</b><span>Dodaj pierwszy wpis, aby udostępnić referral społeczności.</span><button onClick={()=>setView("add")}>Dodaj polecenie</button></div>}</div>}
     {view === "moderation" && adminAccess && <div className="directory-own-list"><h3 className="directory-admin-subhead">ZGŁOSZENIA SPOŁECZNOŚCI · {reports.length}</h3>{reports.length ? reports.map(report=><article key={report.reportId}><div><small>{report.providerName} · {report.reason}</small><h3>{report.title}</h3><p>{report.details || "Bez dodatkowego opisu."}</p></div><div className="directory-actions"><button onClick={()=>resolveReport(report.reportId,"resolved")} disabled={busy}>Rozwiązano</button><button className="reject" onClick={()=>resolveReport(report.reportId,"dismissed")} disabled={busy}>Odrzuć zgłoszenie</button></div></article>) : <div className="directory-empty"><b>REPORT QUEUE CLEAR</b><span>Brak otwartych zgłoszeń.</span></div>}<label className="directory-note-field">Notatka moderacji<textarea value={moderationNote} onChange={e=>setModerationNote(e.target.value)} maxLength="1000"/></label>{queue.length ? queue.map(item=><article key={item.referralId}><div><small>{item.providerName} · {item.countryCode}</small><h3>{item.title}</h3><p>{item.description}</p></div><span className="directory-status state-pending_review">Do sprawdzenia</span><div className="directory-actions"><button onClick={()=>decide(item.referralId,"publish")} disabled={busy}>Publikuj</button><button className="reject" onClick={()=>decide(item.referralId,"reject")} disabled={busy}>Odrzuć</button></div></article>) : <div className="directory-empty"><b>QUEUE CLEAR</b><span>Brak wpisów oczekujących na moderację.</span></div>}</div>}
   </div>;
 }
