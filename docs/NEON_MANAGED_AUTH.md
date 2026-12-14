@@ -2,24 +2,18 @@
 
 ## Provisioned branch
 
-Neon Managed Better Auth is enabled on the dedicated `referral-exchange-test`
-project, database `neondb`, default branch `production` (this is the test
-project's branch name, not a production environment).
+Neon Managed Better Auth is enabled on the isolated synthetic-only project `referral-exchange-sandbox`, branch `e2e-sandbox`, database `referral_exchange_test`.
 
 - Provider: Managed Better Auth
 - Auth schema: `neon_auth`
 - Application name: `Referral Exchange`
-- Email/password: enabled; sign-up requires email verification using OTP.
+- Email/password: enabled; sign-up is enabled and email verification is disabled for this isolated sandbox.
 - Password reset revokes existing sessions.
 - Localhost origins: allowed for development.
 - Trusted redirect origin: `https://nocturneons.github.io` (temporary public auth smoke-test page).
 - Email sender: Neon's shared test sender.
-- Google OAuth: Neon's shared development/pre-production credentials.
 
-Do not use the shared email sender or shared Google OAuth credentials for
-production. Before hosting, configure the exact frontend origin, a production
-email provider and application-owned OAuth credentials. Keep redirect origins
-allow-listed; do not add wildcards.
+The sandbox uses Neon's shared email sender. Do not use it for production. Before hosting, configure the exact frontend origin and a production email provider. Keep redirect origins allow-listed; do not add wildcards.
 
 ## Runtime settings
 
@@ -30,9 +24,9 @@ as deployment environment variables (not in source control):
 - `NEON_AUTH_JWKS_URL`: the branch's JWKS URL.
 
 For this branch the base URL is
-`https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth`.
+`https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth`.
 The corresponding JWKS URL is
-`https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json`.
+`https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth/.well-known/jwks.json`.
 
 The verifier currently derives the expected issuer and audience from
 `new URL(NEON_AUTH_BASE_URL).origin`, matching Neon's Managed Auth function
@@ -104,8 +98,8 @@ Build locally:
 
 ```sh
 npm install
-VITE_NEON_AUTH_URL="https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth" \
-VITE_NEON_AUTH_JWKS_URL="https://ep-falling-lab-bdkkt40d.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json" \
+VITE_NEON_AUTH_URL="https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth" \
+VITE_NEON_AUTH_JWKS_URL="https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth/.well-known/jwks.json" \
 npm run build --workspace @referral-exchange/auth-smoke-test
 ```
 
@@ -118,13 +112,11 @@ Actions**, and the Neon Auth trusted-domain allow-list includes
 Open the temporary test page at
 `https://nocturneons.github.io/referral-exchange/`.
 
-The test page is public when deployed, but authentication is handled by the
-Neon test project. Do not enter a password reused elsewhere. This page does
-not expose database credentials or the Marketplace API.
+The test page is public when deployed, but authentication is handled by the isolated Neon sandbox. Do not enter a password reused elsewhere. This page does not expose database credentials or the Marketplace API. No real synthetic identities have yet been registered through this page.
 
 ## Remaining verification
 
-1. Use a test mailbox to complete a real sign-up, OTP verification and sign-in.
+1. Complete a real email/password sign-up and sign-in on the isolated sandbox (email verification is disabled).
 2. Obtain a short-lived JWT using the Managed Better Auth SDK's
    `authClient.token()` method (not the session cookie); verify the real issuer,
    audience, protected-header type and subject.
@@ -142,3 +134,8 @@ PostgreSQL service. Enable the Neon job for feature branches only after the
 workflow provisions and targets a disposable Neon branch per run.
 
 No public API endpoint has been mounted or deployed.
+
+
+## Database isolation note
+
+The legacy `referral-exchange-test` project is production-derived and must not be used for synthetic integration tests. A CI workflow was found to reference its root branch through the repository secret `DATABASE_URL`; the workflow is now gated behind explicit manual opt-in. The pre-run data state was preserved as snapshot `snap-cold-hall-bdi4p1mj` and recovery branch `br-withered-paper-bddlfxmk`. Use only the new `referral-exchange-sandbox` project for future test identities and Marketplace E2E.
