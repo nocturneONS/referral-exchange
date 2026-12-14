@@ -68,7 +68,7 @@ describe("multi-account HTTP lifecycle contract", () => {
     };
     const authenticator = {
       verifyAuthorizationHeader: vi.fn(async (header: string) => {
-        const token = header.replace(/^Bearer\\s+/i, "");
+        const token = header.replace(/^Bearer\s+/i, "");
         const identity = identityByToken.get(token);
         if (!identity) throw new Error("unknown test token");
         return identity;
