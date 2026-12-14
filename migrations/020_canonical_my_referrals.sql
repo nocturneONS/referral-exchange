@@ -155,7 +155,8 @@ SELECT
   o.created_at, o.updated_at
 FROM public.referral_offers o
 JOIN public.referral_programs p ON p.program_id = o.program_id
-WHERE NOT EXISTS (
+WHERE p.provider_id IS NOT NULL
+  AND NOT EXISTS (
   SELECT 1 FROM public.referral_entries e
   WHERE e.legacy_source_type = 'referral_offers' AND e.legacy_source_id = o.offer_id
 )
