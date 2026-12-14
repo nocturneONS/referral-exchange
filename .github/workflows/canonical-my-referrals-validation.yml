@@ -9,6 +9,7 @@ on:
       - "migrations/020_canonical_my_referrals.sql"
       - "migrations/021_canonical_referral_lifecycle.sql"
       - "migrations/022_canonical_membership_archive_semantics.sql"
+      - "migrations/023_provider_proposal_idempotency.sql"
       - "packages/simulation-engine/src/referral-link-validator.ts"
       - "tests/referral-link-validator.test.ts"
       - "tests/public-referral-directory-api.test.ts"
@@ -39,6 +40,8 @@ jobs:
         with:
           node-version: 24
       - run: npm install
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
       - name: Unit tests
         run: npm test
       - name: TypeScript validation
