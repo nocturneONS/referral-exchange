@@ -515,6 +515,7 @@ function App() {
       <nav className="market-nav" aria-label="Główna nawigacja">
         {user ? <>
           <button type="button" className={activeTab === "start" ? "nav-active" : ""} onClick={() => setActiveTab("start")}>⌂ Start</button>
+          <button type="button" className={activeTab === "dashboard" ? "nav-active" : ""} onClick={() => setActiveTab("dashboard")}>Dashboard</button>
           <button type="button" className="nav-add" onClick={() => beginReferralFlow("directory")}><span aria-hidden="true">＋</span> Dodaj</button>
           <button type="button" className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>Katalog</button>
           <button type="button" className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Giełda</button>
@@ -628,6 +629,36 @@ function App() {
         </div>
         <div className="rx-benefits"><span>ϟ Szybko</span><span>♢ Bezpiecznie</span><span>♧ W społeczności</span></div>
         <div className="rx-start-links"><button className="secondary" onClick={() => setActiveTab("directory")}>Przeglądaj katalog</button><button className="secondary" onClick={() => setActiveTab("discover")}>Przejdź do giełdy</button></div>
+      </div>}
+
+      {activeTab === "dashboard" && user && <div className="market-section re-dashboard">
+        <div className="re-dashboard-heading">
+          <div><p className="market-kicker">CENTRUM DOWODZENIA // REFERRAL EXCHANGE</p><h1>Witaj ponownie, <em>{user.name || user.email?.split("@")[0] || "użytkowniku"}</em></h1><p>Podsumowanie Twoich poleceń, aktywności i wymian w jednym miejscu.</p></div>
+          <div className="re-dashboard-actions"><button className="secondary" onClick={() => setActiveTab("my-referrals")}>Moje polecenia ↗</button><button onClick={() => beginReferralFlow("directory")}>＋ Dodaj referral</button></div>
+        </div>
+        <div className="re-dashboard-stats">
+          <article><span>▤</span><small>Wszystkie polecenia</small><b>{myReferralItems.length}</b><em>katalog + giełda</em></article>
+          <article><span>◉</span><small>Wyświetlenia poleceń</small><b>{myReferralItems.reduce((sum,item)=>sum+(Number(item.viewsCount)||0),0).toLocaleString("pl-PL")}</b><em>łącznie w katalogu</em></article>
+          <article><span>⇄</span><small>Wymiany</small><b>{exchanges.length}</b><em>{exchanges.filter(x=>["requested","accepted","in_progress"].includes(x.exchangeStatus)).length} aktywnych procesów</em></article>
+          <article><span>◷</span><small>Oczekujące</small><b>{myReferralItems.filter(item=>item.status==="pending_review" || item.status==="draft").length + exchanges.filter(x=>x.exchangeStatus==="requested").length}</b><em>moderacja lub akceptacja</em></article>
+        </div>
+        <div className="re-dashboard-grid">
+          <section className="re-dashboard-panel re-dashboard-main">
+            <div className="re-dashboard-panel-head"><div><p className="market-kicker">TWOJA AKTYWNOŚĆ</p><h2>Ostatnie polecenia</h2></div><button className="text-button" onClick={()=>setActiveTab("my-referrals")}>Zobacz wszystkie →</button></div>
+            {myReferralItems.length ? <div className="re-dashboard-list">{myReferralItems.slice(0,5).map(item=><div className="re-dashboard-item" key={item.source+":"+item.id}><span className="re-dashboard-avatar">{(item.provider||item.title||"R").slice(0,1).toUpperCase()}</span><div><b>{item.title || item.provider || "Polecenie"}</b><small>{item.provider} · {item.source==="catalog" ? "Katalog" : "Giełda"} · {moneylessDate(item.updatedAt||item.createdAt)}</small></div><span className={"re-dashboard-status "+(item.status==="published"||item.status==="active"?"is-good":item.status==="pending_review"?"is-wait":"")}>{item.status==="published"?"Opublikowane":item.status==="active"?"Aktywne":item.status==="pending_review"?"W moderacji":item.status==="paused"?"Wstrzymane":item.status==="draft"?"Szkic":item.status||"—"}</span></div>)}</div> : <div className="re-dashboard-empty"><b>Twoja baza jest jeszcze pusta</b><p>Dodaj pierwsze polecenie, aby zacząć budować swoją obecność.</p><button onClick={()=>beginReferralFlow("directory")}>Dodaj pierwsze polecenie →</button></div>}
+          </section>
+          <section className="re-dashboard-panel">
+            <div className="re-dashboard-panel-head"><div><p className="market-kicker">SZYBKI DOSTĘP</p><h2>Twoje przestrzenie</h2></div></div>
+            <button className="re-dashboard-link" onClick={()=>setActiveTab("my-referrals")}><span>▤</span><div><b>Moje polecenia</b><small>Zarządzaj katalogiem i ofertami</small></div><i>→</i></button>
+            <button className="re-dashboard-link" onClick={()=>setActiveTab("directory")}><span>⌕</span><div><b>Katalog</b><small>Odkrywaj publiczne polecenia</small></div><i>→</i></button>
+            <button className="re-dashboard-link" onClick={()=>setActiveTab("discover")}><span>⇄</span><div><b>Giełda</b><small>Znajdź partnerów do wymiany</small></div><i>→</i></button>
+            <button className="re-dashboard-link" onClick={()=>setActiveTab("propose-provider")}><span>＋</span><div><b>Zaproponuj dostawcę</b><small>Rozszerz bazę serwisów</small></div><i>→</i></button>
+          </section>
+        </div>
+        <section className="re-dashboard-panel re-dashboard-exchanges">
+          <div className="re-dashboard-panel-head"><div><p className="market-kicker">WSPÓŁPRACA</p><h2>Ostatnie wymiany</h2></div><button className="text-button" onClick={()=>setActiveTab("my-referrals")}>Zarządzaj poleceniami →</button></div>
+          {exchanges.length ? exchanges.slice(0,4).map(exchange=><div className="re-dashboard-item" key={exchange.exchangeId}><span className="re-dashboard-avatar">⇄</span><div><b>{exchange.offerTitle || exchange.title || "Wymiana poleceń"}</b><small>{exchange.role==="owner"?"Twoja oferta":"Twoja prośba"} · {moneylessDate(exchange.updatedAt||exchange.createdAt)}</small></div><span className="re-dashboard-status">{statusNames[exchange.exchangeStatus]||exchange.exchangeStatus||"—"}</span></div>) : <div className="re-dashboard-empty compact"><p>Nie masz jeszcze żadnych wymian. Przejdź do Giełdy, aby znaleźć pierwszego partnera.</p><button className="secondary" onClick={()=>setActiveTab("discover")}>Otwórz giełdę →</button></div>}
+        </section>
       </div>}
 
       {activeTab === "wizard" && <div className="rx-wizard">
