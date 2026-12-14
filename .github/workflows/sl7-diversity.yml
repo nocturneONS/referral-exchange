@@ -84,12 +84,12 @@ jobs:
           SL7_EXCHANGES: ${{ inputs.exchanges || '1200' }}
           SL7_AS_OF: ${{ inputs.as_of || '2026-12-14T10:00:00.000Z' }}
         run: |
-          npx tsx packages/simulation-engine/src/sl7-cli.ts \\
-            --run-id="$SL7_RUN_ID" \\
-            --seeds="$SL7_SEEDS" \\
-            --users="$SL7_USERS" \\
-            --founding="$SL7_FOUNDING" \\
-            --exchanges="$SL7_EXCHANGES" \\
+          npx tsx packages/simulation-engine/src/sl7-cli.ts \
+            --run-id="$SL7_RUN_ID" \
+            --seeds="$SL7_SEEDS" \
+            --users="$SL7_USERS" \
+            --founding="$SL7_FOUNDING" \
+            --exchanges="$SL7_EXCHANGES" \
             --as-of="$SL7_AS_OF"
       - name: Upload SL7 research reports
         if: always()
