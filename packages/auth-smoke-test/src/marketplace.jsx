@@ -10,7 +10,7 @@ import {
   marketplaceAdminRiskHistory, marketplaceAdminUpdateConfig, marketplaceAdminReviewAccount,
   marketplaceListProviders, marketplaceSubmitProviderProposal, marketplaceListMyProviderProposals,
   marketplaceAdminProviderProposals, marketplaceAdminDecideProviderProposal,
-  directoryCreateReferral,
+  directoryCreateReferral, directoryMyReferrals, directoryUpdateReferral,
 } from "./auth.js";
 import "./style.css";
 import PublicDirectory from "./PublicDirectory.jsx";
@@ -54,8 +54,15 @@ function App() {
   });
   const [exchanges, setExchanges] = useState([]);
   const [myOffers, setMyOffers] = useState([]);
+  const [myDirectoryReferrals, setMyDirectoryReferrals] = useState([]);
   const [editingOffer, setEditingOffer] = useState(null);
-  const [activeTab, setActiveTab] = useState("start");
+  const [activeTab, setActiveTab] = useState("directory");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [globalSearchQuery, setGlobalSearchQuery] = useState("");
+  const [searchScope, setSearchScope] = useState("directory");
+  const [directorySearchSeed, setDirectorySearchSeed] = useState("");
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [avatarOpen, setAvatarOpen] = useState(false);
   const [createStep, setCreateStep] = useState(1);
   const [createDestination, setCreateDestination] = useState("directory");
   const [providerSearch, setProviderSearch] = useState("");
@@ -129,6 +136,11 @@ function App() {
     if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać własnych ofert.");
     setMyOffers(result.body?.data?.offers || []);
   }
+  async function refreshMyDirectoryReferrals() {
+    const result = await directoryMyReferrals();
+    if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać Twoich poleceń.");
+    setMyDirectoryReferrals(result.body?.data?.referrals || []);
+  }
   async function refreshExchanges() {
     const result = await marketplaceListExchanges();
     if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać wymian.");
@@ -144,6 +156,7 @@ function App() {
     if (user) {
       refreshExchanges().catch(e => setError(e.message));
       refreshMyOffers().catch(e => setError(e.message));
+      refreshMyDirectoryReferrals().catch(e => setError(e.message));
       refreshMyProviderProposals().catch(e => setError(e.message));
       marketplaceAdminOverview().then(result => {
         if (result.ok) {
@@ -157,7 +170,7 @@ function App() {
         }
       }).catch(() => setAdminAccess(false));
     } else {
-      setExchanges([]); setMyOffers([]); setMyProviderProposals([]);
+      setExchanges([]); setMyOffers([]); setMyDirectoryReferrals([]); setMyProviderProposals([]);
       setAdminAccess(false); setAdminOverview(null); setRiskAccounts([]); setAdminAudit([]);
     }
   }, [user]);
@@ -166,6 +179,29 @@ function App() {
     ...provider,
     activeOffers: offers.filter(offer => offer.providerKey === provider.providerKey).length,
   })), [providerCatalog, offers]);
+
+  const myReferralItems = useMemo(() => [
+    ...myDirectoryReferrals.map(item => ({
+      source: "catalog", id: item.referralId, provider: item.providerName, market: item.countryCode,
+      title: item.title, description: item.description || "", status: item.status,
+      viewsCount: item.viewsCount || 0, moderationNote: item.moderationNote || "",
+      createdAt: item.createdAt, updatedAt: item.updatedAt,
+    })),
+    ...myOffers.map(item => ({
+      source: "exchange", id: item.offerId, provider: item.providerKey, market: item.programName,
+      title: item.title, description: item.description || "", rewardSummary: item.rewardSummary || "",
+      status: item.offerStatus, createdAt: item.createdAt, updatedAt: item.updatedAt, raw: item,
+    })),
+  ].sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0)),
+  [myDirectoryReferrals, myOffers]);
+
+  const notificationItems = useMemo(() => exchanges.filter(item =>
+    (item.role === "owner" && item.exchangeStatus === "requested") ||
+    (item.role === "requester" && item.exchangeStatus === "accepted") ||
+    item.exchangeStatus === "disputed"
+  ).slice(0, 6), [exchanges]);
+  const notificationCount = notificationItems.length;
+  const avatarInitial = (user?.name || user?.email || "U").trim().charAt(0).toUpperCase();
 
   const selectedProvider = providerCatalog.find(provider => provider.providerId === selectedProviderId) || null;
   const availablePrograms = selectedProvider?.programs || [];
@@ -320,6 +356,28 @@ function App() {
     const result = await task(() => marketplaceOfferAction(offerId, action), action === "pause" ? "Oferta została wstrzymana." : "Oferta została zamknięta.");
     if (result?.ok) { await refreshMyOffers(); await refreshOffers(); }
   }
+  async function updateDirectoryReferral(referralId, status) {
+    const result = await task(
+      () => directoryUpdateReferral(referralId, status),
+      status === "paused" ? "Polecenie zostało wstrzymane." : "Polecenie ponownie wysłane do weryfikacji."
+    );
+    if (result?.ok) await refreshMyDirectoryReferrals();
+  }
+  function submitGlobalSearch(event) {
+    event.preventDefault();
+    const value = globalSearchQuery.trim();
+    if (!value) return;
+    if (searchScope === "directory") {
+      setDirectorySearchSeed(value);
+      setActiveTab("directory");
+    } else {
+      setQuery(value);
+      setActiveTab("discover");
+    }
+    setSearchOpen(false);
+    setNotificationsOpen(false);
+    setAvatarOpen(false);
+  }
   async function exchangeAction(exchangeId, action, label) {
     const result = await task(() => marketplaceExchangeAction(exchangeId, action), label);
     if (result?.ok) await refreshExchanges();
@@ -328,12 +386,19 @@ function App() {
     const result = await task(() => callMarketplaceGetReferral(exchangeId), "Dane referralowe są dostępne tylko w tej sesji.");
     if (result?.ok) setRevealedReferral({ ...(result.body?.data || {}), exchangeId });
   }
-  function beginReferralFlow(destination) {
-    if (!user) { setNotice("Zaloguj się lub utwórz konto, aby dodać referral."); setActiveTab("account"); return; }
-    setCreateDestination(destination); setCreateStep(1); setProviderSearch(""); setActiveTab("wizard");
+  function beginReferralFlow(destination = "directory") {
+    if (!user) { setNotice("Zaloguj się lub utwórz konto, aby dodać referral."); setMode("signup"); setActiveTab("account"); return; }
+    setCreateDestination(destination); setCreateStep(1); setProviderSearch("");
+    setSearchOpen(false); setNotificationsOpen(false); setAvatarOpen(false);
+    setActiveTab("wizard");
   }
   async function signOut() {
-    await task(async () => { await marketplaceSignOut(); setUser(null); setActiveTab("start"); }, "Wylogowano.");
+    await task(async () => {
+      await marketplaceSignOut();
+      setUser(null);
+      setActiveTab("directory");
+      setSearchOpen(false); setNotificationsOpen(false); setAvatarOpen(false);
+    }, "Wylogowano.");
   }
 
   return <main className="market-shell" data-theme={theme}>
@@ -343,15 +408,61 @@ function App() {
         <b>Referral Exchange</b>
       </a>
       <nav className="market-nav" aria-label="Główna nawigacja">
-        <button className={activeTab === "start" ? "nav-active" : ""} onClick={() => setActiveTab("start")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z" /></svg><span>Start</span></button>
-        <button className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5" /></svg><span>Katalog</span></button>
-        <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h14l-4-4M17 17H3l4 4M21 7l-4 4M3 17l4-4" /></svg><span>Giełda</span></button>
-        <button className={activeTab === "providers" ? "nav-active" : ""} onClick={() => setActiveTab("providers")}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Dostawcy</span></button>
-        {user && <><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}><span>Wymiany</span><span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}><span>Moje oferty</span></button>{adminAccess && <button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}><span>Admin</span></button>}</>}
+        {user ? <>
+          <button type="button" className="nav-add" onClick={() => beginReferralFlow("directory")}><span aria-hidden="true">＋</span> Dodaj</button>
+          <button type="button" className={activeTab === "my-referrals" ? "nav-active" : ""} onClick={() => { setActiveTab("my-referrals"); refreshMyOffers().catch(e => setError(e.message)); refreshMyDirectoryReferrals().catch(e => setError(e.message)); }}><span>Moje polecenia</span></button>
+          <button type="button" className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>Katalog</button>
+          <button type="button" className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Giełda</button>
+        </> : <>
+          <button type="button" className="nav-register" onClick={() => { setMode("signup"); setActiveTab("account"); }}>Zarejestruj się</button>
+          <button type="button" className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>Katalog</button>
+          <button type="button" className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Giełda</button>
+        </>}
       </nav>
       <div className="market-account">
+        <div className="nav-popover-wrap nav-search-wrap">
+          <button type="button" className="nav-search-button" aria-expanded={searchOpen} aria-label="Otwórz wyszukiwarkę" onClick={() => { setSearchOpen(value => !value); setNotificationsOpen(false); setAvatarOpen(false); }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span>Szukaj</span>
+          </button>
+          {searchOpen && <div className="nav-popover nav-search-popover">
+            <form onSubmit={submitGlobalSearch}>
+              <div className="nav-popover-heading"><b>Wyszukaj referral</b><button type="button" aria-label="Zamknij wyszukiwarkę" onClick={() => setSearchOpen(false)}>×</button></div>
+              <div className="nav-search-scopes" role="group" aria-label="Zakres wyszukiwania">
+                <button type="button" className={searchScope === "directory" ? "selected" : ""} onClick={() => setSearchScope("directory")}>Katalog</button>
+                <button type="button" className={searchScope === "exchange" ? "selected" : ""} onClick={() => setSearchScope("exchange")}>Giełda</button>
+              </div>
+              <label className="nav-search-field"><span className="sr-only">Fraza wyszukiwania</span><input autoFocus value={globalSearchQuery} onChange={event => setGlobalSearchQuery(event.target.value)} placeholder="Nazwa dostawcy lub programu…" maxLength="120"/></label>
+              <button className="nav-search-submit" disabled={!globalSearchQuery.trim()}>Szukaj wyników →</button>
+            </form>
+          </div>}
+        </div>
+        {user && <div className="nav-popover-wrap">
+          <button type="button" className="nav-icon-button notification-button" aria-label="Powiadomienia" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(value => !value); setSearchOpen(false); setAvatarOpen(false); }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
+            {notificationCount > 0 && <span className="notification-badge">{notificationCount > 9 ? "9+" : notificationCount}</span>}
+          </button>
+          {notificationsOpen && <div className="nav-popover notifications-popover">
+            <div className="nav-popover-heading"><div><b>Powiadomienia</b><small>Aktualizacje wymian</small></div><button type="button" aria-label="Zamknij powiadomienia" onClick={() => setNotificationsOpen(false)}>×</button></div>
+            {notificationItems.length ? <div className="notification-list">{notificationItems.map(item => <button type="button" key={item.exchangeId} onClick={() => { setActiveTab("activity"); setNotificationsOpen(false); }}>
+              <span className="notification-dot"/><span><b>{item.role === "owner" && item.exchangeStatus === "requested" ? "Nowa prośba o wymianę" : item.role === "requester" && item.exchangeStatus === "accepted" ? "Wymiana zaakceptowana" : "Aktualizacja wymiany"}</b><small>{item.offerTitle} · @{item.counterpartyHandle}</small></span><span className="notification-arrow">›</span>
+            </button>)}</div> : <div className="notification-empty"><span>✓</span><b>Brak nowych powiadomień</b><small>Informacje o prośbach i statusach wymian pojawią się tutaj.</small></div>}
+            <button type="button" className="notification-footer" onClick={() => { setActiveTab("activity"); setNotificationsOpen(false); }}>Przejdź do wymian →</button>
+          </div>}
+        </div>}
         <button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"} title={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span></button>
-        {user ? <><span className="account-dot"></span><span className="account-identity">{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <><button className="secondary" onClick={() => setActiveTab("account")}>Zaloguj się</button><button className="account-primary" onClick={() => { setMode("signup"); setActiveTab("account"); }}>Załóż konto</button></>}
+        {user ? <div className="nav-popover-wrap">
+          <button type="button" className="avatar-button" aria-label="Menu konta" aria-expanded={avatarOpen} onClick={() => { setAvatarOpen(value => !value); setSearchOpen(false); setNotificationsOpen(false); }}>
+            <span className="avatar-initial">{avatarInitial}</span><span className="avatar-name">{user.name || user.email}</span><span className="avatar-chevron">⌄</span>
+          </button>
+          {avatarOpen && <div className="nav-popover avatar-menu">
+            <div className="avatar-menu-identity"><b>{user.name || "Twoje konto"}</b><small>{user.email}</small></div>
+            <button type="button" onClick={() => { setActiveTab("my-referrals"); setAvatarOpen(false); refreshMyOffers().catch(e => setError(e.message)); refreshMyDirectoryReferrals().catch(e => setError(e.message)); }}>Moje polecenia</button>
+            <button type="button" onClick={() => { setActiveTab("activity"); setAvatarOpen(false); }}>Moje wymiany</button>
+            {adminAccess && <button type="button" onClick={() => { setActiveTab("admin"); setAvatarOpen(false); refreshAdminData().catch(e => setError(e.message)); }}>Centrum administratora</button>}
+            <div className="avatar-menu-divider"/>
+            <button type="button" className="avatar-logout" onClick={signOut} disabled={busy}>Wyloguj się</button>
+          </div>}
+        </div> : <button type="button" className="account-login" onClick={() => { setMode("signin"); setActiveTab("account"); }}>Zaloguj się</button>}
       </div>
     </header>
 
@@ -462,7 +573,7 @@ function App() {
         </div>
       </div>}
 
-      {activeTab === "directory" && <PublicDirectory user={user} providers={providerCatalog} adminAccess={adminAccess} busy={busy} runTask={task} />}
+      {activeTab === "directory" && <PublicDirectory user={user} providers={providerCatalog} adminAccess={adminAccess} busy={busy} runTask={task} initialSearch={directorySearchSeed} />}
       {activeTab === "providers" && <div className="market-section">
         <div className="section-heading"><div><p className="market-kicker">KATALOG</p><h2>Zatwierdzeni dostawcy</h2><p>Oferty można dodawać wyłącznie do zatwierdzonych programów i wariantów rynkowych.</p></div><button className="outline-button" disabled={busy} onClick={() => task(refreshCatalog, "Katalog dostawców odświeżony.")}>↻ Odśwież</button></div>
         {providers.length ? <div className="provider-grid">{providers.map(provider => <article className="provider-card" key={provider.providerId}>
@@ -528,23 +639,26 @@ function App() {
         </form>
       </div>}
 
-      {activeTab === "my-offers" && <div className="market-section">
-        <div className="section-heading"><div><p className="market-kicker">PANEL SPRZEDAWCY</p><h2>Moje oferty</h2><p>Edytuj treść, wstrzymuj aktywne oferty lub zamykaj nieaktualne.</p></div><button className="outline-button" disabled={busy} onClick={() => task(refreshMyOffers, "Lista własnych ofert odświeżona.")}>↻ Odśwież</button></div>
-        {myOffers.length ? <div className="exchange-list">{myOffers.map(offer => <article className="exchange-card" key={offer.offerId}>
-          <div className="exchange-main"><div><span className="exchange-role">{offer.providerKey} · {offer.programName}</span><h3>{offer.title}</h3><p>{offer.rewardSummary || "Bez opisu korzyści"} · aktualizacja {moneylessDate(offer.updatedAt)}</p></div><span className={`exchange-status status-${offer.offerStatus}`}>{({draft:"Szkic",active:"Aktywna",paused:"Wstrzymana",closed:"Zamknięta"})[offer.offerStatus] || offer.offerStatus}</span></div>
+      {activeTab === "my-referrals" && <div className="market-section my-referrals-page">
+        <div className="section-heading"><div><p className="market-kicker">TWOJA BAZA</p><h2>Moje polecenia</h2><p>W jednym miejscu zarządzasz wpisami dodanymi do Katalogu i ofertami przeniesionymi ze starszej Giełdy.</p></div><button className="outline-button" disabled={busy} onClick={() => { refreshMyOffers().catch(e => setError(e.message)); refreshMyDirectoryReferrals().catch(e => setError(e.message)); }}>↻ Odśwież</button></div>
+        {myReferralItems.length ? <div className="exchange-list">{myReferralItems.map(item => item.source === "catalog" ? <article className="exchange-card my-referral-card" key={"catalog-" + item.id}>
+          <div className="exchange-main"><div><span className="exchange-role">KATALOG · {item.provider} · {item.market}</span><h3>{item.title}</h3><p>{item.viewsCount} wyświetleń{item.moderationNote ? " · " + item.moderationNote : ""}</p></div><span className={"exchange-status status-" + item.status}>{({pending_review:"Weryfikacja",published:"Opublikowany",paused:"Wstrzymany",rejected:"Odrzucony"})[item.status] || item.status}</span></div>
+          <div className="exchange-actions">{item.status === "published" && <button className="outline-button" disabled={busy} onClick={() => updateDirectoryReferral(item.id,"paused")}>Wstrzymaj</button>}{["paused","rejected"].includes(item.status) && <button disabled={busy} onClick={() => updateDirectoryReferral(item.id,"pending_review")}>Wyślij ponownie</button>}</div>
+        </article> : <article className="exchange-card my-referral-card" key={"exchange-" + item.id}>
+          <div className="exchange-main"><div><span className="exchange-role">GIEŁDA · {item.provider} · {item.market}</span><h3>{item.title}</h3><p>{item.rewardSummary || "Bez opisu korzyści"} · aktualizacja {moneylessDate(item.updatedAt)}</p></div><span className={"exchange-status status-" + item.status}>{({draft:"Szkic",active:"Aktywna",paused:"Wstrzymana",closed:"Zamknięta"})[item.status] || item.status}</span></div>
           <div className="exchange-actions">
-            <button className="outline-button" disabled={busy || offer.offerStatus === "closed"} onClick={() => setEditingOffer({ offerId: offer.offerId, title: offer.title, description: offer.description || "", rewardSummary: offer.rewardSummary || "" })}>Edytuj</button>
-            {offer.offerStatus === "active" && <button className="outline-button" disabled={busy} onClick={() => manageOffer(offer.offerId,"pause")}>Wstrzymaj</button>}
-            {["draft","paused"].includes(offer.offerStatus) && <button disabled={busy} onClick={() => task(() => marketplaceOfferAction(offer.offerId,"publish"),"Oferta została opublikowana.").then(r => r?.ok && refreshMyOffers())}>Opublikuj</button>}
-            {["draft","active","paused"].includes(offer.offerStatus) && <button className="danger-button" disabled={busy} onClick={() => manageOffer(offer.offerId,"close")}>Zamknij</button>}
+            <button className="outline-button" disabled={busy || item.status === "closed"} onClick={() => setEditingOffer({ offerId: item.id, title: item.title, description: item.description || "", rewardSummary: item.rewardSummary || "" })}>Edytuj</button>
+            {item.status === "active" && <button className="outline-button" disabled={busy} onClick={() => manageOffer(item.id,"pause")}>Wstrzymaj</button>}
+            {["draft","paused"].includes(item.status) && <button disabled={busy} onClick={() => task(() => marketplaceOfferAction(item.id,"publish"),"Oferta została opublikowana.").then(r => r?.ok && refreshMyOffers())}>Opublikuj</button>}
+            {["draft","active","paused"].includes(item.status) && <button className="danger-button" disabled={busy} onClick={() => manageOffer(item.id,"close")}>Zamknij</button>}
           </div>
-          {editingOffer?.offerId === offer.offerId && <form className="market-form" onSubmit={saveOfferEdit}>
+          {editingOffer?.offerId === item.id && <form className="market-form" onSubmit={saveOfferEdit}>
             <label>Tytuł<input required minLength="3" maxLength="120" value={editingOffer.title} onChange={e=>setEditingOffer({...editingOffer,title:e.target.value})}/></label>
             <label>Opis<textarea maxLength="4000" rows="3" value={editingOffer.description} onChange={e=>setEditingOffer({...editingOffer,description:e.target.value})}/></label>
             <label>Korzyść<input maxLength="500" value={editingOffer.rewardSummary} onChange={e=>setEditingOffer({...editingOffer,rewardSummary:e.target.value})}/></label>
             <div className="exchange-actions"><button className="form-submit" disabled={busy}>Zapisz zmiany</button><button type="button" className="outline-button" onClick={()=>setEditingOffer(null)}>Anuluj</button></div>
           </form>}
-        </article>)}</div> : <div className="empty-state"><span>＋</span><h3>Nie masz jeszcze ofert</h3><p>Utwórz pierwszą ofertę, aby pojawiła się w tym panelu.</p><button onClick={() => setActiveTab("create")}>Dodaj ofertę</button></div>}
+        </article>)}</div> : <div className="empty-state"><span>＋</span><h3>Nie masz jeszcze poleceń</h3><p>Dodaj pierwszy link polecający. Po zapisaniu będzie widoczny w Twojej bazie.</p><button onClick={() => beginReferralFlow("directory")}>Dodaj polecenie</button></div>}
       </div>}
 
       {activeTab === "activity" && <div className="market-section">
