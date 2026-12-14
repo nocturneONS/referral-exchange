@@ -23,7 +23,7 @@ jobs:
       - name: Check out the verified application source
         uses: actions/checkout@v4
         with:
-          ref: d260f062a5bcc7fc9a160824f31b3de975ebd898
+          ref: 4c2b51f2ef872c0a3214dbedac510931cc3d4d9e
 
       - name: Verify source revision
         run: |
