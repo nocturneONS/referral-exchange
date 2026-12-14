@@ -12,7 +12,7 @@ import {
   marketplaceAdminProviderProposals, marketplaceAdminDecideProviderProposal,
   marketplaceAdminListLinkRules, marketplaceAdminCreateLinkRule,
   directoryCreateReferral, directoryMyReferrals, directoryUpdateReferral,
-  directoryCreateListing, directoryUpdateListing,
+  directoryCreateListing, directoryUpdateListing, directoryAdminQueue, directoryAdminDecision,
 } from "./auth.js";
 import "./style.css";
 import PublicDirectory from "./PublicDirectory.jsx";
@@ -46,6 +46,8 @@ function App() {
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [myProviderProposals, setMyProviderProposals] = useState([]);
   const [adminProviderProposals, setAdminProviderProposals] = useState([]);
+  const [directoryModerationQueue, setDirectoryModerationQueue] = useState([]);
+  const [directoryModerationNote, setDirectoryModerationNote] = useState("");
   const [linkRules, setLinkRules] = useState([]);
   const [linkRuleForm, setLinkRuleForm] = useState({
     providerId: "", programId: "", allowedHosts: "", allowedPathPrefixes: "/",
@@ -142,6 +144,11 @@ function App() {
     if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać kolejki dostawców.");
     setAdminProviderProposals(result.body?.data?.proposals || []);
   }
+  async function refreshDirectoryModerationQueue() {
+    const result = await directoryAdminQueue();
+    if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać kolejki moderacji poleceń.");
+    setDirectoryModerationQueue(result.body?.data?.referrals || []);
+  }
   async function refreshLinkRules() {
     const result = await marketplaceAdminListLinkRules();
     if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać reguł linków.");
@@ -186,6 +193,7 @@ function App() {
           setAdminConfig(result.body?.data?.config || adminConfig);
           refreshAdminData().catch(e => setError(e.message));
           refreshAdminProviderProposals().catch(e => setError(e.message));
+          refreshDirectoryModerationQueue().catch(e => setError(e.message));
         } else {
           setAdminAccess(false);
         }
@@ -386,6 +394,17 @@ function App() {
       await refreshMyProviderProposals();
     }
   }
+  async function reviewDirectoryReferral(referralId, decision) {
+    const result = await task(
+      () => directoryAdminDecision(referralId, decision, directoryModerationNote.trim()),
+      decision === "publish" ? "Polecenie zostało zatwierdzone i opublikowane w Katalogu." : "Polecenie zostało odrzucone."
+    );
+    if (result?.ok) {
+      setDirectoryModerationNote("");
+      await refreshDirectoryModerationQueue();
+      await refreshMyDirectoryReferrals();
+    }
+  }
   async function reviewProviderProposal(proposalId, decision) {
     const result = await task(
       () => marketplaceAdminDecideProviderProposal(proposalId, decision, proposalReviewNote.trim()),
@@ -567,6 +586,7 @@ function App() {
             <button type="button" onClick={() => { setActiveTab("propose-provider"); setAvatarOpen(false); refreshMyProviderProposals().catch(e => setError(e.message)); }}>Moje zgłoszenia dostawców</button>
             <button type="button" onClick={() => { setActiveTab("activity"); setAvatarOpen(false); }}>Moje wymiany</button>
             {adminAccess && <>
+              <button type="button" onClick={() => { setActiveTab("directory-admin"); setAvatarOpen(false); refreshDirectoryModerationQueue().catch(e => setError(e.message)); }}>Moderacja poleceń</button>
               <button type="button" onClick={() => { setActiveTab("provider-admin"); setAvatarOpen(false); refreshAdminProviderProposals().catch(e => setError(e.message)); }}>Propozycje dostawców</button>
               <button type="button" onClick={() => { setActiveTab("link-rules"); setAvatarOpen(false); refreshLinkRules().catch(e => setError(e.message)); }}>Reguły linków</button>
               <button type="button" onClick={() => { setActiveTab("admin"); setAvatarOpen(false); refreshAdminData().catch(e => setError(e.message)); }}>Centrum administratora</button>
@@ -854,6 +874,17 @@ function App() {
             <small className="form-note">Zatwierdzono: {rule.approvedAt ? new Date(rule.approvedAt).toLocaleString("pl-PL") : "—"}{rule.adminNotes ? " · " + rule.adminNotes : ""}</small>
           </article>) : <div className="empty-state"><h3>Brak zatwierdzonych reguł</h3><p>Dodaj pierwszą regułę, aby linki danego programu mogły przejść automatyczną weryfikację.</p></div>}
         </div>
+      </div>}
+      {activeTab === "directory-admin" && adminAccess && <div className="market-section">
+        <div className="section-heading"><div><p className="market-kicker">ADMINISTRACJA · KATALOG</p><h2>Moderacja poleceń</h2><p>Sprawdź nowe wpisy użytkowników. Tylko zatwierdzone polecenia trafiają do publicznego Katalogu.</p></div><button className="outline-button" disabled={busy} onClick={()=>task(refreshDirectoryModerationQueue,"Kolejka moderacji odświeżona.")}>↻ Odśwież</button></div>
+        <label>Notatka dla autora / uzasadnienie decyzji<textarea rows="2" maxLength="1000" value={directoryModerationNote} onChange={e=>setDirectoryModerationNote(e.target.value)} placeholder="Wskaż, co wymaga poprawy lub dlaczego wpis jest odrzucany…"/></label>
+        <div className="my-referral-stats"><div className="my-referral-stat stat-review"><span>◷</span><b>{directoryModerationQueue.length}</b><small>Oczekujące na weryfikację</small></div></div>
+        {directoryModerationQueue.length ? <div className="exchange-list">{directoryModerationQueue.map(referral=><article className="exchange-card" key={referral.referralId}>
+          <div className="exchange-main"><div><span className="exchange-role">{referral.providerName} · {referral.countryCode || "Rynek nieokreślony"}</span><h3>{referral.title}</h3><p>Dodano: {moneylessDate(referral.createdAt)}</p></div><span className="exchange-status">Oczekuje</span></div>
+          <p>{referral.description || "Brak dodatkowego opisu."}</p>
+          {referral.moderationNote && <p><b>Poprzednia notatka:</b> {referral.moderationNote}</p>}
+          <div className="exchange-actions"><button disabled={busy} onClick={()=>reviewDirectoryReferral(referral.referralId,"publish")}>Zatwierdź i opublikuj</button><button className="danger-button" disabled={busy} onClick={()=>reviewDirectoryReferral(referral.referralId,"reject")}>Odrzuć</button></div>
+        </article>)}</div> : <div className="empty-state"><h3>Brak poleceń do moderacji</h3><p>Nowe wpisy, których nie potwierdziły automatyczne reguły linków, pojawią się tutaj.</p></div>}
       </div>}
       {activeTab === "provider-admin" && adminAccess && <div className="market-section">
         <div className="section-heading"><div><p className="market-kicker">ADMINISTRACJA · KATALOG</p><h2>Propozycje nowych dostawców</h2><p>Żaden dostawca nie trafia do publicznego katalogu bez ręcznej decyzji administratora.</p></div><button className="outline-button" disabled={busy} onClick={()=>task(refreshAdminProviderProposals,"Kolejka odświeżona.")}>↻ Odśwież</button></div>
