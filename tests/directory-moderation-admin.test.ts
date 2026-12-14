@@ -141,4 +141,57 @@ describe("directory moderation and report administration", () => {
     expect(badReportDecision?.status).toBe(400);
     expect(query).not.toHaveBeenCalled();
   });
+  it("accepts a valid user report using bound SQL parameters", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [], rowCount: 1 });
+    const { deps } = setup({ query });
+    const response = await handlePublicReferralDirectory(
+      adminRequest("/v1/directory/reports", "POST", {
+        referralId, reason: "broken_link", details: "The destination returns 404.",
+      }), deps,
+    );
+    expect(response?.status).toBe(201);
+    expect(await response!.json()).toMatchObject({ data: { accepted: true } });
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(query.mock.calls[0]![0]).toContain("INSERT INTO public_referral_reports");
+    expect(query.mock.calls[0]![0]).toContain("WHERE referral_id=$1 AND status='published'");
+    expect(query.mock.calls[0]![1]).toEqual([referralId, accountId, "broken_link", "The destination returns 404."]);
+  });
+
+  it("rejects malformed or injected report fields before any database write", async () => {
+    const { deps, query } = setup();
+    const invalidReason = await handlePublicReferralDirectory(
+      adminRequest("/v1/directory/reports", "POST", {
+        referralId, reason: "broken_link' OR 1=1 --", details: "x",
+      }), deps,
+    );
+    const unknownField = await handlePublicReferralDirectory(
+      adminRequest("/v1/directory/reports", "POST", {
+        referralId, reason: "other", details: "x", status: "resolved",
+      }), deps,
+    );
+    const invalidId = await handlePublicReferralDirectory(
+      adminRequest("/v1/directory/reports", "POST", {
+        referralId: "' OR 1=1 --", reason: "other",
+      }), deps,
+    );
+    expect(invalidReason?.status).toBe(400);
+    expect(unknownField?.status).toBe(400);
+    expect(invalidId?.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("treats SQL-looking public search text as data, not executable SQL", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [] });
+    const { deps } = setup({ query });
+    const response = await handlePublicReferralDirectory(
+      new Request("https://marketplace.test/v1/directory/referrals?q=%27%20OR%201%3D1%20--"),
+      deps,
+    );
+    expect(response?.status).toBe(200);
+    expect(query).toHaveBeenCalledTimes(1);
+    const [sql, values] = query.mock.calls[0]!;
+    expect(sql).toContain("ILIKE");
+    expect(sql).not.toContain("' OR 1=1");
+    expect(values).toContain("%' OR 1=1 --%");
+  });
 });
