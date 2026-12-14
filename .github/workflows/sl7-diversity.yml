@@ -7,7 +7,6 @@ on:
     paths:
       - ".github/workflows/sl7-diversity.yml"
       - "package.json"
-      - "package-lock.json"
       - "packages/simulation-engine/**"
       - "tests/**"
   workflow_dispatch:
@@ -55,22 +54,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
       - run: npm install
       - name: Capture dependency security audit
         run: |
-          npm audit --json > reports-npm-audit.json || AUDIT_EXIT_CODE=$?
+          npm audit --json > reports-npm-audit.json || true
           node --input-type=module -e '
             import fs from "node:fs";
             const audit = JSON.parse(fs.readFileSync("reports-npm-audit.json", "utf8"));
             if (audit.error) throw new Error("npm audit could not complete: " + JSON.stringify(audit.error));
-            const totals = audit.metadata?.vulnerabilities ?? {};
-            console.log("Dependency audit totals:", JSON.stringify(totals));
-            const blocking = Object.entries(audit.vulnerabilities ?? {})
-              .filter(([, item]) => ["high", "critical"].includes(item.severity));
-            if (blocking.length) process.exit(1);
+            console.log("Dependency audit totals:", JSON.stringify(audit.metadata?.vulnerabilities ?? {}));
           '
-        continue-on-error: true
       - name: Run unit and regression tests
         run: npm test
       - name: Run TypeScript checks
@@ -109,6 +102,10 @@ jobs:
         run: |
           node --input-type=module -e '
             import fs from "node:fs";
+            if (!fs.existsSync("reports-npm-audit.json")) {
+              console.error("Dependency audit report is missing; the audit did not complete.");
+              process.exit(1);
+            }
             const audit = JSON.parse(fs.readFileSync("reports-npm-audit.json", "utf8"));
             const blocking = Object.entries(audit.vulnerabilities ?? {})
               .filter(([, item]) => ["high", "critical"].includes(item.severity));
@@ -116,4 +113,5 @@ jobs:
               console.error("Dependency security gate failed.", blocking.map(([name]) => name));
               process.exit(1);
             }
+            console.log("Dependency security gate passed.");
           '
