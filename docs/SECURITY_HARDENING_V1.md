@@ -25,7 +25,7 @@ This is an incremental security review of the Marketplace API, public referral d
 - The IP buckets are a coarse guard and can group users behind shared NAT/VPN egress. Account buckets are based on cryptographically verified issuer+subject identities.
 - Cloudflare Worker rate-limit counters are approximate and local to each Cloudflare location; they are not strict global quotas. Strict cross-location enforcement remains a separate future task requiring coordinated state (for example Durable Objects).
 - Missing rate-limit bindings fail closed with the generic 503 response. The health endpoint remains independent of database and rate-limit bindings.
-- The E2E Worker deployment workflow is manual-only and main-only; ordinary pushes and merges do not deploy it. It additionally requires `REFERRAL_EXCHANGE_E2E_DEPLOY_ENABLED=true` and four explicit sandbox configuration variables. The deployment remains gated because the new sandbox Hyperdrive config and application schema are not yet provisioned.
+- The E2E Worker deployment workflow is manual-only and main-only; ordinary pushes and merges do not deploy it. It additionally requires `REFERRAL_EXCHANGE_E2E_DEPLOY_ENABLED=true` and four explicit sandbox configuration variables. The application schema (migrations 001–023), least-privilege database roles and platform event source are now provisioned on the isolated sandbox. Deployment remains gated because a dedicated Hyperdrive config and usable synthetic Neon Auth identities are not yet provisioned.
 - The Vitest dependency was upgraded to patched 4.1.12 while retaining `describe.sequential`. The latest Marketplace CI run reported zero npm audit findings.
 
 ## Regression coverage added
