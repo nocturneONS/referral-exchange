@@ -97,9 +97,9 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
         <label className="directory-search"><span aria-hidden="true">⌕</span><input aria-label="Szukaj poleceń" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Szukaj marki, programu lub kategorii…"/></label>
         <label className="directory-country" aria-label="Filtruj według kraju">
           <span className="sr-only">Kraj</span>
-          <select value={country} onChange={e=>setCountry(e.target.value)} title="Wybierz kraj">
-            <option value="">🌐 Wszystkie</option>
-            {[...new Set([...allVariants.map(v=>v.countryCode), ...items.map(item=>item.countryCode)].filter(Boolean))].sort().map(c=><option key={c} value={c}>{({PL:"🇵🇱",DE:"🇩🇪",GB:"🇬🇧",US:"🇺🇸",CZ:"🇨🇿",SK:"🇸🇰",FR:"🇫🇷",ES:"🇪🇸",IT:"🇮🇹",NL:"🇳🇱",AT:"🇦🇹",CH:"🇨🇭",SE:"🇸🇪",NO:"🇳🇴",DK:"🇩🇰",FI:"🇫🇮",IE:"🇮🇪",BE:"🇧🇪",PT:"🇵🇹",UA:"🇺🇦"})[c] || "🏳️"} {c}</option>)}
+          <select value={country} onChange={e=>setCountry(e.target.value)} title="Wybierz kraj" aria-label="Wybierz kraj">
+            <option value="">🌐</option>
+            {[...new Set([...allVariants.map(v=>v.countryCode), ...items.map(item=>item.countryCode)].filter(Boolean))].sort().map(c=><option key={c} value={c}>{({PL:"🇵🇱",DE:"🇩🇪",GB:"🇬🇧",US:"🇺🇸",CZ:"🇨🇿",SK:"🇸🇰",FR:"🇫🇷",ES:"🇪🇸",IT:"🇮🇹",NL:"🇳🇱",AT:"🇦🇹",CH:"🇨🇭",SE:"🇸🇪",NO:"🇳🇴",DK:"🇩🇰",FI:"🇫🇮",IE:"🇮🇪",BE:"🇧🇪",PT:"🇵🇹",UA:"🇺🇦"})[c] || "🏳️"}</option>)}
           </select>
         </label>
       </div>
