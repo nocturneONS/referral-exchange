@@ -1,5 +1,5 @@
 import { Pool } from "pg";
-import type { MarketplaceAuthenticator } from "../../simulation-engine/src/marketplace-authenticator.js";
+import type { MarketplaceAuthenticator, VerifiedMarketplaceIdentity } from "../../simulation-engine/src/marketplace-authenticator.js";
 import type { PgClient, PgPool } from "../../simulation-engine/src/postgres-event-store.js";
 import { createMarketplaceApiHandler } from "../../simulation-engine/src/marketplace-http-api.js";
 import { handlePublicReferralDirectory } from "../../simulation-engine/src/public-referral-directory-api.js";
@@ -12,11 +12,19 @@ interface HyperdriveBinding {
   connectionString: string;
 }
 
+export interface RateLimitBinding {
+  limit(input: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface ReferralExchangeWorkerEnv {
   REFERRAL_EXCHANGE_DB: HyperdriveBinding;
   NEON_AUTH_BASE_URL: string;
   NEON_AUTH_JWKS_URL: string;
   MARKETPLACE_PLATFORM_SOURCE_ID: string;
+  REFERRAL_EXCHANGE_IP_LIMITER: RateLimitBinding;
+  REFERRAL_EXCHANGE_IP_MUTATION_LIMITER: RateLimitBinding;
+  REFERRAL_EXCHANGE_ACCOUNT_LIMITER: RateLimitBinding;
+  REFERRAL_EXCHANGE_ACCOUNT_MUTATION_LIMITER: RateLimitBinding;
   REFERRAL_EXCHANGE_ENCRYPTION_KEY?: CryptoKey;
   /** Optional HMAC pepper; raw IP addresses are never persisted. */
   ABUSE_SIGNAL_HMAC_SECRET?: string;
@@ -25,6 +33,7 @@ export interface ReferralExchangeWorkerEnv {
 const ALLOWED_BROWSER_ORIGIN = "https://nocturneons.github.io";
 const ALLOWED_CORS_METHODS = "GET, POST, PATCH, OPTIONS";
 const ALLOWED_CORS_HEADERS = new Set(["authorization", "content-type", "idempotency-key"]);
+const MUTATING_METHODS = new Set(["POST", "PATCH", "PUT", "DELETE"]);
 
 function withSecurityHeaders(response: Response): Response {
   const headers = new Headers(response.headers);
@@ -83,7 +92,6 @@ function createPreflightResponse(request: Request): Response {
   }));
 }
 
-
 async function fingerprintIp(ipAddress: string, secret: string): Promise<Buffer> {
   const key = await crypto.subtle.importKey(
     "raw", new TextEncoder().encode(secret),
@@ -91,6 +99,68 @@ async function fingerprintIp(ipAddress: string, secret: string): Promise<Buffer>
   );
   const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ipAddress));
   return Buffer.from(new Uint8Array(digest));
+}
+
+async function rateLimitKey(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function rateLimitedResponse(): Response {
+  return Response.json(
+    { error: "Too many requests. Please try again shortly." },
+    { status: 429, headers: { "cache-control": "no-store", "retry-after": "60" } },
+  );
+}
+
+/**
+ * Apply a coarse edge limit before opening a database connection, then a
+ * verified-account limit for authenticated callers. Cloudflare's built-in
+ * counters are approximate and local to each Cloudflare location; they are
+ * an abuse-control layer, not a strict global quota or authorization control.
+ */
+export async function applyMarketplaceRateLimits(
+  request: Request,
+  env: ReferralExchangeWorkerEnv,
+  authenticator: MarketplaceAuthenticator,
+): Promise<Response | undefined> {
+  const ipAddress = request.headers.get("cf-connecting-ip")?.trim() || "unavailable";
+  const ipKey = await rateLimitKey(`ip:${ipAddress}`);
+  const ipResult = await env.REFERRAL_EXCHANGE_IP_LIMITER.limit({ key: ipKey });
+  if (!ipResult.success) return rateLimitedResponse();
+
+  const isMutation = MUTATING_METHODS.has(request.method.toUpperCase());
+  if (isMutation) {
+    const mutationResult = await env.REFERRAL_EXCHANGE_IP_MUTATION_LIMITER.limit({ key: ipKey });
+    if (!mutationResult.success) return rateLimitedResponse();
+  }
+
+  const authorization = request.headers.get("authorization");
+  if (!authorization) return undefined;
+
+  // Verify the identity before using it as a rate-limit key. Invalid tokens
+  // are still constrained by the IP bucket and are rejected by the API handler.
+  let identity: VerifiedMarketplaceIdentity;
+  try {
+    identity = await authenticator.verifyAuthorizationHeader(authorization);
+  } catch {
+    return undefined;
+  }
+
+  const accountKey = await rateLimitKey(
+    `account:${identity.authProvider}:${identity.subjectId}`,
+  );
+  const accountResult = await env.REFERRAL_EXCHANGE_ACCOUNT_LIMITER.limit({ key: accountKey });
+  if (!accountResult.success) return rateLimitedResponse();
+
+  if (isMutation) {
+    const accountMutationResult = await env.REFERRAL_EXCHANGE_ACCOUNT_MUTATION_LIMITER.limit({
+      key: accountKey,
+    });
+    if (!accountMutationResult.success) return rateLimitedResponse();
+  }
+
+  return undefined;
 }
 
 function required(value: string | undefined, name: string): string {
@@ -155,6 +225,10 @@ export default {
 
     let requestPool: ReturnType<typeof createRequestPool> | undefined;
     try {
+      const authenticator = createAuthenticator(env);
+      const rateLimitResponse = await applyMarketplaceRateLimits(request, env, authenticator);
+      if (rateLimitResponse) return withCors(rateLimitResponse, origin);
+
       const connectionString = required(env.REFERRAL_EXCHANGE_DB?.connectionString, "REFERRAL_EXCHANGE_DB");
       const platformSourceId = required(env.MARKETPLACE_PLATFORM_SOURCE_ID, "MARKETPLACE_PLATFORM_SOURCE_ID");
       requestPool = createRequestPool(connectionString);
@@ -162,7 +236,6 @@ export default {
         pool: requestPool.pool,
         platformSourceId,
       });
-      const authenticator = createAuthenticator(env);
       const directoryResponse = await handlePublicReferralDirectory(request, {
         db: {
           async query<Row = Record<string, unknown>>(sql: string, values?: unknown[]) {
