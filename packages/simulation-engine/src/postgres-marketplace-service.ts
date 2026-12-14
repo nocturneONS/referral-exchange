@@ -411,24 +411,6 @@ export class PostgresMarketplaceService {
                     AND listing.matching_mode='wanted_providers'
                 )
               )
-            AND (
-                NOT EXISTS (
-                  SELECT 1 FROM marketplace_listings listing
-                  WHERE listing.legacy_offer_id=o.offer_id
-                    AND listing.listing_status='active'
-                    AND listing.matching_mode='wanted_providers'
-                )
-                OR EXISTS (
-                  SELECT 1
-                  FROM marketplace_listings listing
-                  JOIN marketplace_listing_wanted_providers wanted ON wanted.listing_id=listing.listing_id
-                  JOIN account_referral_provider_memberships mine
-                    ON mine.provider_id=wanted.provider_id AND mine.account_id=requester.account_id
-                  WHERE listing.legacy_offer_id=o.offer_id
-                    AND listing.listing_status='active'
-                    AND listing.matching_mode='wanted_providers'
-                )
-              )
             RETURNING exchange_id`,
           [input.entityId, input.actorAccountId],
         );
