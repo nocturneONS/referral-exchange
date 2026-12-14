@@ -1171,3 +1171,44 @@ body{background:#050d1b;color:#edf5ff}
   .market-shell .exchange-status-pill{grid-column:1;grid-row:3}
   .market-shell .exchange-row-actions{grid-column:2;grid-row:1/4;align-self:center}
 }
+
+
+/* Exchange listing: open surface like the public directory; refresh uses site button theme */
+.market-shell .exchange-page .marketplace-listing,
+.market-shell .exchange-page .exchange-offer-list,
+.market-shell .exchange-page .empty-state{
+  border:0!important;
+  outline:0!important;
+  background:transparent!important;
+  background-image:none!important;
+  box-shadow:none!important;
+}
+.market-shell .exchange-page .marketplace-listing{padding:0!important;border-radius:0!important}
+.market-shell .exchange-page .exchange-offer-list{padding:0!important;border-radius:0!important}
+.market-shell .exchange-page .listing-toolbar .outline-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  min-height:34px;padding:7px 13px;
+  border:1px solid var(--mx-line)!important;border-radius:9px!important;
+  background:var(--mx-panel)!important;color:var(--mx-text)!important;
+  font:650 11px "DM Sans"!important;box-shadow:none!important;
+  transition:background .16s,border-color .16s,color .16s;
+}
+.market-shell .exchange-page .listing-toolbar .outline-button:hover:not(:disabled){
+  border-color:var(--mx-accent)!important;background:var(--mx-surface,var(--mx-panel))!important;
+  color:var(--mx-accent)!important;
+}
+.market-shell .exchange-page .listing-toolbar .outline-button:disabled{opacity:.55;cursor:not-allowed}
+.market-shell .exchange-page .empty-state{
+  min-height:150px;padding:25px 12px!important;border-radius:0!important;
+}
+.market-shell .exchange-page .empty-state>span{color:var(--mx-accent)!important}
+.market-shell .exchange-page .empty-state h3{color:var(--mx-text)!important}
+.market-shell .exchange-page .empty-state p{color:var(--mx-muted)!important}
+.market-shell .exchange-row{
+  border:0!important;border-bottom:1px solid var(--mx-line)!important;
+  border-radius:0!important;background:transparent!important;
+}
+.market-shell .exchange-row:hover{
+  border:0!important;border-bottom:1px solid var(--mx-accent)!important;
+  background:var(--mx-surface)!important;box-shadow:none!important;
+}
