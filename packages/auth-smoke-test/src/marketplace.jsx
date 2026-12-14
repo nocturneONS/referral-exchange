@@ -514,10 +514,12 @@ function App() {
       </a>
       <nav className="market-nav" aria-label="Główna nawigacja">
         {user ? <>
+          <button type="button" className={activeTab === "start" ? "nav-active" : ""} onClick={() => setActiveTab("start")}>⌂ Start</button>
           <button type="button" className="nav-add" onClick={() => beginReferralFlow("directory")}><span aria-hidden="true">＋</span> Dodaj</button>
           <button type="button" className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>Katalog</button>
           <button type="button" className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Giełda</button>
         </> : <>
+          <button type="button" className={activeTab === "start" ? "nav-active" : ""} onClick={() => setActiveTab("start")}>⌂ Start</button>
           <button type="button" className="nav-register" onClick={() => { setMode("signup"); setActiveTab("account"); }}>Zarejestruj się</button>
           <button type="button" className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>Katalog</button>
           <button type="button" className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Giełda</button>
