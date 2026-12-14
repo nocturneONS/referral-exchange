@@ -132,3 +132,8 @@ custom domain, or broadening access.
 The esbuild artifact produced on ordinary pushes is a diagnostic bundle only;
 the actual deploy uses Wrangler's Cloudflare-aware bundler so Node compatibility
 modules are handled correctly.
+
+
+## Existing legacy test Worker boundary
+
+An existing Cloudflare Worker named `referral-exchange-api-test` already has `workers.dev` enabled. Its Hyperdrive binding points to the legacy `referral-exchange-test` Neon project and database `neondb`; it is not connected to the new sandbox. It was inspected read-only and left untouched. The new deployment workflow targets `referral-exchange-sandbox-api` to avoid overwriting it.
