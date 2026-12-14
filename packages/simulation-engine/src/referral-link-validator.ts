@@ -74,7 +74,8 @@ export function validateProviderReferralLink(
     return result("review_required", "code_only_not_approved", base);
   }
 
-  if (rawUrl.length > 2048 || /[\u0000-\u001f\u007f]/.test(rawUrl)) {
+  // Reject ambiguous URL spellings before WHATWG URL normalization.
+  if (rawUrl.length > 2048 || /[\u0000-\u001f\u007f\\]/.test(rawUrl)) {
     return result("rejected", "invalid_url", base);
   }
 
@@ -88,6 +89,10 @@ export function validateProviderReferralLink(
   if (url.protocol !== "https:") return result("rejected", "unsupported_scheme", base);
   if (url.username || url.password) return result("rejected", "credentials_not_allowed", base);
   if (url.port && url.port !== "443") return result("rejected", "port_not_allowed", base);
+  // Encoded separators can be decoded differently by downstream routers.
+  if (/%(?:2f|5c)/i.test(url.pathname)) {
+    return result("rejected", "ambiguous_path_encoding", base);
+  }
 
   const hostname = url.hostname.toLowerCase().replace(/\.$/, "");
   const allowedHosts = input.rule.allowedHosts.map(host => host.toLowerCase().replace(/\.$/, ""));
@@ -102,18 +107,23 @@ export function validateProviderReferralLink(
 
   const requiredKeys = input.rule.requiredQueryKeys;
   const queryKeysPresent = requiredKeys.every(key => {
-    const value = url.searchParams.get(key);
-    return value !== null && value.trim().length > 0;
+    const values = url.searchParams.getAll(key);
+    // Duplicate required parameters are ambiguous and therefore fail closed.
+    return values.length === 1 && values[0].trim().length > 0;
   });
   const requiredPaths = input.rule.requiredPathPrefixes ?? [];
-  const requiredPathPresent = requiredPaths.some(prefix => pathMatches(url.pathname, prefix));
-  const hasConfiguredSignal = requiredKeys.length > 0 || requiredPaths.length > 0 || Boolean(input.rule.allowHostOnly);
-  const referralSignalPresent = (requiredKeys.length > 0 && queryKeysPresent) ||
-    (requiredPaths.length > 0 && requiredPathPresent) ||
-    Boolean(input.rule.allowHostOnly);
+  const requiredPathPresent = requiredPaths.length === 0 ||
+    requiredPaths.some(prefix => pathMatches(url.pathname, prefix));
+
+  // Every configured signal constraint is mandatory. Host-only approval is used
+  // only when the administrator has not configured a query or path signal.
+  const hasSignalConstraints = requiredKeys.length > 0 || requiredPaths.length > 0;
+  const referralSignalPresent = hasSignalConstraints
+    ? queryKeysPresent && requiredPathPresent
+    : Boolean(input.rule.allowHostOnly);
 
   const details = { ...base, hostAllowed, pathAllowed, queryKeysPresent, referralSignalPresent };
-  if (!hasConfiguredSignal || !referralSignalPresent) {
+  if (!referralSignalPresent) {
     return result("review_required", "referral_signal_missing", details);
   }
   return result("verified", "verified_url", details);
