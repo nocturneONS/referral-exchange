@@ -221,7 +221,7 @@ Pierwszy etap wdrożenia serwerowego filtra My Referrals został dodany na gał�
 - Klient dołącza token tylko wtedy, gdy istnieje sesja, a listy odświeżają się po zalogowaniu/wylogowaniu.
 - Dodano testy kontraktów API i test integracyjny sprawdzający wykluczenie po wpisie draft w `referral_offers` oraz po wpisie oczekującym w `public_referrals`.
 
-**Granica tego etapu:** źródła referralów nadal są rozdzielone. Widok zapewnia wspólne wyliczanie obecności dostawcy, ale nie jest jeszcze docelowym, kanonicznym modelem wpisu. Migracja 019 została zastosowana wyłącznie na testowej gałęzi Neon `referral-exchange-e2e-20261211`. Weryfikacja uprawnień jako `referral_exchange_app_test` zwróciła 6 relacji dostawca-konto; testowe zapytanie dla konta z dwoma dostawcami zmniejszyło liczbę kwalifikujących się ofert z 2 do 0. Worker nie został wdrożony, a pełna konsolidacja Katalogu i Giełdy pozostaje kolejnym etapem. Produkcja nie została zmieniona.
+**Granica tego etapu:** źródła referralów nadal są rozdzielone. Widok zapewnia wspólne wyliczanie obecności dostawcy, ale nie jest jeszcze docelowym, kanonicznym modelem wpisu. Migracja 019 została zastosowana wyłącznie na testowej gałęzi Neon `referral-exchange-e2e-20261211`. Weryfikacja uprawnień jako `referral_exchange_app_test` zwróciła 6 relacji dostawca-konto; testowe zapytanie dla konta z dwoma dostawcami zmniejszyło liczbę kwalifikujących się ofert z 2 do 0. Testowy Worker referral-exchange-api-test został wdrożony z kodem z commita d260f062a5bcc7fc9a160824f31b3de975ebd898. Smoke testy HTTP zakończyły się sukcesem: /healthz, anonimowe GET /v1/offers i GET /v1/directory/referrals zwróciły HTTP 200, a CORS preflight HTTP 204. Po wdrożeniu potwierdzono zachowanie wszystkich sześciu bindingów, w tym sekretów, klucza szyfrowania i Hyperdrive. Produkcja nie została zmieniona. Pełna konsolidacja Katalogu i Giełdy pozostaje kolejnym etapem. Test HTTP dla spersonalizowanego filtrowania z prawidłowym tokenem użytkownika pozostaje do wykonania; logika SQL i widok członkostwa zostały wcześniej zweryfikowane na gałęzi E2E.
 
 ## 13. Uzgodnione decyzje i jedna kwestia do doprecyzowania
 
@@ -231,3 +231,73 @@ Pierwszy etap wdrożenia serwerowego filtra My Referrals został dodany na gał�
 - Wykluczenie jest na poziomie kanonicznego dostawcy (`provider_id`) i obejmuje wszystkie programy oraz warianty rynkowe tego dostawcy.
 
 Do doprecyzowania pozostaje wyłącznie zachowanie przy pustej My Referrals: użytkownik widzi wszystkie oferty (zgodnie z ustaloną regułą), ale nie ma jeszcze własnego referrala, który mógłby zaproponować w zamian. Domyślna propozycja UX w tym dokumencie: pozwolić mu przeglądać Giełdę, a przy próbie zgłoszenia jasno poprosić o dodanie przynajmniej jednego referrala do My Referrals.
+
+
+## 14. Uzgodniony przepływ dodawania i automatyczna weryfikacja — 2026-12-14
+
+### Jeden przepływ: Dodaj link → My Referrals → Katalog → opcjonalnie Giełda
+
+- Użytkownik korzysta z jednego formularza **Dodaj link**. Nie ma osobnego formularza tworzącego ofertę bezpośrednio na Giełdzie.
+- Po zapisaniu powstaje jeden kanoniczny wpis użytkownika. Wpis jest od razu widoczny właścicielowi w **My Referrals**, razem ze statusem walidacji.
+- Po pozytywnej automatycznej weryfikacji wpis jest automatycznie publikowany w **Katalogu** — bez oczekiwania na ręczną moderację administratora.
+- Wynik niejednoznaczny otrzymuje status wymagający sprawdzenia i nie jest publicznie publikowany do czasu rozstrzygnięcia. Link niezgodny z regułami jest odrzucany.
+- Z poziomu My Referrals właściciel może edytować lub usunąć wpis oraz opcjonalnie wybrać **Wystaw na giełdę**.
+- Giełda jest opcjonalną publikacją istniejącego wpisu. Właściciel wybiera jeden z trybów:
+  1. **Oczekuję propozycji** — dopuszcza propozycje wzajemne bez ograniczania ich do ręcznie wskazanych dostawców.
+  2. **Wybieram dostawców** — wskazuje dostawców, których jest gotów wykonać w ramach wymiany.
+- Właściciel może później edytować warunki wystawienia, wstrzymać je, wznowić lub wycofać wpis z Giełdy. Wycofanie z Giełdy nie usuwa wpisu z My Referrals ani z Katalogu.
+- Wpis może istnieć w My Referrals i Katalogu bez wystawienia na Giełdzie. Wpis nie może istnieć wyłącznie na Giełdzie bez kanonicznego rekordu My Referrals.
+
+### Rejestr dostawców i zaufane wzorce referral linków
+
+Dla każdego dostawcy utrzymujemy zarządzany przez administratora rejestr reguł walidacji. Reguły nie mogą być definiowane przez użytkownika dodającego link.
+
+Rejestr powinien zawierać co najmniej:
+- kanoniczny **provider_id** i identyfikator programu;
+- zatwierdzone domeny i subdomeny (dopasowanie dokładne, bez niebezpiecznego dopasowania typu contains);
+- dozwolone schematy URL, ścieżki i wzorce parametrów;
+- wymagane cechy referral URL, np. kod, identyfikator kampanii lub parametr polecający;
+- przykładowy, zatwierdzony URL albo wzorzec z placeholderami — bez prywatnych kodów użytkowników;
+- wersję reguł, źródło zatwierdzenia, datę i administratora zatwierdzającego.
+
+Przykładowy link dostawcy służy jako wzorzec struktury, nie jako jedyny tekst do porównania. Walidator musi rozpoznać dozwolone warianty tego samego programu i odróżnić zwykły link do strony dostawcy od rzeczywistego linku polecającego.
+
+### Etapy walidacji
+
+1. **Walidacja formularza** — wymagane pola, długości, typy, kontrola znaków sterujących, spójność dostawcy/programu/rynku.
+2. **Normalizacja URL** — parsowanie przez bezpieczny parser URL; wyłącznie HTTP/HTTPS; odrzucenie userinfo, niedozwolonych portów, błędnych hostów i niepoprawnego kodowania.
+3. **Zgodność z regułą dostawcy** — dokładna domena, ścieżka, wymagane parametry i charakterystyczne elementy referral linku. Sprawdzamy również, czy URL nie wskazuje na innego dostawcę niż wybrany w formularzu.
+4. **Ocena przekierowań, jeśli dany dostawca ich wymaga** — tylko kontrolowane przekierowania do jawnie dozwolonych domen, limit liczby przekierowań i timeout. Nie wolno wykonywać dowolnych żądań do adresów użytkownika; resolver musi chronić przed SSRF, dostępem do prywatnych adresów IP i DNS rebinding.
+5. **Decyzja i audyt** — zapis wyniku, wersji reguł, bezpiecznego kodu przyczyny i czasu walidacji. Nie zapisujemy w logach pełnego referral URL ani jego prywatnych tokenów.
+
+### Wyniki walidacji
+
+| Status | Znaczenie | Publikacja |
+|---|---|---|
+| verified | URL i formularz zgodne z aktywną regułą dostawcy | Automatycznie w Katalogu |
+| review_required | Reguła nie daje wystarczającej pewności lub pojawił się nieznany wariant | Wstrzymana do sprawdzenia |
+| rejected | Domena, program lub struktura linku niezgodna z regułą albo wykryta manipulacja | Brak publikacji |
+
+Walidacja jest wykonywana po stronie serwera. Frontend nie może sam oznaczyć linku jako zweryfikowanego ani zmienić statusu publikacji. Edycja URL lub dostawcy unieważnia poprzedni wynik i uruchamia walidację ponownie.
+
+### Docelowe encje i relacje
+
+- **referral_entries** — kanoniczny wpis właściciela, powiązany z dostawcą/programem, zawierający zaszyfrowany referral URL i stan walidacji/publikacji.
+- **provider_referral_link_rules** — zatwierdzone, wersjonowane reguły i wzorce dla dostawców/programów.
+- **referral_link_validation_events** — audyt kolejnych prób walidacji bez przechowywania wrażliwych pełnych URL.
+- **marketplace_listings** — opcjonalna publikacja istniejącego referral_entries.id; przechowuje tryb open_to_proposals lub wanted_providers, status i warunki wystawienia.
+- **marketplace_listing_wanted_providers** — dostawcy, których właściciel akceptuje jako świadczenie wzajemne.
+
+Nazwy są propozycją do potwierdzenia w audycie schematu. Migracja musi być addytywna: najpierw nowe encje i mapowanie, następnie backfill i porównanie danych, dopiero po testach przełączenie API. Nie usuwamy ani nie nadpisujemy automatycznie istniejących public_referrals i referral_offers.
+
+### Kryteria akceptacji nowego przepływu
+
+1. Jeden formularz Dodaj link tworzy jeden kanoniczny rekord, widoczny właścicielowi w My Referrals.
+2. Po pozytywnej walidacji wpis automatycznie trafia do Katalogu.
+3. Link niezgodny z wzorcem dostawcy nie jest publikowany.
+4. Niejednoznaczny link nie jest automatycznie odrzucany ani publikowany — trafia do sprawdzenia.
+5. Użytkownik nie może sam zmienić reguł dostawcy ani wyniku walidacji.
+6. Giełda nie przyjmuje samodzielnych wpisów; wystawienie zawsze wskazuje istniejący wpis My Referrals.
+7. Oba tryby wystawienia działają, a lista oczekiwanych dostawców jest walidowana względem kanonicznego katalogu dostawców.
+8. Wycofanie oferty z Giełdy nie usuwa wpisu z Katalogu ani My Referrals.
+9. Edycja referral URL powoduje ponowną walidację przed dalszą publikacją.
