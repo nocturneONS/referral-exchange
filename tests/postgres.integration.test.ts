@@ -108,6 +108,7 @@ beforeAll(async () => {
   const migration17 = await readFile(new URL("../migrations/017_grant_runtime_program_insert.sql", import.meta.url), "utf8");
   const migration18 = await readFile(new URL("../migrations/018_fix_runtime_catalog_and_offer_read_grants.sql", import.meta.url), "utf8");
   const migration19 = await readFile(new URL("../migrations/019_my_referrals_provider_memberships.sql", import.meta.url), "utf8");
+  const migration20 = await readFile(new URL("../migrations/020_canonical_my_referrals.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
@@ -126,8 +127,108 @@ beforeAll(async () => {
   await pool.query(migration17);
   await pool.query(migration18);
   await pool.query(migration19);
-  await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, public_referral_reports, public_referrals, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
-    evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
+  // Apply once to ensure the additive canonical tables exist, then clear the dedicated
+  // integration database before seeding legacy rows for a real backfill/idempotency test.
+  await pool.query(migration20);
+  const resetMarketplaceTestData = `TRUNCATE
+    referral_link_validation_events, marketplace_listing_wanted_providers, marketplace_listings,
+    referral_entry_sources, referral_entry_backfill_issues, referral_entries, provider_referral_link_rules,
+    marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges,
+    referral_offers, public_referral_reports, public_referrals, referral_programs, accounts,
+    event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
+    evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`;
+  await pool.query(resetMarketplaceTestData);
+
+  const migration20Source = "canonical-backfill-" + randomUUID().replaceAll("-", "").slice(0, 12);
+  await provisionPlatformSource(migration20Source, [
+    "account.created", "referral_offer.created", "referral_offer.published", "exchange.requested",
+  ]);
+  const migration20Service = new PostgresMarketplaceService({ pool: pg, platformSourceId: migration20Source });
+  const migration20Owner = await migration20Service.provisionAccount({
+    authProvider: "canonical-backfill-test", verifiedSubjectId: "owner-" + migration20Source,
+    handle: "canonical_owner_" + migration20Source, displayName: "Canonical migration owner",
+  });
+  const migration20Requester = await migration20Service.provisionAccount({
+    authProvider: "canonical-backfill-test", verifiedSubjectId: "requester-" + migration20Source,
+    handle: "canonical_req_" + migration20Source, displayName: "Canonical migration requester",
+  });
+  const migration20Program = await createTestProgram(
+    "canonical-provider-" + migration20Source,
+    "canonical-program-" + migration20Source,
+    "Canonical migration program",
+  );
+  const migration20Variant = await createTestMarketVariant(migration20Program);
+  const migration20Offer = await migration20Service.createOffer({
+    actorAccountId: migration20Owner,
+    idempotencyKey: "canonical-offer-" + migration20Source,
+    programId: migration20Program,
+    marketVariantId: migration20Variant,
+    title: "Legacy exchange referral",
+    referralUrlCiphertext: Buffer.from("encrypted-legacy-offer"),
+    encryptionKeyRef: "kms://integration/canonical-backfill",
+  });
+  await migration20Service.publishOffer({
+    actorAccountId: migration20Owner,
+    idempotencyKey: "canonical-publish-" + migration20Source,
+    entityId: migration20Offer,
+  });
+  const migration20Exchange = await migration20Service.requestExchange({
+    actorAccountId: migration20Requester,
+    idempotencyKey: "canonical-exchange-" + migration20Source,
+    entityId: migration20Offer,
+  });
+  const migration20Provider = await pool.query(
+    "SELECT provider_id FROM referral_programs WHERE program_id=$1::uuid",
+    [migration20Program],
+  );
+  await pool.query(
+    "INSERT INTO public_referrals (owner_account_id, provider_id, market_variant_id, title, category, description, referral_url_ciphertext, encryption_key_ref, status) " +
+    "VALUES ($1::uuid, $2::uuid, $3::uuid, 'Legacy catalog referral', 'Finanse', 'Imported directory entry', $4::bytea, 'kms://integration/canonical-backfill', 'published')",
+    [migration20Owner, migration20Provider.rows[0].provider_id, migration20Variant, Buffer.from("encrypted-legacy-directory")],
+  );
+
+  // The migration is safe to re-run and imports both old sources without changing offer IDs.
+  await pool.query(migration20);
+  const migration20Audit = await pool.query(
+    `SELECT e.legacy_source_type, e.validation_status, e.catalog_status,
+            l.listing_status, l.legacy_offer_id,
+            e.referral_url_ciphertext IS NOT NULL AS has_ciphertext
+     FROM referral_entries e
+     LEFT JOIN marketplace_listings l ON l.referral_entry_id=e.referral_entry_id
+     WHERE e.owner_account_id=$1::uuid
+     ORDER BY e.legacy_source_type`,
+    [migration20Owner],
+  );
+  expect(migration20Audit.rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({
+      legacy_source_type: "referral_offers", validation_status: "legacy_unverified",
+      catalog_status: "not_published", listing_status: "active",
+      legacy_offer_id: migration20Offer, has_ciphertext: true,
+    }),
+    expect.objectContaining({
+      legacy_source_type: "public_referrals", validation_status: "legacy_moderated",
+      catalog_status: "published", listing_status: null, legacy_offer_id: null,
+      has_ciphertext: true,
+    }),
+  ]));
+  const migration20ExchangeLink = await pool.query(
+    `SELECT e.offer_id, l.legacy_offer_id
+     FROM exchanges e
+     JOIN marketplace_listings l ON l.legacy_offer_id=e.offer_id
+     WHERE e.exchange_id=$1::uuid`,
+    [migration20Exchange],
+  );
+  expect(migration20ExchangeLink.rows).toEqual([{ offer_id: migration20Offer, legacy_offer_id: migration20Offer }]);
+  const migration20Membership = await pool.query(
+    "SELECT count(*)::int AS count FROM account_referral_provider_memberships WHERE account_id=$1::uuid AND provider_id=$2::uuid",
+    [migration20Owner, migration20Provider.rows[0].provider_id],
+  );
+  expect(migration20Membership.rows[0].count).toBe(1);
+  const migration20Issues = await pool.query(
+    "SELECT count(*)::int AS count FROM referral_entry_backfill_issues",
+  );
+  expect(migration20Issues.rows[0].count).toBe(0);
+  await pool.query(resetMarketplaceTestData);
 
   // Per-run random passwords avoid leaving reusable credentials in the Neon test project.
   // Exercise application paths with a non-owner role. Administrative registries and
