@@ -56,7 +56,7 @@ jobs:
         run: |
           cat > wrangler.jsonc <<JSON
           {
-            "name": "referral-exchange-api-test",
+            "name": "referral-exchange-sandbox-api",
             "main": "packages/cloudflare-worker/src/index.ts",
             "compatibility_date": "2026-12-11",
             "compatibility_flags": ["nodejs_compat"],
@@ -112,12 +112,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base="https://referral-exchange-api-test.psz3ola4.workers.dev"
+          base="https://referral-exchange-sandbox-api.psz3ola4.workers.dev"
 
           health_code="000"
           for attempt in {1..10}; do
             health_code="$(curl -sS --max-time 10 -o /tmp/health.json -w '%{http_code}' "$base/healthz" || true)"
-            if [[ "$health_code" == "200" ]] && jq -e '.status == "ok" and .service == "referral-exchange-api-test"' /tmp/health.json >/dev/null; then
+            if [[ "$health_code" == "200" ]] && jq -e '.status == "ok" and .service == "referral-exchange-sandbox-api"' /tmp/health.json >/dev/null; then
               break
             fi
             sleep 2
