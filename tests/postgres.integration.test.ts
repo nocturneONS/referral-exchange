@@ -145,18 +145,19 @@ beforeAll(async () => {
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`;
   await pool.query(resetMarketplaceTestData);
 
-  const migration20Source = "canonical-backfill-" + randomUUID().replaceAll("-", "").slice(0, 12);
+  const migration20Suffix = randomUUID().replaceAll("-", "").slice(0, 8);
+  const migration20Source = "canonical-backfill-" + migration20Suffix;
   await provisionPlatformSource(migration20Source, [
     "account.created", "referral_offer.created", "referral_offer.published", "exchange.requested",
   ]);
   const migration20Service = new PostgresMarketplaceService({ pool: pg, platformSourceId: migration20Source });
   const migration20Owner = await migration20Service.provisionAccount({
     authProvider: "canonical-backfill-test", verifiedSubjectId: "owner-" + migration20Source,
-    handle: "canonical_owner_" + migration20Source, displayName: "Canonical migration owner",
+    handle: "canon_owner_" + migration20Suffix, displayName: "Canonical migration owner",
   });
   const migration20Requester = await migration20Service.provisionAccount({
     authProvider: "canonical-backfill-test", verifiedSubjectId: "requester-" + migration20Source,
-    handle: "canonical_req_" + migration20Source, displayName: "Canonical migration requester",
+    handle: "canon_req_" + migration20Suffix, displayName: "Canonical migration requester",
   });
   const migration20Program = await createTestProgram(
     "canonical-provider-" + migration20Source,
