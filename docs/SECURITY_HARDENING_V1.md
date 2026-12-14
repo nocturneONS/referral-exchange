@@ -21,8 +21,12 @@ This is an incremental security review of the Marketplace API, public referral d
 - CORS permits only the configured GitHub Pages origin and a narrow set of methods and headers. Bearer verification and server-side authorization remain the security boundary; CORS is not authentication.
 - Neon Managed Better Auth JWT verification checks the EdDSA signature, configured issuer, subject, issued-at and expiry claims, and the 15-minute token age. It does not require an `aud` claim: Neon's official Worker-authentication example validates the Managed Better Auth issuer without imposing an audience claim. A regression test covers tokens without `aud`.
 - Authorization headers are capped at 8 KiB before JWT parsing, and the configured JWKS URL must share the HTTPS origin of the expected issuer.
-- Automatic test-Worker deployment on ordinary pushes has been disabled. Deployment now requires an explicit `workflow_dispatch`.
-- The Vitest dependency was upgraded to patched 4.1.12 while retaining `describe.sequential`. A separate SL7 CI run confirmed zero npm audit findings.
+- The Worker now applies four Cloudflare Rate Limiting API bindings before opening PostgreSQL connections: 180 requests/IP/minute, 30 mutations/IP/minute, 90 requests/verified account/minute, and 20 mutations/verified account/minute. Rate-limit keys are SHA-256 fingerprints, not raw IPs, bearer tokens or subject IDs. Invalid bearer tokens remain constrained by IP buckets.
+- The IP buckets are a coarse guard and can group users behind shared NAT/VPN egress. Account buckets are based on cryptographically verified issuer+subject identities.
+- Cloudflare Worker rate-limit counters are approximate and local to each Cloudflare location; they are not strict global quotas. Strict cross-location enforcement remains a separate future task requiring coordinated state (for example Durable Objects).
+- Missing rate-limit bindings fail closed with the generic 503 response. The health endpoint remains independent of database and rate-limit bindings.
+- The E2E Worker deployment workflow is manual-only, runs only from `main`, and deploys the explicitly selected `github.sha`; ordinary pushes and merges do not deploy it. Its Wrangler configuration now declares the four rate-limit bindings.
+- The Vitest dependency was upgraded to patched 4.1.12 while retaining `describe.sequential`. The latest Marketplace CI run reported zero npm audit findings.
 
 ## Regression coverage added
 
@@ -34,17 +38,21 @@ This is an incremental security review of the Marketplace API, public referral d
 - Oversized authorization headers are rejected before JWT parsing.
 - JWKS configuration pointing outside the configured issuer origin is rejected.
 - Exchange service authorization predicates enforce owner/requester boundaries.
+- Anonymous requests consume an IP bucket; mutating requests consume stricter IP buckets.
+- Authenticated requests consume buckets keyed by verified issuer+subject identity; mutation buckets are separate.
+- Exhausted IP or account buckets return HTTP 429 with `Retry-After` before database access.
+- Rate-limit keys are fixed-length SHA-256 fingerprints and do not contain raw IP addresses or identity values.
 
 ## Remaining work before public launch
 
-1. Configure and verify Cloudflare edge rate limits for public search/detail reads, authentication/account provisioning, referral submission, reports and sensitive exchange commands. Do not substitute isolate-local in-memory counters for a shared atomic limiter.
+1. Confirm rate-limit namespace IDs are unused in the target Cloudflare account, then deploy only the isolated E2E Worker after explicit approval and verify 429 behavior through the deployed endpoint. No deployment has been performed by this branch.
 2. Complete a route-by-route authorization/IDOR audit, including real PostgreSQL integration tests for owner/requester isolation and administrator role grants.
 3. Review authentication provider throttling, OTP/password policy, session revocation and account-enumeration behavior. The API currently uses Bearer tokens; revisit CSRF controls if cookie-authenticated mutations are introduced.
 4. Validate the frontend CSP in a real browser across login, OAuth redirects, forms, and external provider assets; add header-level anti-framing protection if the beta is moved behind a header-capable CDN.
 5. Commit and review a reproducible dependency lockfile; add dependency and secret scanning.
 6. Review public-link phishing/redirect handling and define abuse-reporting and moderation SLAs.
-7. Run a controlled security test against an isolated test environment only. Do not send destructive payloads to beta user data.
+7. Run a controlled multi-account security test against an isolated synthetic-only database. The current E2E Neon branch inherited production-derived data and must not be used for destructive or broad synthetic-account testing until sanitized or replaced.
 
 ## Environment boundary
 
-These code changes and regression tests do not alter `main`, do not merge any pull request, and do not write test records to Neon. The Worker deployment workflow is now manual-only; the test Worker had been deployed by an earlier push-triggered workflow before that guard was added. No production Worker deployment or custom-domain change is authorized by this work.
+These code changes and regression tests do not alter `main`, do not merge any pull request, and do not write test records to Neon. No Cloudflare deployment, production database write, custom-domain change or production promotion is authorized by this work.
