@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 import { safeExternalHref } from "../packages/auth-smoke-test/src/safe-url.js";
 
 describe("safeExternalHref", () => {
-  it("allows explicit HTTP and HTTPS URLs", () => {
+  it("allows explicit HTTPS URLs", () => {
     expect(safeExternalHref("https://example.com/ref?a=1")).toBe("https://example.com/ref?a=1");
-    expect(safeExternalHref("http://example.com/ref")).toBe("http://example.com/ref");
   });
 
   it.each([
+    "http://example.com/ref",
     "javascript:alert(1)",
     "data:text/html,<script>alert(1)</script>",
     "vbscript:msgbox(1)",
