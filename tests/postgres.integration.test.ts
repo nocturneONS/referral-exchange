@@ -108,6 +108,7 @@ beforeAll(async () => {
   const migration18 = await readFile(new URL("../migrations/018_fix_runtime_catalog_and_offer_read_grants.sql", import.meta.url), "utf8");
   const migration19 = await readFile(new URL("../migrations/019_my_referrals_provider_memberships.sql", import.meta.url), "utf8");
   const migration20 = await readFile(new URL("../migrations/020_canonical_my_referrals.sql", import.meta.url), "utf8");
+  const migration21 = await readFile(new URL("../migrations/021_canonical_referral_lifecycle.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
@@ -135,7 +136,9 @@ beforeAll(async () => {
   // Apply once to ensure the additive canonical tables exist, then clear the dedicated
   // integration database before seeding legacy rows for a real backfill/idempotency test.
   await pool.query(migration20);
+  await pool.query(migration21);
   const resetMarketplaceTestData = `TRUNCATE
+    referral_entry_activity, referral_entry_reports,
     referral_link_validation_events, marketplace_listing_wanted_providers, marketplace_listings,
     referral_entry_sources, referral_entry_backfill_issues, referral_entries, provider_referral_link_rules,
     marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges,
@@ -195,6 +198,7 @@ beforeAll(async () => {
 
   // The migration is safe to re-run and imports both old sources without changing offer IDs.
   await pool.query(migration20);
+  await pool.query(migration21);
   const migration20Audit = await pool.query(
     `SELECT e.legacy_source_type, e.validation_status, e.catalog_status,
             l.listing_status, l.legacy_offer_id,
@@ -217,6 +221,13 @@ beforeAll(async () => {
       has_ciphertext: true,
     }),
   ]));
+  const migration21OfferLink = await pool.query(
+    "SELECT referral_entry_id FROM referral_offers WHERE offer_id=$1::uuid",
+    [migration20Offer],
+  );
+  expect(migration21OfferLink.rows[0].referral_entry_id).toBe(
+    migration20Audit.rows.find(row => row.legacy_source_type === "referral_offers").referral_entry_id,
+  );
   const migration20ExchangeLink = await pool.query(
     `SELECT e.offer_id, l.legacy_offer_id
      FROM exchanges e
