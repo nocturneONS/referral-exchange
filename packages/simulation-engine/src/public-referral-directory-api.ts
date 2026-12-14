@@ -115,6 +115,36 @@ function uuidArray(value: unknown, key: string, max = 20): string[] {
   if (unique.length !== value.length) throw new DirectoryError(400, `${key} must not contain duplicates`);
   return unique;
 }
+function stringArray(
+  value: unknown,
+  key: string,
+  options: { min?: number; max?: number; maxLength?: number; validate: (item: string) => boolean },
+): string[] {
+  const min = options.min ?? 0;
+  const max = options.max ?? 50;
+  const maxLength = options.maxLength ?? 256;
+  if (!Array.isArray(value) || value.length < min || value.length > max ||
+      value.some(item => typeof item !== "string" || item.length > maxLength ||
+        !item.trim() || /[\\u0000-\\u001f\\u007f]/.test(item) || !options.validate(item))) {
+    throw new DirectoryError(400, `${key} contains invalid values`);
+  }
+  const normalized = (value as string[]).map(item => item.trim());
+  if (new Set(normalized.map(item => item.toLowerCase())).size !== normalized.length) {
+    throw new DirectoryError(400, `${key} must not contain duplicates`);
+  }
+  return normalized;
+}
+function exactHostname(value: string): boolean {
+  const host = value.trim().toLowerCase().replace(/\\.$/, "");
+  if (host.length > 253 || host.includes("*") || host.includes(":") ||
+      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(host)) return false;
+  return true;
+}
+function safePathPrefix(value: string): boolean {
+  if (!value.startsWith("/") || value.length > 256 || value.includes("//") ||
+      /[?#%\\\\]/.test(value)) return false;
+  return !value.split("/").some(segment => segment === "." || segment === "..");
+}
 
 /** Public directory routes; discovery exclusion is shared through the My Referrals provider-membership view. */
 export async function handlePublicReferralDirectory(request: Request, deps: Dependencies): Promise<Response | null> {
@@ -505,6 +535,94 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         SELECT referral_id,$2,$3,$4 FROM public_referrals WHERE referral_id=$1 AND status='published'`,
         [referralId, accountId, reason, details]);
       return reply(201, { data: { accepted: true } });
+    }
+    if (request.method === "GET" && path === "/v1/admin/directory/link-rules") {
+      const { accountId } = await identityFor(request, deps);
+      if (!(await deps.marketplace.isMarketplaceAdmin(accountId))) throw new DirectoryError(403, "Administrator access required");
+      const result = await deps.db.query(`
+        SELECT rule.rule_id AS "ruleId", rule.provider_id AS "providerId",
+               provider.display_name AS "providerName", rule.program_id AS "programId",
+               program.program_name AS "programName", rule.rule_version AS "ruleVersion",
+               rule.status, rule.allowed_hosts AS "allowedHosts",
+               rule.allowed_path_prefixes AS "allowedPathPrefixes",
+               rule.required_query_keys AS "requiredQueryKeys",
+               rule.required_path_prefixes AS "requiredPathPrefixes",
+               rule.allow_host_only AS "allowHostOnly", rule.allow_code_only AS "allowCodeOnly",
+               rule.admin_notes AS "adminNotes", rule.approved_at AS "approvedAt"
+        FROM provider_referral_link_rules rule
+        JOIN referral_programs program ON program.program_id=rule.program_id
+        JOIN referral_providers provider ON provider.provider_id=rule.provider_id
+        ORDER BY provider.display_name, program.program_name, rule.rule_version DESC
+        LIMIT 250`);
+      return reply(200, { data: { rules: result.rows } });
+    }
+    if (request.method === "POST" && path === "/v1/admin/directory/link-rules") {
+      const { accountId } = await identityFor(request, deps);
+      if (!(await deps.marketplace.isMarketplaceAdmin(accountId))) throw new DirectoryError(403, "Administrator access required");
+      const body = await readBody(request);
+      assertOnlyKeys(body, [
+        "providerId", "programId", "allowedHosts", "allowedPathPrefixes",
+        "requiredQueryKeys", "requiredPathPrefixes", "allowHostOnly", "allowCodeOnly", "adminNotes",
+      ]);
+      const providerId = textField(body, "providerId", 36)!;
+      const programId = textField(body, "programId", 36)!;
+      if (!safeUuid(providerId) || !safeUuid(programId)) throw new DirectoryError(400, "Invalid provider or program id");
+      const allowedHosts = stringArray(body.allowedHosts, "allowedHosts", { min: 1, max: 50, maxLength: 253, validate: exactHostname })
+        .map(host => host.toLowerCase().replace(/\\.$/, ""));
+      const allowedPathPrefixes = stringArray(body.allowedPathPrefixes, "allowedPathPrefixes", {
+        min: 1, max: 50, maxLength: 256, validate: safePathPrefix,
+      });
+      const requiredQueryKeys = stringArray(body.requiredQueryKeys ?? [], "requiredQueryKeys", {
+        max: 50, maxLength: 80, validate: key => /^[A-Za-z0-9_.-]{1,80}$/.test(key),
+      });
+      const requiredPathPrefixes = stringArray(body.requiredPathPrefixes ?? [], "requiredPathPrefixes", {
+        max: 50, maxLength: 256, validate: safePathPrefix,
+      });
+      const allowHostOnly = body.allowHostOnly === undefined ? false : body.allowHostOnly;
+      const allowCodeOnly = body.allowCodeOnly === undefined ? false : body.allowCodeOnly;
+      if (typeof allowHostOnly !== "boolean" || typeof allowCodeOnly !== "boolean") {
+        throw new DirectoryError(400, "allowHostOnly and allowCodeOnly must be booleans");
+      }
+      if (!requiredQueryKeys.length && !requiredPathPrefixes.length && !allowHostOnly && !allowCodeOnly) {
+        throw new DirectoryError(400, "A referral signal must be configured");
+      }
+      const adminNotes = textField(body, "adminNotes", 2000, false) || "";
+      const result = await deps.db.query(`
+        WITH target AS (
+          SELECT program_id FROM referral_programs
+          WHERE program_id=$1 AND provider_id=$2 AND program_status='active'
+          FOR UPDATE
+        ), next_version AS (
+          SELECT COALESCE(max(rule_version),0)+1 AS version
+          FROM provider_referral_link_rules WHERE program_id=$1
+        ), retired AS (
+          UPDATE provider_referral_link_rules
+          SET status='retired', updated_at=clock_timestamp()
+          WHERE program_id=$1 AND status='active'
+          RETURNING rule_id
+        ), inserted AS (
+          INSERT INTO provider_referral_link_rules (
+            provider_id, program_id, rule_version, status, allowed_hosts,
+            allowed_path_prefixes, required_query_keys, required_path_prefixes,
+            allow_host_only, allow_code_only, admin_notes, approved_by, approved_at
+          )
+          SELECT $2, target.program_id, next_version.version, 'active', $3::text[],
+                 $4::text[], $5::text[], $6::text[], $7, $8, $9, $10::uuid, clock_timestamp()
+          FROM target CROSS JOIN next_version CROSS JOIN (SELECT count(*) FROM retired) retire_barrier
+          RETURNING rule_id, provider_id, program_id, rule_version, status,
+                    allowed_hosts, allowed_path_prefixes, required_query_keys,
+                    required_path_prefixes, allow_host_only, allow_code_only, approved_at
+        )
+        SELECT rule_id AS "ruleId", provider_id AS "providerId", program_id AS "programId",
+               rule_version AS "ruleVersion", status, allowed_hosts AS "allowedHosts",
+               allowed_path_prefixes AS "allowedPathPrefixes", required_query_keys AS "requiredQueryKeys",
+               required_path_prefixes AS "requiredPathPrefixes", allow_host_only AS "allowHostOnly",
+               allow_code_only AS "allowCodeOnly", approved_at AS "approvedAt"
+        FROM inserted`,
+        [programId, providerId, allowedHosts, allowedPathPrefixes, requiredQueryKeys,
+         requiredPathPrefixes, allowHostOnly, allowCodeOnly, adminNotes, accountId]);
+      if (!result.rows[0]) throw new DirectoryError(404, "Active provider program not found");
+      return reply(201, { data: { rule: result.rows[0] } });
     }
     if (request.method === "GET" && path === "/v1/admin/directory/referrals") {
       const { accountId } = await identityFor(request, deps);
