@@ -1045,6 +1045,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     });
     await expect(catalog.submitProposal({
       accountId: secondSubmitter,
+      idempotencyKey: "proposal-duplicate-domain-" + suffix,
       providerName: "Duplicate domain " + suffix,
       providerCategory: "Financial services",
       officialWebsite: "https://www." + hostname + "/another/path",
