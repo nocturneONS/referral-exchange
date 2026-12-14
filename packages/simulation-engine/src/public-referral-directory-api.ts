@@ -107,7 +107,7 @@ function safeUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
 
-/** Routes for the public referral directory. It never reads or writes referral_offers/exchanges. */
+/** Public directory routes; discovery exclusion is shared through the My Referrals provider-membership view. */
 export async function handlePublicReferralDirectory(request: Request, deps: Dependencies): Promise<Response | null> {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/$/, "") || "/";
