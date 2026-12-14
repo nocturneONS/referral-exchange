@@ -88,31 +88,32 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
 
   return <div className="directory-shell">
     <div className="directory-heading">
-      <div><p className="matrix-kicker">PUBLIC NODE NETWORK // 01</p><h2>Publiczny katalog <em>referralów</em></h2>
+      <div><h2>Publiczny katalog <em>poleceń</em></h2>
       <p>Znajduj aktywne linki polecające bez konieczności wymiany. Każdy nowy wpis przechodzi ręczną weryfikację.</p></div>
-      <div className="directory-live"><span></span> DIRECTORY ONLINE</div>
-    </div>
-    <div className="directory-tabs">
-      <button className={view === "browse" ? "selected" : ""} onClick={() => setView("browse")}>⌕ Przeglądaj</button>
-      {user && <><button className={view === "add" ? "selected" : ""} onClick={() => setView("add")}>＋ Dodaj polecenie</button><button className={view === "mine" ? "selected" : ""} onClick={() => setView("mine")}>▤ Moje polecenia</button></>}
-      {adminAccess && <button className={view === "moderation" ? "selected" : ""} onClick={() => setView("moderation")}>◈ Moderacja <span>{queue.length}</span></button>}
     </div>
     {localError && <p className="directory-error">{localError}</p>}
     {view === "browse" && <>
-      <div className="directory-filters">
-        <label><span>SEARCH QUERY</span><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Szukaj marki, programu lub kategorii…"/></label>
-        <label><span>COUNTRY NODE</span><select value={country} onChange={e=>setCountry(e.target.value)}><option value="">Wszystkie kraje</option>{[...new Set(allVariants.map(v=>v.countryCode))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
-        <label><span>CATEGORY</span><select value={category} onChange={e=>setCategory(e.target.value)}><option value="">Wszystkie kategorie</option>{["Finanse","E-commerce","Telekomunikacja","SaaS","Podróże","Gaming","Inne"].map(c=><option key={c}>{c}</option>)}</select></label>
-        <label><span>PROVIDER</span><select value={provider} onChange={e=>setProvider(e.target.value)}><option value="">Wszyscy dostawcy</option>{providers.map(p=><option key={p.providerKey} value={p.providerKey}>{p.providerName}</option>)}</select></label>
+      <div className="directory-search-row">
+        <label className="directory-search"><span aria-hidden="true">⌕</span><input aria-label="Szukaj poleceń" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Szukaj marki, programu lub kategorii…"/></label>
+        <label className="directory-country" aria-label="Filtruj według kraju">
+          <span className="sr-only">Kraj</span>
+          <select value={country} onChange={e=>setCountry(e.target.value)} title="Wybierz kraj">
+            <option value="">🌐 Wszystkie</option>
+            {[...new Set([...allVariants.map(v=>v.countryCode), ...items.map(item=>item.countryCode)].filter(Boolean))].sort().map(c=><option key={c} value={c}>{({PL:"🇵🇱",DE:"🇩🇪",GB:"🇬🇧",US:"🇺🇸",CZ:"🇨🇿",SK:"🇸🇰",FR:"🇫🇷",ES:"🇪🇸",IT:"🇮🇹",NL:"🇳🇱",AT:"🇦🇹",CH:"🇨🇭",SE:"🇸🇪",NO:"🇳🇴",DK:"🇩🇰",FI:"🇫🇮",IE:"🇮🇪",BE:"🇧🇪",PT:"🇵🇹",UA:"🇺🇦"})[c] || "🏳️"} {c}</option>)}
+          </select>
+        </label>
       </div>
       {items.length ? <div className="directory-grid">{items.map(item=><article className="directory-card" key={item.referralId}>
-        <div className="directory-card-top"><span className="directory-node">{item.countryCode} // {item.currency}</span><span className="directory-verified">● VERIFIED</span></div>
-        <small>{item.providerName} · {item.category} · {item.locale}</small><h3>{item.title}</h3><p>{item.description || "Brak dodatkowego opisu."}</p>
-        {item.referralCode && <div className="directory-code"><span>REFERRAL CODE</span><code>{item.referralCode}</code></div>}
-        <div className="directory-card-bottom"><span>◉ {item.viewsCount || 0} views</span>{safeExternalHref(item.referralUrl) && <a href={safeExternalHref(item.referralUrl)} target="_blank" rel="noopener noreferrer">Otwórz referral ↗</a>}</div>
-        <button className="directory-detail-button" onClick={()=>openDetail(item.referralId)}>Szczegóły wpisu ↗</button>
-        {user ? <button className="directory-report" onClick={()=>setReporting(item.referralId)}>Zgłoś nieaktualny link</button> : <small className="directory-report">Zaloguj się, aby zgłosić wpis</small>}
-      </article>)}</div> : <div className="directory-empty"><b>NO MATCHING NODES</b><span>Brak opublikowanych referralów dla tych filtrów.</span></div>}
+        <div className="directory-card-brand">
+          <span className="directory-provider-logo">{(item.providerName || item.title || "?").trim().charAt(0).toUpperCase()}</span>
+          <span className="directory-verified" title="Wpis zweryfikowany">✓</span>
+        </div>
+        <h3>{item.providerName || item.title}</h3>
+        <p>{item.description || item.title || "Sprawdź ofertę programu poleceń."}</p>
+        <div className="directory-card-meta"><span>{item.category || "Polecenie"}</span>{item.countryCode && <span>{({PL:"🇵🇱",DE:"🇩🇪",GB:"🇬🇧",US:"🇺🇸",CZ:"🇨🇿",SK:"🇸🇰",FR:"🇫🇷",ES:"🇪🇸",IT:"🇮🇹",NL:"🇳🇱"})[item.countryCode] || "🌐"} {item.countryCode}</span>}</div>
+        <button className="directory-detail-button" onClick={()=>openDetail(item.referralId)}>Zobacz ofertę <span>→</span></button>
+        {user && <button className="directory-report" onClick={()=>setReporting(item.referralId)}>Zgłoś nieaktualny link</button>}
+      </article>)}</div> : <div className="directory-empty"><b>Brak dostępnych poleceń</b><span>Spróbuj zmienić wyszukiwaną frazę lub wybrać inny kraj.</span></div>}
       {detail && <div className="directory-detail-panel"><button className="directory-detail-close" onClick={()=>setDetail(null)}>×</button><small>{detail.providerName} · {detail.category} · {detail.countryCode}</small><h3>{detail.title}</h3><p>{detail.description || "Brak dodatkowego opisu."}</p>{detail.referralCode && <code>{detail.referralCode}</code>}{safeExternalHref(detail.referralUrl) && <a href={safeExternalHref(detail.referralUrl)} target="_blank" rel="noopener noreferrer">Przejdź do programu poleceń ↗</a>}</div>}
       {reporting && <form className="directory-report-form" onSubmit={sendReport}><b>ZGŁOŚ WPIS</b><select value={report.reason} onChange={e=>setReport({...report,reason:e.target.value})}><option value="broken_link">Link nie działa</option><option value="expired">Program wygasł</option><option value="misleading">Nieprawidłowe informacje</option><option value="abuse">Nadużycie</option><option value="other">Inne</option></select><textarea value={report.details} onChange={e=>setReport({...report,details:e.target.value})} maxLength="1000" placeholder="Dodatkowe informacje…"/><button disabled={busy}>Wyślij zgłoszenie</button><button type="button" className="quiet" onClick={()=>setReporting(null)}>Anuluj</button></form>}
     </>}
