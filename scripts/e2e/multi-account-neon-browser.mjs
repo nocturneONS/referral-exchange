@@ -22,7 +22,13 @@ try {
   for (const role of ["owner","requester"]) {
     const context=await browser.newContext();
     const page=await context.newPage();
+    const pageErrors=[];
+    page.on("pageerror",error=>pageErrors.push(error.message));
+    page.on("console",message=>{if(message.type()==="error") pageErrors.push(message.text());});
     await page.goto(baseURL,{waitUntil:"networkidle"});
+    await page.waitForFunction(()=>Boolean(window.referralE2EBot),{timeout:15000}).catch(()=>{
+      throw new Error("E2E browser harness did not initialize: "+pageErrors.join(" | "));
+    });
     const email=`referral-e2e+${runId}-${role}@example.com`;
     const identity=await page.evaluate(async ({email,password,role})=>
       window.referralE2EBot.signup({email,password,name:`E2E ${role} ${email}`}),
