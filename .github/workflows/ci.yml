@@ -2,7 +2,7 @@ name: Trust Laboratory CI & Simulation
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/marketplace-security-hardening]
   pull_request:
     branches: [main, feature/marketplace-http-api-v1]
   workflow_dispatch:
