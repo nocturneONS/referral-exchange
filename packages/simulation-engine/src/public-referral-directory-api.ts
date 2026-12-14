@@ -189,7 +189,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
           AND ($2 = '' OR v.country_code = $2)
           AND ($3 = '' OR p.provider_key = $3)
           AND ($4 = '' OR r.category = $4)
-          AND ($5::uuid IS NULL OR NOT EXISTS (
+          AND ($5::uuid IS NULL OR r.owner_account_id = $5::uuid OR NOT EXISTS (
             SELECT 1 FROM account_referral_provider_memberships mine
             WHERE mine.account_id = $5::uuid AND mine.provider_id = p.provider_id
           ))
@@ -229,7 +229,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
               AND source.source_record_id=r.referral_id
               AND (canonical.archived_at IS NOT NULL OR canonical.catalog_status <> 'published')
           )
-          AND ($2::uuid IS NULL OR NOT EXISTS (
+          AND ($2::uuid IS NULL OR r.owner_account_id = $2::uuid OR NOT EXISTS (
             SELECT 1 FROM account_referral_provider_memberships mine
             WHERE mine.account_id = $2::uuid AND mine.provider_id = p.provider_id
           ))`, [detail[1], viewer?.accountId ?? null]);
