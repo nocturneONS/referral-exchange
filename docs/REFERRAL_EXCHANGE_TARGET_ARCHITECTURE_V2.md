@@ -221,7 +221,7 @@ Pierwszy etap wdrożenia serwerowego filtra My Referrals został dodany na gał�
 - Klient dołącza token tylko wtedy, gdy istnieje sesja, a listy odświeżają się po zalogowaniu/wylogowaniu.
 - Dodano testy kontraktów API i test integracyjny sprawdzający wykluczenie po wpisie draft w `referral_offers` oraz po wpisie oczekującym w `public_referrals`.
 
-**Granica tego etapu:** źródła referralów nadal są rozdzielone. Widok zapewnia wspólne wyliczanie obecności dostawcy, ale nie jest jeszcze docelowym, kanonicznym modelem wpisu. Migracja 019 nie została zastosowana do Neon, Worker nie został wdrożony, a pełna konsolidacja Katalogu i Giełdy pozostaje kolejnym etapem. Nie należy traktować bieżących zmian jako zakończonego wdrożenia produkcyjnego.
+**Granica tego etapu:** źródła referralów nadal są rozdzielone. Widok zapewnia wspólne wyliczanie obecności dostawcy, ale nie jest jeszcze docelowym, kanonicznym modelem wpisu. Migracja 019 została zastosowana wyłącznie na testowej gałęzi Neon `referral-exchange-e2e-20261211`. Weryfikacja uprawnień jako `referral_exchange_app_test` zwróciła 6 relacji dostawca-konto; testowe zapytanie dla konta z dwoma dostawcami zmniejszyło liczbę kwalifikujących się ofert z 2 do 0. Worker nie został wdrożony, a pełna konsolidacja Katalogu i Giełdy pozostaje kolejnym etapem. Produkcja nie została zmieniona.
 
 ## 13. Uzgodnione decyzje i jedna kwestia do doprecyzowania
 
