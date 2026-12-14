@@ -1,11 +1,6 @@
 name: Deploy private E2E Cloudflare Worker
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - ".github/workflows/deploy-e2e-worker.yml"
   workflow_dispatch:
 
 permissions:
@@ -20,14 +15,14 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the verified application source
+      - name: Check out the explicitly selected main revision
         uses: actions/checkout@v4
         with:
-          ref: d260f062a5bcc7fc9a160824f31b3de975ebd898
+          ref: ${{ github.sha }}
 
-      - name: Verify source revision
+      - name: Verify selected source revision
         run: |
-          test "$(git rev-parse HEAD)" = "d260f062a5bcc7fc9a160824f31b3de975ebd898"
+          test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -55,6 +50,28 @@ jobs:
             "hyperdrive": [
               { "binding": "REFERRAL_EXCHANGE_DB", "id": "6898455108f34062b665955dc71b954b" }
             ],
+            "ratelimits": [
+              {
+                "name": "REFERRAL_EXCHANGE_IP_LIMITER",
+                "namespace_id": "4812026101",
+                "simple": { "limit": 180, "period": 60 }
+              },
+              {
+                "name": "REFERRAL_EXCHANGE_IP_MUTATION_LIMITER",
+                "namespace_id": "4812026102",
+                "simple": { "limit": 30, "period": 60 }
+              },
+              {
+                "name": "REFERRAL_EXCHANGE_ACCOUNT_LIMITER",
+                "namespace_id": "4812026103",
+                "simple": { "limit": 90, "period": 60 }
+              },
+              {
+                "name": "REFERRAL_EXCHANGE_ACCOUNT_MUTATION_LIMITER",
+                "namespace_id": "4812026104",
+                "simple": { "limit": 20, "period": 60 }
+              }
+            ],
             "vars": {
               "NEON_AUTH_BASE_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth",
               "NEON_AUTH_JWKS_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
@@ -63,7 +80,7 @@ jobs:
           }
           JSON
 
-      - name: Deploy only the private E2E Worker
+      - name: Deploy only the isolated E2E Worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: "77e51a021d7127143e58c45b9faabe8b"
