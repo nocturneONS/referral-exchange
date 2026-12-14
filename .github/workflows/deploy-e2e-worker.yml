@@ -1,4 +1,4 @@
-name: Deploy private E2E Cloudflare Worker
+name: Deploy Referral Exchange E2E Worker (gated)
 
 on:
   workflow_dispatch:
@@ -12,7 +12,9 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.ref == 'refs/heads/main'
+    # The variable is intentionally absent until the new synthetic-only Neon
+    # project and its least-privilege Hyperdrive config are fully provisioned.
+    if: github.ref == 'refs/heads/main' && vars.REFERRAL_EXCHANGE_E2E_DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out the explicitly selected main revision
@@ -24,6 +26,19 @@ jobs:
         run: |
           test "$(git rev-parse HEAD)" = "${GITHUB_SHA}"
 
+      - name: Verify isolated E2E bindings are configured
+        env:
+          HYPERDRIVE_ID: ${{ vars.REFERRAL_EXCHANGE_E2E_HYPERDRIVE_ID }}
+          NEON_AUTH_BASE_URL: ${{ vars.REFERRAL_EXCHANGE_E2E_NEON_AUTH_BASE_URL }}
+          NEON_AUTH_JWKS_URL: ${{ vars.REFERRAL_EXCHANGE_E2E_NEON_AUTH_JWKS_URL }}
+          PLATFORM_SOURCE_ID: ${{ vars.REFERRAL_EXCHANGE_E2E_PLATFORM_SOURCE_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$HYPERDRIVE_ID" || { echo "::error::E2E Hyperdrive is not configured"; exit 1; }
+          test -n "$NEON_AUTH_BASE_URL" || { echo "::error::E2E Neon Auth base URL is not configured"; exit 1; }
+          test -n "$NEON_AUTH_JWKS_URL" || { echo "::error::E2E Neon Auth JWKS URL is not configured"; exit 1; }
+          test -n "$PLATFORM_SOURCE_ID" || { echo "::error::E2E platform source ID is not configured"; exit 1; }
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
@@ -33,8 +48,13 @@ jobs:
         run: npm install
 
       - name: Configure isolated E2E Worker
+        env:
+          HYPERDRIVE_ID: ${{ vars.REFERRAL_EXCHANGE_E2E_HYPERDRIVE_ID }}
+          NEON_AUTH_BASE_URL: ${{ vars.REFERRAL_EXCHANGE_E2E_NEON_AUTH_BASE_URL }}
+          NEON_AUTH_JWKS_URL: ${{ vars.REFERRAL_EXCHANGE_E2E_NEON_AUTH_JWKS_URL }}
+          PLATFORM_SOURCE_ID: ${{ vars.REFERRAL_EXCHANGE_E2E_PLATFORM_SOURCE_ID }}
         run: |
-          cat > wrangler.jsonc <<'JSON'
+          cat > wrangler.jsonc <<JSON
           {
             "name": "referral-exchange-api-test",
             "main": "packages/cloudflare-worker/src/index.ts",
@@ -48,7 +68,7 @@ jobs:
               "traces": { "enabled": true }
             },
             "hyperdrive": [
-              { "binding": "REFERRAL_EXCHANGE_DB", "id": "6898455108f34062b665955dc71b954b" }
+              { "binding": "REFERRAL_EXCHANGE_DB", "id": "$HYPERDRIVE_ID" }
             ],
             "ratelimits": [
               {
@@ -73,9 +93,9 @@ jobs:
               }
             ],
             "vars": {
-              "NEON_AUTH_BASE_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth",
-              "NEON_AUTH_JWKS_URL": "https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json",
-              "MARKETPLACE_PLATFORM_SOURCE_ID": "market-platform-bd10b748f8f0"
+              "NEON_AUTH_BASE_URL": "$NEON_AUTH_BASE_URL",
+              "NEON_AUTH_JWKS_URL": "$NEON_AUTH_JWKS_URL",
+              "MARKETPLACE_PLATFORM_SOURCE_ID": "$PLATFORM_SOURCE_ID"
             }
           }
           JSON
