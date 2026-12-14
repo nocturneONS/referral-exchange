@@ -194,11 +194,17 @@ export async function callMarketplaceCreateEncryptedTestOffer({ referralUrl, ref
 }
 
 // Marketplace E2E helpers. JWTs remain in-memory and are never returned to the UI.
-async function marketplaceRequest(path, { method = "GET", body, authenticated = true } = {}) {
+async function marketplaceRequest(path, { method = "GET", body, authenticated = true, optionalAuth = false } = {}) {
   let token;
   try {
     const headers = { Accept: "application/json" };
-    if (authenticated) {
+    let shouldAuthenticate = authenticated;
+    if (optionalAuth) {
+      const session = await authClient.getSession();
+      if (session.error) throw new Error(session.error.message || "Nie udało się odczytać sesji.");
+      shouldAuthenticate = Boolean(session.data?.user);
+    }
+    if (shouldAuthenticate) {
       token = await neonAuth.getJWTToken();
       if (!token || typeof token !== "string") throw new Error("Neon SDK nie zwrócił prawidłowego JWT.");
       headers.Authorization = `Bearer ${token}`;
@@ -219,7 +225,7 @@ async function marketplaceRequest(path, { method = "GET", body, authenticated = 
 }
 
 export async function callMarketplaceListOffers() {
-  return marketplaceRequest("/v1/offers?limit=20&offset=0", { authenticated: false });
+  return marketplaceRequest("/v1/offers?limit=20&offset=0", { authenticated: false, optionalAuth: true });
 }
 export async function callMarketplacePublishOffer(offerId) {
   return marketplaceRequest(`/v1/offers/${encodeURIComponent(offerId)}/publish`, { method: "POST", body: {} });
@@ -350,7 +356,7 @@ export async function directoryListReferrals({ q = "", country = "", provider = 
   if (country) params.set("country", country);
   if (provider) params.set("provider", provider);
   if (category) params.set("category", category);
-  return marketplaceRequest(`/v1/directory/referrals?${params.toString()}`, { authenticated: false });
+  return marketplaceRequest(`/v1/directory/referrals?${params.toString()}`, { authenticated: false, optionalAuth: true });
 }
 export async function directoryCreateReferral(body) {
   return marketplaceRequest("/v1/directory/referrals", { method: "POST", body });
@@ -372,7 +378,7 @@ export async function directoryAdminDecision(referralId, decision, note = "") {
 }
 
 export async function directoryGetReferral(referralId) {
-  return marketplaceRequest(`/v1/directory/referrals/${encodeURIComponent(referralId)}`, { authenticated: false });
+  return marketplaceRequest(`/v1/directory/referrals/${encodeURIComponent(referralId)}`, { authenticated: false, optionalAuth: true });
 }
 
 export async function directoryAdminReports() {
