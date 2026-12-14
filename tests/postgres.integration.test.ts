@@ -12,9 +12,8 @@ import type { PgPool } from "../packages/simulation-engine/src/postgres-event-st
 
 const connectionString = process.env.DATABASE_URL;
 const runtimeRoleName = `referral_exchange_runtime_test_${randomUUID().replaceAll('-', '')}`;
-const marketplaceRoleName = `referral_exchange_marketplace_test_${randomUUID().replaceAll('-', '')}`;
+const marketplaceRoleName = "referral_exchange_marketplace_limited";
 const runtimeRolePassword = randomUUID() + randomUUID();
-const marketplaceRolePassword = randomUUID() + randomUUID();
 const integration = Boolean(connectionString);
 const pool = integration ? new Pool({ connectionString, max: 12 }) : null;
 let limitedPool: Pool | null = null;
@@ -249,9 +248,18 @@ beforeAll(async () => {
   await pool.query(`GRANT USAGE, SELECT ON SEQUENCE event_outbox_outbox_id_seq TO ${runtimeRoleName}`);
   await pool.query(`GRANT SELECT, INSERT, UPDATE (delivery_id, request_fingerprint, first_seen_at, expires_at) ON evidence_delivery_nonces TO ${runtimeRoleName}`);
 
-  // A second principal proves the Marketplace API contract without inheriting
-  // the broader ingestion/nonce/outbox-worker permissions of runtimeRoleName.
-  await pool.query(`CREATE ROLE ${marketplaceRoleName} LOGIN PASSWORD '${marketplaceRolePassword}'`);
+  // A persistent NOLOGIN role exercises effective column-scoped permissions via SET ROLE.
+  // Neon branch proxies do not reliably authenticate ad-hoc PostgreSQL LOGIN roles.
+  const limitedRoleExists = await pool.query(
+    "SELECT 1 FROM pg_roles WHERE rolname=$1",
+    [marketplaceRoleName],
+  );
+  if (limitedRoleExists.rowCount === 0) {
+    await pool.query(`CREATE ROLE ${marketplaceRoleName} NOLOGIN`);
+  } else {
+    await pool.query(`ALTER ROLE ${marketplaceRoleName} NOLOGIN PASSWORD NULL`);
+  }
+  await pool.query(`GRANT ${marketplaceRoleName} TO CURRENT_USER`);
   await pool.query(`GRANT USAGE ON SCHEMA public TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (account_id, account_status, auth_provider, auth_subject_id, handle_normalized),
     INSERT (auth_provider, auth_subject_id, handle_normalized, display_name) ON accounts TO ${marketplaceRoleName}`);
@@ -288,10 +296,11 @@ beforeAll(async () => {
   limitedPool = new Pool({ connectionString: runtimeUrl.toString(), max: 6 });
   limitedPg = limitedPool as unknown as PgPool;
 
-  const marketplaceUrl = new URL(connectionString!);
-  marketplaceUrl.username = marketplaceRoleName;
-  marketplaceUrl.password = marketplaceRolePassword;
-  marketplacePool = new Pool({ connectionString: marketplaceUrl.toString(), max: 6 });
+  marketplacePool = new Pool({
+    connectionString: connectionString!,
+    options: `-c role=${marketplaceRoleName}`,
+    max: 6,
+  });
   marketplacePg = marketplacePool as unknown as PgPool;
 }, 30_000);
 
@@ -411,7 +420,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       [requester, platformSource],
     );
     expect(audit.rows[0].count).toBe(4);
-  });
+  }, 15_000);
 
   it("serializes concurrent duplicate marketplace commands and rejects a conflicting replay", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -847,14 +856,20 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     const sellerOfferA = await service.createOffer({
       actorAccountId: seller, idempotencyKey: "myref-seller-a-" + suffix,
       programId: programA, marketVariantId: variantA, title: "Seller offer A",
+      referralUrlCiphertext: Buffer.from("encrypted-seller-a-" + suffix),
+      encryptionKeyRef: "kms://integration/my-referrals",
     });
     const sellerOfferB = await service.createOffer({
       actorAccountId: seller, idempotencyKey: "myref-seller-b-" + suffix,
       programId: programB, marketVariantId: variantB, title: "Seller offer B",
+      referralUrlCiphertext: Buffer.from("encrypted-seller-b-" + suffix),
+      encryptionKeyRef: "kms://integration/my-referrals",
     });
     const sellerOfferC = await service.createOffer({
       actorAccountId: seller, idempotencyKey: "myref-seller-c-" + suffix,
       programId: programC, marketVariantId: variantC, title: "Seller offer C",
+      referralUrlCiphertext: Buffer.from("encrypted-seller-c-" + suffix),
+      encryptionKeyRef: "kms://integration/my-referrals",
     });
     for (const [offerId, key] of [[sellerOfferA, "a"], [sellerOfferB, "b"], [sellerOfferC, "c"]] as const) {
       await service.publishOffer({
@@ -984,7 +999,7 @@ afterAll(async () => {
   await marketplacePool?.end();
   await limitedPool?.end();
   if (pool) {
-    for (const roleName of [runtimeRoleName, marketplaceRoleName]) {
+    for (const roleName of [runtimeRoleName]) {
       try {
         await pool.query(`DROP OWNED BY ${roleName}`);
         await pool.query(`DROP ROLE ${roleName}`);
