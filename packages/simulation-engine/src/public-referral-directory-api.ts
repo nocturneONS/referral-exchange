@@ -309,9 +309,14 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         SELECT r.referral_id AS "referralId", r.title, r.description, r.status,
                r.views_count AS "viewsCount", r.clicks_count AS "clicksCount",
                r.moderation_note AS "moderationNote", r.created_at AS "createdAt",
-               p.display_name AS "providerName", v.country_code AS "countryCode"
+               p.display_name AS "providerName", v.country_code AS "countryCode",
+               e.referral_entry_id AS "referralEntryId",
+               e.validation_status AS "validationStatus", e.catalog_status AS "catalogStatus"
         FROM public_referrals r JOIN referral_providers p ON p.provider_id=r.provider_id
         JOIN program_market_variants v ON v.variant_id=r.market_variant_id
+        LEFT JOIN referral_entry_sources source
+          ON source.source_type='public_referrals' AND source.source_record_id=r.referral_id
+        LEFT JOIN referral_entries e ON e.referral_entry_id=source.referral_entry_id
         WHERE r.owner_account_id=$1 ORDER BY r.created_at DESC LIMIT 100`, [accountId]);
       return reply(200, { data: { referrals: result.rows } });
     }
@@ -324,10 +329,23 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       const status = textField(body, "status", 20)!;
       if (!["paused", "pending_review"].includes(status)) throw new DirectoryError(400, "Only pause or resubmit is allowed");
       const result = await deps.db.query(`
-        UPDATE public_referrals SET status=$3, updated_at=clock_timestamp(),
-          moderation_note=CASE WHEN $3='pending_review' THEN NULL ELSE moderation_note END
-        WHERE referral_id=$1 AND owner_account_id=$2 AND status IN ('published','rejected','paused')
-        RETURNING referral_id AS "referralId", status`, [own[1], accountId, status]);
+        WITH changed AS (
+          UPDATE public_referrals SET status=$3, updated_at=clock_timestamp(),
+            moderation_note=CASE WHEN $3='pending_review' THEN NULL ELSE moderation_note END
+          WHERE referral_id=$1 AND owner_account_id=$2 AND status IN ('published','rejected','paused')
+          RETURNING referral_id, status
+        ), canonical AS (
+          UPDATE referral_entries entry
+          SET catalog_status=CASE changed.status WHEN 'paused' THEN 'paused' ELSE 'pending_review' END,
+              validation_status=CASE WHEN changed.status='pending_review' THEN 'review_required' ELSE entry.validation_status END,
+              validated_at=CASE WHEN changed.status='pending_review' THEN NULL ELSE entry.validated_at END,
+              updated_at=clock_timestamp()
+          FROM referral_entry_sources source
+          JOIN changed ON source.source_type='public_referrals' AND source.source_record_id=changed.referral_id
+          WHERE entry.referral_entry_id=source.referral_entry_id
+          RETURNING entry.referral_entry_id
+        )
+        SELECT referral_id AS "referralId", status FROM changed`, [own[1], accountId, status]);
       if (!result.rows[0]) throw new DirectoryError(404, "Referral not found or cannot be changed");
       return reply(200, { data: { referral: result.rows[0] } });
     }
@@ -397,10 +415,25 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       const note = textField(body, "note", 1000, false) || "";
       if (!["publish", "reject"].includes(decision)) throw new DirectoryError(400, "Invalid moderation decision");
       const result = await deps.db.query(`
-        UPDATE public_referrals SET status=$2, moderation_note=$3, reviewed_by=$4,
-          reviewed_at=clock_timestamp(), updated_at=clock_timestamp()
-        WHERE referral_id=$1 AND status='pending_review'
-        RETURNING referral_id AS "referralId", status`,
+        WITH changed AS (
+          UPDATE public_referrals SET status=$2, moderation_note=$3, reviewed_by=$4,
+            reviewed_at=clock_timestamp(), updated_at=clock_timestamp()
+          WHERE referral_id=$1 AND status='pending_review'
+          RETURNING referral_id, status
+        ), canonical AS (
+          UPDATE referral_entries entry
+          SET catalog_status=CASE changed.status WHEN 'published' THEN 'published' ELSE 'rejected' END,
+              validation_status=CASE
+                WHEN changed.status='published' AND entry.validation_status='review_required' THEN 'legacy_moderated'
+                WHEN changed.status='rejected' THEN 'rejected'
+                ELSE entry.validation_status END,
+              updated_at=clock_timestamp()
+          FROM referral_entry_sources source
+          JOIN changed ON source.source_type='public_referrals' AND source.source_record_id=changed.referral_id
+          WHERE entry.referral_entry_id=source.referral_entry_id
+          RETURNING entry.referral_entry_id
+        )
+        SELECT referral_id AS "referralId", status FROM changed`,
         [review[1], decision === "publish" ? "published" : "rejected", note, accountId]);
       if (!result.rows[0]) throw new DirectoryError(404, "Pending referral not found");
       return reply(200, { data: { referral: result.rows[0] } });
