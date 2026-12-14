@@ -3,6 +3,7 @@ name: Deploy Auth Smoke Test to GitHub Pages
 on:
   push:
     branches:
+      - main
       - feature/marketplace-http-api-v1
     paths:
       - "packages/auth-smoke-test/**"
@@ -65,5 +66,3 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           timeout: 900000
-
-# Trigger deployment for merged public directory and theme switch.
