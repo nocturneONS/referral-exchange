@@ -1,0 +1,215 @@
+# Referral Exchange — architektura docelowa v2
+
+Status: projekt docelowy po uzgodnieniach produktowych; dokument nie wdraża zmian w bazie ani aplikacji.
+
+## 1. Definicja produktu
+
+Referral Exchange ma dwie powierzchnie korzystające z tej samej, kanonicznej bazy referralów:
+
+- **Katalog** — wolny, publiczny zbiór ofert. Odbiorca może otworzyć referral i skorzystać z niego bez zgłoszenia, negocjacji ani świadczenia wzajemnego.
+- **Giełda** — spersonalizowana wyszukiwarka tych samych ofert, z mechanizmem wzajemnego dopasowania, zgłoszeń i transakcji dwustronnych.
+
+Użytkownik nie publikuje ogłoszeń typu „wykonam Revolut”. Publikuje wyłącznie to, co rzeczywiście oferuje: „oferuję link polecający do Revolut”.
+
+Właściciel oferty nie inicjuje kontaktu z potencjalnymi odbiorcami. To zainteresowany użytkownik znajduje ofertę — przez wyszukiwanie albo rekomendację systemu — i wysyła właścicielowi zgłoszenie z propozycją wzajemną.
+
+## 2. Biblioteczka użytkownika
+
+Biblioteczka jest publicznym wykazem referralów/programów użytkownika i pełni jednocześnie rolę filtra personalizującego wyniki.
+
+### Reguła wykluczania
+
+Jeżeli zalogowany użytkownik ma w biblioteczce dostawcę, nie powinien otrzymywać ofert tego dostawcy ani w Katalogu, ani na Giełdzie.
+
+Przykład: biblioteczka zawiera Revolut, Wise i Binance. Wyniki obu powierzchni nie zwracają ofert Revolut, Wise ani Binance.
+
+Reguły dostępu:
+
+| Odbiorca | Katalog | Giełda |
+|---|---|---|
+| Niezalogowany | Wszystkie aktywne oferty | Wszystkie aktywne oferty |
+| Zalogowany, pusta biblioteczka | Wszystkie aktywne oferty | Wszystkie aktywne oferty |
+| Zalogowany, biblioteczka zawiera Revolut/Wise/Binance | Bez tych dostawców | Bez tych dostawców |
+
+Wykluczenie jest liczone po kanonicznym `provider_id`, a nie po nazwie wyświetlanej ani luźnym dopasowaniu tekstowym. Obejmuje wszystkie programy i warianty rynkowe danego dostawcy.
+
+Obecność dostawcy w biblioteczce powinna wykluczać go niezależnie od tego, czy konkretny wpis jest aktualnie opublikowany, wstrzymany lub oczekuje na moderację. Zmiana widoczności oferty nie powinna przypadkowo sprawiać, że system zacznie proponować użytkownikowi program, w którym już uczestniczy.
+
+### Backend — obowiązkowe filtrowanie
+
+Filtrowanie musi nastąpić w zapytaniu backendowym do PostgreSQL, przed paginacją i przed zwróceniem odpowiedzi API.
+
+Wzorzec logiczny:
+
+```sql
+-- Pseudokod: account_provider_library to docelowy zbiór
+-- dostawców obecnych w biblioteczce danego konta.
+AND (
+  $viewer_account_id IS NULL
+  OR NOT EXISTS (
+    SELECT 1
+    FROM account_provider_library mine
+    WHERE mine.account_id = $viewer_account_id
+      AND mine.provider_id = offer.provider_id
+  )
+)
+```
+
+Nie wolno pobierać wszystkich ofert i ukrywać niedozwolonych wyników w React/CSS/JavaScript. Wykluczone rekordy nie mogą znaleźć się w payloadzie odpowiedzi.
+
+Tożsamość odbiorcy pochodzi wyłącznie ze zweryfikowanego tokenu po stronie serwera. API nie przyjmuje `account_id` użytkownika jako parametru query ani z JSON. Jeżeli klient przesyła token, ale jest on nieprawidłowy lub wygasł, API zwraca błąd autoryzacji — nie przechodzi po cichu w tryb anonimowy.
+
+Odpowiedzi spersonalizowane muszą mieć prywatną politykę cache (co najmniej `Cache-Control: private, no-store`), aby wspólny cache nie ujawnił wyników jednego konta innemu.
+
+## 3. Katalog
+
+Katalog pokazuje wszystkie aktywne, opublikowane referral listings z wyjątkiem dostawców znajdujących się w biblioteczce zalogowanego odbiorcy.
+
+- Użytkownik anonimowy widzi wszystkie oferty.
+- Zalogowany z pustą biblioteczką widzi wszystkie oferty.
+- Zalogowany z niepustą biblioteczką nie widzi ofert dostawców już obecnych w jego biblioteczce.
+- Kliknięcie oferty katalogowej pozwala skorzystać z linku bez tworzenia zgłoszenia i bez transakcji wymiany.
+- Katalog ma wyszukiwanie, filtry, sortowanie i paginację po stronie serwera.
+
+Katalog nie wymaga wzajemnej propozycji. Jest wolnym kanałem korzystania z referralów.
+
+## 4. Giełda
+
+Giełda korzysta z tej samej kanonicznej oferty i stosuje ten sam podstawowy filtr biblioteczki co Katalog. Dodatkowo udostępnia mechanizm wzajemnego dopasowania.
+
+### Przykład
+
+- Adam publikuje referral Revolut.
+- Ewa nie ma Revoluta, więc oferta może znaleźć się w jej wynikach.
+- Biblioteczka Ewy zawiera OKX i Coinbase.
+- Biblioteczka Adama nie zawiera OKX ani Coinbase.
+- System może pokazać Ewie ofertę Adama jako potencjalne dopasowanie i wskazać OKX/Coinbase jako możliwe propozycje wzajemne.
+- Ewa wybiera OKX i wysyła Adamowi zgłoszenie.
+- Adam otrzymuje zgłoszenie, widzi profil/biblioteczkę Ewy i akceptuje albo odrzuca propozycję.
+
+System nie wysyła automatycznych zaproszeń w imieniu Adama i nie inicjuje nachalnego kontaktu. System rekomenduje ofertę osobie potencjalnie zainteresowanej; to ona podejmuje decyzję o kontakcie.
+
+### Warunek wzajemnego dopasowania
+
+Dla oferty Adama dotyczącej dostawcy A, propozycja wzajemna Ewy musi wskazywać referral dostawcy B, którego Adam nie ma w swojej biblioteczce.
+
+W uproszczeniu:
+
+- Ewa nie ma A;
+- Adam oferuje A;
+- Ewa posiada referral B;
+- Adam nie ma B;
+- Ewa może zaproponować B w zamian za A.
+
+Brak biblioteczki oznacza brak zbioru wykluczeń, więc użytkownik widzi wszystkie oferty. Nie oznacza to automatycznie, że istnieje wzajemne dopasowanie. Możliwość wysłania zgłoszenia wymiany musi zostać sprawdzona osobno; jeśli użytkownik nie ma żadnego referrala do zaoferowania, interfejs powinien jasno wskazać, że musi najpierw uzupełnić biblioteczkę albo że nie ma obecnie propozycji wzajemnej.
+
+### Wyszukiwarka giełdowa
+
+Wyszukiwarka ma działać w całości po stronie serwera i obsługiwać:
+
+- wyszukiwanie po nazwie dostawcy, programu i słowach kluczowych;
+- kategorie;
+- kraj/wariant rynkowy;
+- filtry dostępności i zgodności;
+- sortowanie (np. trafność dopasowania, najnowsze);
+- paginację z całkowitą liczbą wyników;
+- stabilny porządek z jednoznacznym tie-breakerem.
+
+Najpierw stosujemy wszystkie warunki kwalifikacji i wykluczenia, potem sortowanie, a dopiero na końcu paginację. Licznik wyników musi uwzględniać te same warunki co lista.
+
+Nie należy pobierać stałej pierwszej strony i filtrować jej lokalnie. Backend ma zwracać właściwą stronę spersonalizowanego zbioru.
+
+## 5. Jeden kanoniczny referral, dwie powierzchnie
+
+Obecny model ma dwa odrębne źródła:
+- `public_referrals` — publiczny Katalog;
+- `referral_offers` — oferty obecnego marketplace/Giełdy.
+
+To powoduje podwójne tworzenie wpisów i rozdzielenie cyklu życia. Docelowo użytkownik dodaje referral do jednej biblioteczki, a publikacja tego wpisu udostępnia go w odpowiednich powierzchniach. Katalog i Giełda nie mogą wymagać dwóch niezależnych rekordów tej samej oferty.
+
+Proponowany podział logiczny:
+
+1. **Provider/program catalog** — kanoniczni dostawcy, programy i warianty rynkowe.
+2. **User referral/library entry** — wpis właściciela z dostawcą/programem/wariantem, opisem i zaszyfrowanym sekretem.
+3. **Publication state** — stan moderacji i dostępności wpisu oraz jego ekspozycja w Katalogu/Giełdzie.
+4. **Account provider membership projection** — zbiór `account_id + provider_id` wyliczony z biblioteczki lub utrzymywany transakcyjnie, używany do wydajnego wykluczania.
+5. **Exchange proposal** — zgłoszenie odbiorcy do konkretnej oferty z wybraną propozycją własnego referrala.
+6. **Exchange + exchange legs** — transakcja i dwa niezależne zadania realizacji.
+
+Nazwy tabel są robocze. Ostateczne nazwy i migracje zostaną ustalone po porównaniu wszystkich zależności, uprawnień i danych istniejących tabel.
+
+## 6. Transakcja dwustronna
+
+Transakcja nie może być przypisana do jednego referrala. Musi mieć dwie strony/świadczenia:
+
+- noga A: Ewa wykonuje referral Adama (np. Revolut);
+- noga B: Adam wykonuje referral Ewy (np. OKX).
+
+Każda noga ma własny referral, wykonawcę, beneficjenta, status i potwierdzenie. Cała transakcja otrzymuje status DONE dopiero po spełnieniu obu uzgodnionych nóg i potwierdzeniu przez obie strony. Spór lub anulowanie jednej nogi musi być widoczne na poziomie całej transakcji.
+
+Właściciel oferty może zaakceptować albo odrzucić zgłoszenie. Akceptacja zamraża wybrane warunki i konkretne dwa referrale, aby późniejsza edycja biblioteczki nie zmieniła historii transakcji.
+
+## 7. Audyt obecnego stanu
+
+Audyt wykonano na gałęzi `feature/marketplace-http-api-v1`, HEAD `c2f8dbce5cd98366100b285d1a2f959be35b12c8`, oraz dedykowanej gałęzi testowej Neon `referral-exchange-e2e-20261211`. PR #1 pozostaje otwarty i nie został scalony.
+
+### Obserwacje z kodu
+
+- `PublicDirectory.jsx` używa `/v1/directory/referrals` i zarządza wpisami w `public_referrals`.
+- `public-referral-directory-api.ts` listuje `public_referrals`; endpoint listy nie rozwiązuje tożsamości zalogowanego odbiorcy i nie stosuje filtra biblioteczki.
+- `marketplace.jsx` pobiera Giełdę przez `/v1/offers`, a następnie filtruje wyszukiwanie/kategorie w pamięci przeglądarki.
+- `marketplace-http-api.ts` udostępnia publiczne `GET /v1/offers` bez opcjonalnego rozpoznania użytkownika.
+- `PostgresMarketplaceService.listActiveOffers` czyta `referral_offers` i obsługuje program, limit oraz offset, ale nie stosuje personalizacji ani filtra biblioteczki.
+- UI pobiera obecnie stałą stronę ofert i nie ma kompletnej serwerowej paginacji wyszukiwarki Giełdy.
+- Biblioteczka jako odrębny model konta nie występuje w obecnym schemacie.
+
+### Obserwacje z testowej bazy
+
+W chwili audytu gałąź E2E zawierała 8 kont, 8 rekordów `referral_offers`, 0 rekordów `public_referrals`, 4 programy/dostawców i 6 wymian. Są to wyłącznie liczniki; nie analizowano ani nie ujawniano danych osobowych kont.
+
+### Wniosek
+
+Obecna implementacja nie realizuje jeszcze docelowego modelu Katalog + Giełda. Największym problemem nie jest pojedynczy filtr, lecz rozdzielenie dwóch źródeł referralów i brak wspólnej biblioteczki. Próba dopisania dwóch niezależnych filtrów do obecnych endpointów utrwaliłaby duplikację.
+
+## 8. Bezpieczeństwo i prywatność
+
+- Personalizacja wyłącznie po stronie backendu i w SQL z parametrami.
+- Identyfikator konta tylko z uwierzytelnionej tożsamości.
+- Brak ujawniania wykluczonych rekordów w payloadzie.
+- Brak cache współdzielonego dla wyników spersonalizowanych.
+- Sekrety referralowe nadal szyfrowane w bazie; uprawnienia do ujawnienia URL/kodu zależą od kanału i zaakceptowanej transakcji.
+- Katalog może udostępniać publiczny link zgodnie z regułą wolnego dostępu; Giełda nie może ujawniać sekretu drugiej strony przed akceptacją warunków.
+- Testy obejmują obejścia filtrów, nieprawidłowy token, SQL injection, manipulację parametrami, paginację i wyścigi zmian statusów.
+
+## 9. Plan migracji — bez destrukcyjnych kroków na początku
+
+1. **Model i kontrakty** — zatwierdzić encje, statusy, zasady widoczności sekretów i relację biblioteczki z dostawcą.
+2. **Migracja addytywna** — dodać docelowy model biblioteczki/publikacji i indeksy bez usuwania starych tabel.
+3. **Backfill i uzgodnienie danych** — przygotować mapowanie `public_referrals` oraz `referral_offers` do kanonicznych wpisów, wykryć duplikaty i konflikty; niczego nie usuwać automatycznie.
+4. **Backend w trybie testowym** — dodać wspólny serwerowy query service dla Katalogu i Giełdy, z opcjonalną zweryfikowaną tożsamością, wykluczeniami, filtrami, sortowaniem i paginacją.
+5. **Silnik wzajemnego dopasowania** — dodać sprawdzanie, czy odbiorca ma referral, którego właściciel oferty nie ma.
+6. **Dwustronne propozycje i transakcje** — powiązać dwie konkretne nogi wymiany i ich potwierdzenia.
+7. **Frontend** — przełączyć Katalog i Giełdę na wspólne API; usunąć lokalne filtrowanie wyników jako źródło prawdy.
+8. **Testy E2E i porównanie** — porównać wyniki starego i nowego modelu, przeprowadzić scenariusze anonimowy/pusta biblioteczka/pełna biblioteczka, testy dwóch kont i regresje bezpieczeństwa.
+9. **Dopiero po akceptacji** — plan wycofania starych tabel/endpointów. Żadna tabela ani dane nie są usuwane w ramach pierwszej migracji.
+
+## 10. Kryteria akceptacji
+
+1. Anonimowy użytkownik widzi wszystkie aktywne opublikowane referral listings.
+2. Zalogowany użytkownik z pustą biblioteczką widzi ten sam zbiór.
+3. Zalogowany użytkownik z Revolut/Wise/Binance w biblioteczce nie otrzymuje ofert tych dostawców ani w Katalogu, ani na Giełdzie.
+4. Wykluczenie działa po `provider_id` dla wszystkich programów i wariantów rynkowych.
+5. Wykluczone oferty nie występują w odpowiedzi HTTP — nie są jedynie ukryte w interfejsie.
+6. Filtry, sortowanie, licznik i paginacja działają na tym samym spersonalizowanym zbiorze.
+7. Giełda nie pokazuje własnych ofert użytkownika jako możliwości zgłoszenia.
+8. Zgłoszenie wymiany wskazuje konkretny referral oferowany przez zgłaszającego i konkretny referral właściciela oferty.
+9. Właściciel oferty inicjuje publikację i czeka; zainteresowany odbiorca inicjuje kontakt.
+10. Katalog pozwala skorzystać z referral linku bez zgłoszenia i bez transakcji.
+11. Transakcja jest zakończona dopiero po realizacji obu nóg.
+12. Wszystkie migracje początkowe są addytywne i odwracalne; brak automatycznego usuwania starych rekordów.
+
+## 11. Kwestie do rozstrzygnięcia przed migracją
+
+- Czy każda pozycja dodana do biblioteczki automatycznie staje się publikacją w Katalogu i Giełdzie po moderacji, czy użytkownik wybiera powierzchnie osobno? Model zakłada jeden wpis kanoniczny i unika duplikatów; ekspozycja może być sterowana stanem publikacji.
+- Czy pełna publiczna biblioteczka pokazuje wyłącznie nazwy programów i opis dostępności, czy również jawne URL/kody? Model zachowuje szyfrowanie i rozdziela widoczność metadanych od ujawnienia sekretu.
+- Czy wykluczenie następuje dla całego dostawcy (provider), czy tylko dla konkretnego programu/rynku? Uzgodniona reguła w tym dokumencie przyjmuje dostawcę jako poziom wykluczenia.
