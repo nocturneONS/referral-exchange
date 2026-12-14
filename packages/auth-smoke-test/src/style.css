@@ -1212,3 +1212,78 @@ body{background:#050d1b;color:#edf5ff}
   border:0!important;border-bottom:1px solid var(--mx-accent)!important;
   background:var(--mx-surface)!important;box-shadow:none!important;
 }
+
+
+/* My Referrals — centered header and open row-based management table */
+.market-shell .my-referrals-page{max-width:1120px;margin:0 auto}
+.market-shell .my-referrals-heading{
+  display:flex;justify-content:center;align-items:center;margin:26px 0 24px;text-align:center
+}
+.market-shell .my-referrals-heading-copy{width:min(80%,850px);margin:0 auto;text-align:center}
+.market-shell .my-referrals-heading-copy .market-kicker{display:none!important}
+.market-shell .my-referrals-heading h2{margin:0;color:var(--mx-text);font:800 clamp(30px,4vw,43px) Manrope;letter-spacing:-.05em;text-align:center}
+.market-shell .my-referrals-heading h2 em{color:#55aef2;font-style:normal}
+.market-shell .my-referrals-heading-copy p{max-width:none;margin:10px auto 0;color:var(--mx-muted);font-size:13px;line-height:1.6;text-align:center}
+.market-shell .my-referral-stats{grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:16px}
+.market-shell .my-referral-stat{min-height:64px;padding:10px;border:1px solid #293f59;border-radius:11px;background:#0b1727;box-shadow:none}
+.market-shell .my-referral-stat>span{width:32px;height:32px;border-radius:9px;background:#122d49;color:#8bc9ff}
+.market-shell .my-referral-stat.stat-active>span{background:#12372f;color:#70dfb4}
+.market-shell .my-referral-stat.stat-review>span{background:#142c49;color:#8acaff}
+.market-shell .my-referral-stat.stat-paused>span{background:#3a321d;color:#e8c66d}
+.market-shell .my-referral-stat>b{font:800 19px Manrope;color:#eff6ff}
+.market-shell .my-referral-stat>small{font:9px "DM Sans";letter-spacing:0;color:#9eb2c7}
+.market-shell .my-referral-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(190px,260px) 118px;align-items:center;gap:9px;margin:0 0 12px}
+.market-shell .my-referral-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.market-shell .my-referral-tabs button{padding:7px 11px;border:1px solid #2b4562;border-radius:8px;background:#0b192a;color:#aabed2;font-size:9px}
+.market-shell .my-referral-tabs button.selected{border-color:#3e96de;background:#164a78;color:#eff8ff;box-shadow:none}
+.market-shell .my-referral-search{display:flex;align-items:center;gap:8px;width:100%;height:36px;padding:0 10px;border:1px solid #2d4865;border-radius:8px;background:#0b192a;color:#8fcaff}
+.market-shell .my-referral-search input{width:100%;min-width:0;border:0!important;padding:0;background:transparent!important;color:#e8f2ff;font-size:10px;box-shadow:none!important}
+.market-shell .my-referral-toolbar>select{height:36px;padding:0 9px;border:1px solid #2d4865;border-radius:8px;background:#0b192a;color:#e0ebf7;font-size:10px}
+.market-shell .my-referral-list{display:grid;gap:0;border:0!important;border-radius:0!important;overflow:visible;background:transparent!important;box-shadow:none!important}
+.market-shell .my-referral-card{
+  display:grid;grid-template-columns:minmax(230px,1.5fr) minmax(95px,.55fr) minmax(150px,1fr) 120px;
+  align-items:center;gap:12px;margin:0;padding:11px 9px;border:0!important;
+  border-bottom:1px solid #26394f!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important
+}
+.market-shell .my-referral-card:hover{background:#0b192a!important;transform:none;box-shadow:none!important}
+.market-shell .my-referral-card .exchange-main{display:contents}
+.market-shell .my-referral-card .exchange-main>div{grid-column:1;min-width:0}
+.market-shell .my-referral-card .exchange-role{color:#8ba8c6;font:700 8px "DM Mono";letter-spacing:.08em}
+.market-shell .my-referral-card h3{margin:4px 0 3px;color:#eff6ff;font:750 11px Manrope}
+.market-shell .my-referral-card .exchange-main p{margin:0;overflow:hidden;color:#94a9c0;font-size:9px;text-overflow:ellipsis;white-space:nowrap}
+.market-shell .my-referral-card .exchange-status{grid-column:2;justify-self:start;padding:5px 8px;border:1px solid #2e5e4d;border-radius:20px;background:#102e27;color:#7ce0b6;font-size:8px}
+.market-shell .my-referral-card .exchange-actions{grid-column:3/5;justify-content:flex-end;gap:5px;margin:0;padding:0;border:0}
+.market-shell .my-referral-card .exchange-actions button{padding:6px 8px;border:1px solid #304c69;border-radius:7px;background:#10243a;color:#d4e7fa;font-size:8px}
+.market-shell .my-referral-card .exchange-actions button:not(.outline-button):not(.danger-button){border-color:#357eb8;background:#17436a;color:#e6f4ff}
+.market-shell .my-referral-card .exchange-actions .danger-button{border-color:#71434a;background:#2c1a25;color:#ffb8bd}
+.market-shell .my-referral-card .listing-editor,.market-shell .my-referral-card .market-form{grid-column:1/-1;width:100%;max-width:none;background:#0d1b2c}
+.market-shell .my-referral-page .empty-state,.market-shell .my-referrals-page>.empty-state{border:0!important;background:transparent!important;box-shadow:none!important}
+.market-shell[data-theme="light"] .my-referral-stat{background:#fff;border-color:#d5e1ed}
+.market-shell[data-theme="light"] .my-referral-stat>b,.market-shell[data-theme="light"] .my-referral-card h3{color:#1b3855}
+.market-shell[data-theme="light"] .my-referral-stat>small,.market-shell[data-theme="light"] .my-referral-card .exchange-main p{color:#637b94}
+.market-shell[data-theme="light"] .my-referral-search,.market-shell[data-theme="light"] .my-referral-toolbar>select{background:#fff;color:#1b3855;border-color:#cfdeed}
+.market-shell[data-theme="light"] .my-referral-tabs button{background:#fff;color:#516c87;border-color:#d2dfec}
+.market-shell[data-theme="light"] .my-referral-tabs button.selected{background:#e5f2ff;color:#185b98;border-color:#8dbce7}
+.market-shell[data-theme="light"] .my-referral-card:hover{background:#f5f9fd!important}
+@media(max-width:850px){
+  .market-shell .my-referral-stats{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .market-shell .my-referral-toolbar{grid-template-columns:1fr 190px}
+  .market-shell .my-referral-tabs{grid-column:1/-1}
+  .market-shell .my-referral-card{grid-template-columns:minmax(180px,1fr) auto}
+  .market-shell .my-referral-card .exchange-status{grid-column:2}
+  .market-shell .my-referral-card .exchange-actions{grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap}
+}
+@media(max-width:560px){
+  .market-shell .my-referrals-heading-copy{width:100%}
+  .market-shell .my-referral-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+  .market-shell .my-referral-toolbar{grid-template-columns:1fr 110px}
+  .market-shell .my-referral-tabs{overflow-x:auto;flex-wrap:nowrap}
+  .market-shell .my-referral-tabs button{white-space:nowrap}
+  .market-shell .my-referral-search{grid-column:1}
+  .market-shell .my-referral-toolbar>select{grid-column:2;grid-row:2}
+  .market-shell .my-referral-card{grid-template-columns:1fr auto;gap:8px;padding:12px 4px}
+  .market-shell .my-referral-card .exchange-main>div{grid-column:1/-1}
+  .market-shell .my-referral-card .exchange-status{grid-column:1}
+  .market-shell .my-referral-card .exchange-actions{grid-column:1/-1;justify-content:flex-start}
+}
