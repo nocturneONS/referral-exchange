@@ -84,10 +84,16 @@ moderation states. Exclusion is provider-wide, so all programs and market varian
 provider are omitted. The predicate is applied before ordering and pagination, and direct
 catalog detail reads apply the same predicate to prevent URL-based bypasses.
 
-Migration `019_my_referrals_provider_memberships.sql` creates the indexed membership view.
-It is additive and does not migrate or delete existing referral rows. It was applied and verified
-on the dedicated E2E Neon branch `referral-exchange-e2e-20261211` on 2026-12-14. The new Worker
-bundle builds successfully, but the manual E2E Worker deployment is still pending.
+Migrations `019_my_referrals_provider_memberships.sql` and `020_canonical_my_referrals.sql`
+are additive and were applied on the dedicated E2E Neon branch `referral-exchange-e2e-20261211`
+on 2026-12-14. Migration 020 creates the canonical `referral_entries` model, optional
+`marketplace_listings`, legacy-source mappings, provider URL-rule registry and validation audit
+tables. It backfilled 8 legacy entries, 8 source mappings and 8 Exchange listings with 0 unresolved
+mapping issues. All 6 existing exchanges still join to their original `referral_offers.offer_id`
+through `marketplace_listings.legacy_offer_id`. Existing ciphertext was copied byte-for-byte;
+no plaintext was read. The E2E Worker is deployed and anonymous HTTP smoke tests pass. The API
+handlers still use the legacy write/read paths; canonical-entry commands and automated URL
+validation are the next backend implementation stage. Production was not changed.
 
 ## Response and error behavior
 
