@@ -695,7 +695,7 @@ function App() {
       </div>}
 
       {activeTab === "propose-provider" && <div className="market-section provider-proposal-page">
-        <div className="section-heading"><div><p className="market-kicker">ZGŁOSZENIE DO KATALOGU</p><h2>Zaproponuj innego dostawcę</h2><p>Dodaj markę, której brakuje w katalogu. Zgłoszenie trafi do administracji i nie opublikuje automatycznie Twojego referrala.</p></div><button type="button" className="outline-button" onClick={()=>setActiveTab("wizard")}>← Wróć do dodawania</button></div>
+        <div className="section-heading"><div><p className="market-kicker">ZGŁOSZENIE DO KATALOGU</p><h2>Zaproponuj innego <em>dostawcę</em></h2><p>Dodaj markę, której brakuje w katalogu. Zgłoszenie trafi do administracji i nie opublikuje automatycznie Twojego referrala.</p></div><button type="button" className="outline-button" onClick={()=>setActiveTab("providers")}>← Wróć do dostawców</button></div>
         <div className="provider-proposal-layout">
         <div className="provider-proposal-intro"><div className="security-note"><b>Ważne</b><span>Nie podawaj tutaj własnego linku ani kodu polecającego. Zgłoszenie służy wyłącznie do uzupełnienia katalogu dostawców.</span></div>
           <h3>Moje zgłoszenia</h3>{myProviderProposals.length ? myProviderProposals.map(p=><div className="provider-program-line" key={p.proposalId}><b>{p.providerName} · {p.programName}</b><small>{({pending_review:"Oczekuje na weryfikację",needs_changes:"Wymaga uzupełnienia",approved:"Zatwierdzono",rejected:"Odrzucono"})[p.status] || p.status}</small>{p.reviewNote && <p>{p.reviewNote}</p>}</div>) : <p>Nie wysłano jeszcze żadnej propozycji.</p>}
