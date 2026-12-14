@@ -355,7 +355,7 @@ function App() {
       providerName: providerProposalForm.providerName,
       providerCategory: providerProposalForm.providerCategory,
       officialWebsite: providerProposalForm.officialWebsite,
-      programName: "Program poleceń",
+      programName: `${providerProposalForm.providerName.trim()} – program poleceń`,
       countryMarkets: [{
         countryCode: "PL",
         locale: "pl-PL",
