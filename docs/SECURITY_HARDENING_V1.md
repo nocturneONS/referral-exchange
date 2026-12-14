@@ -13,7 +13,7 @@ This is an incremental security review of the Marketplace API, public referral d
 - Search and pagination filters have explicit length/range validation. UUID path and body identifiers are validated before database operations.
 - SQL user values are passed as positional parameters. Dynamic SQL fragments in exchange transitions are selected only from fixed internal constants, never from request data.
 - Offer updates and lifecycle transitions are scoped to the authenticated owner or exchange participant in SQL predicates.
-- Exchange completion confirmation now locks and updates only a row where the actor is a participant. Provider attribution finalization is restricted to the verified requester and an eligible exchange state.
+- Exchange lifecycle and referral retrieval are scoped to authenticated participants. Either the offer owner or requester may view referral material after acceptance; unrelated accounts remain denied. Provider attribution finalization remains restricted to the verified requester and an eligible exchange state.
 - Referral URLs accepted for storage must be credential-free HTTPS URLs. Browser rendering validates persisted referral destinations again and only creates external links for explicit HTTP(S) URLs, with `noopener noreferrer`.
 - React renders user-provided text as text nodes; no `dangerouslySetInnerHTML` is used for referral content.
 - API Worker responses include `nosniff`, frame denial, restrictive API-only CSP, referrer and permissions policies, and HSTS without `includeSubDomains` on the shared `workers.dev` parent domain.
