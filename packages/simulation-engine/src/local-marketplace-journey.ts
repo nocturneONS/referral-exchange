@@ -191,6 +191,51 @@ export class InMemoryMarketplaceAdapter implements LocalMarketplacePort {
     });
   }
 
+
+  async pauseOffer(input: { actorAccountId: string; idempotencyKey: string; entityId: string }): Promise<string> {
+    return this.command(input.actorAccountId, input.idempotencyKey, "pause_offer", input, () => {
+      const offer = this.offers.get(input.entityId);
+      if (!offer || offer.ownerAccountId !== input.actorAccountId || offer.status !== "active") throw new Error("Only the owner can pause an active offer");
+      offer.status = "draft";
+      this.emit(input.actorAccountId, offer.id, "referral_offer.paused");
+      return offer.id;
+    });
+  }
+
+  async closeOffer(input: { actorAccountId: string; idempotencyKey: string; entityId: string }): Promise<string> {
+    return this.command(input.actorAccountId, input.idempotencyKey, "close_offer", input, () => {
+      const offer = this.offers.get(input.entityId);
+      if (!offer || offer.ownerAccountId !== input.actorAccountId || offer.status === "closed") throw new Error("Only the owner can close an open offer");
+      offer.status = "closed";
+      this.emit(input.actorAccountId, offer.id, "referral_offer.closed");
+      return offer.id;
+    });
+  }
+
+  async cancelExchange(input: { actorAccountId: string; idempotencyKey: string; entityId: string }): Promise<string> {
+    return this.command(input.actorAccountId, input.idempotencyKey, "cancel_exchange", input, () => {
+      const exchange = this.exchanges.get(input.entityId);
+      if (!exchange || ![exchange.requesterAccountId, exchange.ownerAccountId].includes(input.actorAccountId) || !["requested", "accepted"].includes(exchange.status)) {
+        throw new Error("Only an exchange participant can cancel a pending exchange");
+      }
+      exchange.status = "cancelled";
+      this.emit(input.actorAccountId, exchange.id, "exchange.cancelled");
+      return exchange.id;
+    });
+  }
+
+  async disputeExchange(input: { actorAccountId: string; idempotencyKey: string; entityId: string }): Promise<string> {
+    return this.command(input.actorAccountId, input.idempotencyKey, "dispute_exchange", input, () => {
+      const exchange = this.exchanges.get(input.entityId);
+      if (!exchange || ![exchange.requesterAccountId, exchange.ownerAccountId].includes(input.actorAccountId) || exchange.status !== "in_progress") {
+        throw new Error("Only an exchange participant can dispute an in-progress exchange");
+      }
+      exchange.status = "disputed";
+      this.emit(input.actorAccountId, exchange.id, "exchange.disputed");
+      return exchange.id;
+    });
+  }
+
   get executedCommandCount(): number { return this.commandCount; }
 }
 
