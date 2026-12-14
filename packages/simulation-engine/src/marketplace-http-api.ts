@@ -193,7 +193,13 @@ async function optionalAuthenticatedAccount(
   if (!identity?.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
     throw new HttpError(401, "Authentication did not provide a verified account identity");
   }
-  return provisionAuthenticatedAccount(options, identity, request);
+  // Discovery reads must not create IP-risk observations; they only resolve the viewer.
+  return options.service.provisionAccount({
+    authProvider: identity.authProvider,
+    verifiedSubjectId: identity.subjectId,
+    handle: identity.handle,
+    displayName: identity.displayName,
+  });
 }
 
 /**
