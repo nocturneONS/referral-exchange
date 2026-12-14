@@ -140,6 +140,20 @@ describe("public directory input security", () => {
     expect(deps.decryptReferral).not.toHaveBeenCalled();
   });
 
+  it("applies My Referrals filtering to direct catalog detail requests", async () => {
+    const { deps, db } = setup();
+    db.query.mockResolvedValueOnce({ rows: [] });
+    const response = await handlePublicReferralDirectory(new Request(
+      `https://example.test/v1/directory/referrals/${providerId}`,
+      { headers: { authorization: "Bearer valid-token" } },
+    ), deps as Parameters<typeof handlePublicReferralDirectory>[1]);
+    expect(response?.status).toBe(404);
+    const [sql, values] = db.query.mock.calls[0]!;
+    expect(sql).toContain("account_referral_provider_memberships");
+    expect(values).toEqual([providerId, accountId]);
+    expect(deps.decryptReferral).not.toHaveBeenCalled();
+  });
+
   it("applies the My Referrals provider exclusion in SQL for anonymous and authenticated directory discovery", async () => {
     const { deps, db } = setup();
     db.query.mockResolvedValueOnce({ rows: [] });
