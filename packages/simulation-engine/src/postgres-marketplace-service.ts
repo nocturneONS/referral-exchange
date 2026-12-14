@@ -625,7 +625,7 @@ export class PostgresMarketplaceService {
         [input.programId ?? null, limit, offset, input.viewerAccountId ?? null],
       );
       return result.rows.map(row => ({
-        offerId: row.offer_id, title: row.title, description: row.description,
+        offerId: row.offer_id, referralEntryId: row.referral_entry_id, title: row.title, description: row.description,
         rewardSummary: row.reward_summary, programId: row.program_id,
         programName: row.program_name, providerKey: row.provider_key,
         ownerHandle: row.owner_handle, createdAt: new Date(row.created_at).toISOString(),
@@ -637,7 +637,7 @@ export class PostgresMarketplaceService {
   }
 
   async listMyOffers(input: { accountId: string; limit?: number; offset?: number }): Promise<Array<{
-    offerId: string; title: string; description: string; rewardSummary: string;
+    offerId: string; referralEntryId: string | null; title: string; description: string; rewardSummary: string;
     programId: string; programName: string; providerKey: string; offerStatus: string;
     createdAt: string; updatedAt: string; publishedAt: string | null; closedAt: string | null;
   }>> {
@@ -647,12 +647,12 @@ export class PostgresMarketplaceService {
     const client = await this.options.pool.connect();
     try {
       const result = await client.query<{
-        offer_id: string; title: string; description: string; reward_summary: string;
+        offer_id: string; referral_entry_id: string | null; title: string; description: string; reward_summary: string;
         program_id: string; program_name: string; provider_key: string; offer_status: string;
         created_at: Date | string; updated_at: Date | string;
         published_at: Date | string | null; closed_at: Date | string | null;
       }>(
-        `SELECT o.offer_id, o.title, o.description, o.reward_summary, p.program_id,
+        `SELECT o.offer_id, o.referral_entry_id, o.title, o.description, o.reward_summary, p.program_id,
                 p.program_name, p.provider_key, o.offer_status, o.created_at, o.updated_at,
                 o.published_at, o.closed_at
          FROM referral_offers o
