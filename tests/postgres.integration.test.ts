@@ -397,8 +397,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       encryptionKeyRef: "kms://integration/test-key",
     })).rejects.toThrow(/Idempotency key reused/);
 
-    await expect(service.updateOffer({
-      actorAccountId: requester, idempotencyKey: "unauthorized-edit-" + suffix,
+    await expect(service.updateOffer({      actorAccountId: requester, idempotencyKey: "unauthorized-edit-" + suffix,
       entityId: offerId, title: "Unauthorized edit",
     })).rejects.toThrow();
     await service.updateOffer({
@@ -798,7 +797,6 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       providerKey: "limited-provider-" + suffix, providerReference: "external-" + suffix,
       evidenceEventId: evidence.event.eventId,
     });
-
     // A second exchange exercises manual two-party completion under the restricted runtime role.
     const manualExchangeId = await service.requestExchange({
       actorAccountId: requester, idempotencyKey: "manual-request-" + suffix, entityId: offerId,
@@ -880,6 +878,8 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     const offerId = await service.createOffer({
       actorAccountId: owner, idempotencyKey: "terminal-create-" + suffix,
       programId: program, marketVariantId: variant, title: "Synthetic terminal lifecycle offer",
+      referralUrlCiphertext: Buffer.from("encrypted-terminal-lifecycle-" + suffix),
+      encryptionKeyRef: "kms://integration/terminal-lifecycle",
     });
     await service.publishOffer({
       actorAccountId: owner, idempotencyKey: "terminal-publish-" + suffix, entityId: offerId,
