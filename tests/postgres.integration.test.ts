@@ -310,6 +310,7 @@ beforeAll(async () => {
   // security_invoker views require the caller to hold SELECT on both the view and
   // the exact base-table columns used by its definition.
   await pool.query(`GRANT SELECT ON account_referral_provider_memberships TO ${marketplaceRoleName}`);
+  await pool.query(`GRANT SELECT ON marketplace_listings, marketplace_listing_wanted_providers TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (owner_account_id, provider_id, archived_at) ON referral_entries TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (offer_id, owner_account_id, referral_entry_id) ON referral_offers TO ${marketplaceRoleName}`);
   await pool.query(`GRANT SELECT (program_id, provider_id) ON referral_programs TO ${marketplaceRoleName}`);
