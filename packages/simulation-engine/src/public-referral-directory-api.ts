@@ -509,6 +509,56 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       return reply(200, { data: { listing: result.rows[0] } });
     }
     const own = path.match(/^\/v1\/directory\/me\/referrals\/([0-9a-f-]{36})$/i);
+    if (request.method === "DELETE" && own) {
+      if (!safeUuid(own[1]!)) throw new DirectoryError(400, "Invalid referral id");
+      const { accountId } = await identityFor(request, deps);
+      const result = await deps.db.query(`
+        WITH owned AS (
+          SELECT referral_id FROM public_referrals
+          WHERE referral_id=$1 AND owner_account_id=$2
+        ), canonical AS (
+          UPDATE referral_entries entry
+          SET archived_at=COALESCE(entry.archived_at,clock_timestamp()),
+              catalog_status='paused', updated_at=clock_timestamp()
+          FROM referral_entry_sources source, owned
+          WHERE source.source_type='public_referrals'
+            AND source.source_record_id=owned.referral_id
+            AND entry.referral_entry_id=source.referral_entry_id
+            AND entry.owner_account_id=$2
+          RETURNING entry.referral_entry_id
+        ), closed_listings AS (
+          UPDATE marketplace_listings listing
+          SET listing_status='closed', closed_at=COALESCE(listing.closed_at,clock_timestamp()),
+              updated_at=clock_timestamp()
+          FROM canonical
+          WHERE listing.referral_entry_id=canonical.referral_entry_id
+          RETURNING listing.legacy_offer_id, listing.referral_entry_id
+        ), closed_offers AS (
+          UPDATE referral_offers offer
+          SET offer_status='closed', closed_at=COALESCE(offer.closed_at,clock_timestamp()),
+              updated_at=clock_timestamp()
+          FROM closed_listings listing
+          WHERE offer.offer_id=listing.legacy_offer_id
+          RETURNING offer.offer_id
+        ), legacy AS (
+          UPDATE public_referrals referral
+          SET status='paused', updated_at=clock_timestamp()
+          FROM owned WHERE referral.referral_id=owned.referral_id
+          RETURNING referral.referral_id
+        ), activity AS (
+          INSERT INTO referral_entry_activity
+            (referral_entry_id, actor_account_id, action, changed_fields, safe_details)
+          SELECT referral_entry_id, $2, 'archived',
+                 ARRAY['archived_at','catalog_status','listing_status'],
+                 jsonb_build_object('source','my_referrals')
+          FROM canonical
+          RETURNING activity_id
+        )
+        SELECT owned.referral_id AS "referralId" FROM owned
+      `, [own[1], accountId]);
+      if (!result.rows[0]) throw new DirectoryError(404, "Referral not found or not owned by this account");
+      return reply(200, { data: { referral: { ...result.rows[0], archived: true } } });
+    }
     if (request.method === "PATCH" && own) {
       if (!safeUuid(own[1]!)) throw new DirectoryError(400, "Invalid referral id");
       const { accountId } = await identityFor(request, deps);
