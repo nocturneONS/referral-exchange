@@ -863,6 +863,54 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     await assertDenied("UPDATE event_outbox SET topic = 'changed' WHERE event_id = $1::uuid", [evidence.event.eventId]);
   }, 15_000);
 
+  it("persists pause and close offer lifecycle events in PostgreSQL", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const platformSource = "offer-terminal-events-" + suffix;
+    await provisionPlatformSource(platformSource, [
+      "account.created", "referral_offer.created", "referral_offer.published",
+      "referral_offer.paused", "referral_offer.closed",
+    ]);
+    const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
+    const owner = await service.provisionAccount({
+      authProvider: "offer-terminal-test", verifiedSubjectId: "owner-" + suffix,
+      handle: "terminal_owner_" + suffix, displayName: "Terminal lifecycle owner",
+    });
+    const program = await createTestProgram("terminal-provider-" + suffix, "terminal-program-" + suffix, "Terminal lifecycle program");
+    const variant = await createTestMarketVariant(program);
+    const offerId = await service.createOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-create-" + suffix,
+      programId: program, marketVariantId: variant, title: "Synthetic terminal lifecycle offer",
+    });
+    await service.publishOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-publish-" + suffix, entityId: offerId,
+    });
+
+    await service.pauseOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-pause-" + suffix, entityId: offerId,
+    });
+    const paused = await service.listMyOffers({ accountId: owner });
+    expect(paused.find(offer => offer.offerId === offerId)?.offerStatus).toBe("draft");
+    expect((await service.listActiveOffers({ limit: 50, offset: 0 })).some(offer => offer.offerId === offerId)).toBe(false);
+
+    await service.publishOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-republish-" + suffix, entityId: offerId,
+    });
+    await service.closeOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-close-" + suffix, entityId: offerId,
+    });
+    const closed = await service.listMyOffers({ accountId: owner });
+    expect(closed.find(offer => offer.offerId === offerId)?.offerStatus).toBe("closed");
+    expect((await service.listActiveOffers({ limit: 50, offset: 0 })).some(offer => offer.offerId === offerId)).toBe(false);
+
+    const events = await pool!.query(
+      "SELECT event_type FROM event_ledger WHERE subject_id=$1 ORDER BY occurred_at, event_id",
+      [owner],
+    );
+    expect(events.rows.map(row => row.event_type)).toEqual(expect.arrayContaining([
+      "referral_offer.paused", "referral_offer.closed",
+    ]));
+  }, 20_000);
+
   it("excludes every provider already present in My Referrals across legacy referral sources", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
     const platformSource = "my-referrals-filter-" + suffix;
