@@ -526,18 +526,18 @@ function App() {
         </>}
       </nav>
       <div className="market-account">
-        <div className="nav-popover-wrap nav-search-wrap">
+        <div className={"nav-popover-wrap nav-search-wrap" + (searchOpen ? " is-open" : "")}>
           <button type="button" className="nav-search-button" aria-expanded={searchOpen} aria-label="Otwórz wyszukiwarkę" onClick={() => { setSearchOpen(value => !value); setNotificationsOpen(false); setAvatarOpen(false); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span>Szukaj</span>
           </button>
-          {searchOpen && <form className="nav-search-inline" onSubmit={submitGlobalSearch}>
+          <form className="nav-search-inline" aria-hidden={!searchOpen} inert={!searchOpen} onSubmit={submitGlobalSearch}>
             <div className="nav-search-scopes" role="group" aria-label="Zakres wyszukiwania">
               <button type="button" className={searchScope === "directory" ? "selected" : ""} onClick={() => setSearchScope("directory")}>Katalog</button>
               <button type="button" className={searchScope === "exchange" ? "selected" : ""} onClick={() => setSearchScope("exchange")}>Giełda</button>
             </div>
             <input autoFocus value={globalSearchQuery} onChange={event => setGlobalSearchQuery(event.target.value)} placeholder="Szukaj dostawcy lub oferty…" maxLength="120" aria-label="Szukaj dostawcy lub oferty"/>
-            <button type="submit" className="nav-search-submit" disabled={!globalSearchQuery.trim()}>↵</button>
-          </form>}
+            <button type="submit" className="nav-search-submit" disabled={!searchOpen || !globalSearchQuery.trim()}>↵</button>
+          </form>
         </div>
         {user && <div className="nav-popover-wrap">
           <button type="button" className="nav-icon-button notification-button" aria-label="Powiadomienia" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(value => !value); setSearchOpen(false); setAvatarOpen(false); }}>
