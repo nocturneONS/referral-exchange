@@ -397,8 +397,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       encryptionKeyRef: "kms://integration/test-key",
     })).rejects.toThrow(/Idempotency key reused/);
 
-    await expect(service.updateOffer({      actorAccountId: requester, idempotencyKey: "unauthorized-edit-" + suffix,
-      entityId: offerId, title: "Unauthorized edit",
+    await expect(service.updateOffer({      actorAccountId: requester, idempotencyKey: "unauthorized-edit-" + suffix,      entityId: offerId, title: "Unauthorized edit",
     })).rejects.toThrow();
     await service.updateOffer({
       actorAccountId: owner, idempotencyKey: "edit-offer-" + suffix,
@@ -797,8 +796,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       providerKey: "limited-provider-" + suffix, providerReference: "external-" + suffix,
       evidenceEventId: evidence.event.eventId,
     });
-    // A second exchange exercises manual two-party completion under the restricted runtime role.
-    const manualExchangeId = await service.requestExchange({
+    // A second exchange exercises manual two-party completion under the restricted runtime role.    const manualExchangeId = await service.requestExchange({
       actorAccountId: requester, idempotencyKey: "manual-request-" + suffix, entityId: offerId,
     });
     await service.acceptExchange({
@@ -889,7 +887,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       actorAccountId: owner, idempotencyKey: "terminal-pause-" + suffix, entityId: offerId,
     });
     const paused = await service.listMyOffers({ accountId: owner });
-    expect(paused.find(offer => offer.offerId === offerId)?.offerStatus).toBe("draft");
+    expect(paused.find(offer => offer.offerId === offerId)?.offerStatus).toBe("paused");
     expect((await service.listActiveOffers({ limit: 50, offset: 0 })).some(offer => offer.offerId === offerId)).toBe(false);
 
     await service.publishOffer({
