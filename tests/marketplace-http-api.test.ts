@@ -74,7 +74,7 @@ function request(path: string, body: unknown = {}, headers: Record<string, strin
 }
 
 describe("marketplace HTTP command API", () => {
-  it("reveals referral data only to the authenticated requester after acceptance", async () => {
+  it("reveals referral data only to an authenticated exchange participant after acceptance", async () => {
     const { handler, service } = setup();
     service.getReferralForExchange = vi.fn().mockResolvedValue({
       referralUrlCiphertext: Buffer.from("encrypted-url"),
