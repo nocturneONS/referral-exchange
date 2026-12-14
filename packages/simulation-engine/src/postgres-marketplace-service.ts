@@ -393,7 +393,25 @@ export class PostgresMarketplaceService {
            JOIN accounts requester ON requester.account_id = $2::uuid AND requester.account_status = 'active'
            WHERE o.offer_id = $1::uuid AND o.offer_status = 'active'
              AND o.owner_account_id <> requester.account_id
-           RETURNING exchange_id`,
+              AND (
+                NOT EXISTS (
+                  SELECT 1 FROM marketplace_listings listing
+                  WHERE listing.legacy_offer_id=o.offer_id
+                    AND listing.listing_status='active'
+                    AND listing.matching_mode='wanted_providers'
+                )
+                OR EXISTS (
+                  SELECT 1
+                  FROM marketplace_listings listing
+                  JOIN marketplace_listing_wanted_providers wanted ON wanted.listing_id=listing.listing_id
+                  JOIN account_referral_provider_memberships mine
+                    ON mine.provider_id=wanted.provider_id AND mine.account_id=requester.account_id
+                  WHERE listing.legacy_offer_id=o.offer_id
+                    AND listing.listing_status='active'
+                    AND listing.matching_mode='wanted_providers'
+                )
+              )
+            RETURNING exchange_id`,
           [input.entityId, input.actorAccountId],
         );
         if (!result.rows[0]) throw new Error("Active offer and two distinct active accounts are required");
@@ -543,7 +561,7 @@ export class PostgresMarketplaceService {
   async listActiveOffers(input: { programId?: string; viewerAccountId?: string; limit?: number; offset?: number } = {}): Promise<Array<{
     offerId: string; title: string; description: string; rewardSummary: string;
     programId: string; programName: string; providerKey: string; ownerHandle: string;
-    createdAt: string; publishedAt: string;
+    createdAt: string; publishedAt: string; matchingMode: string; wantedProviderIds: string[];
   }>> {
     const limit = Math.max(1, Math.min(50, Math.trunc(input.limit ?? 20)));
     const offset = Math.max(0, Math.min(10_000, Math.trunc(input.offset ?? 0)));
@@ -555,17 +573,25 @@ export class PostgresMarketplaceService {
         offer_id: string; title: string; description: string; reward_summary: string;
         program_id: string; program_name: string; provider_key: string; owner_handle: string;
         created_at: Date | string; published_at: Date | string;
+        matching_mode: string | null; wanted_provider_ids: string[];
       }>(
         `SELECT o.offer_id, o.title, o.description, o.reward_summary, p.program_id,
                 p.program_name, p.provider_key, a.handle_normalized AS owner_handle,
-                o.created_at, o.published_at
-         FROM referral_offers o
+                o.created_at, o.published_at,
+                 COALESCE(listing.matching_mode,'open_to_proposals') AS matching_mode,
+                 COALESCE(ARRAY(
+                   SELECT wanted.provider_id::text FROM marketplace_listing_wanted_providers wanted
+                   WHERE wanted.listing_id=listing.listing_id ORDER BY wanted.provider_id
+                 ), ARRAY[]::text[]) AS wanted_provider_ids
+          FROM referral_offers o
          JOIN referral_programs p ON p.program_id = o.program_id AND p.program_status = 'active'
          JOIN referral_providers provider ON provider.provider_id = p.provider_id AND provider.status = 'active'
          JOIN program_market_variants mv ON mv.program_id = p.program_id
            AND mv.variant_id = o.market_variant_id AND mv.status = 'active'
          JOIN accounts a ON a.account_id = o.owner_account_id AND a.account_status = 'active'
-         WHERE o.offer_status = 'active' AND ($1::uuid IS NULL OR o.program_id = $1::uuid)
+          LEFT JOIN marketplace_listings listing
+            ON listing.legacy_offer_id=o.offer_id AND listing.listing_status='active'
+          WHERE o.offer_status = 'active' AND ($1::uuid IS NULL OR o.program_id = $1::uuid)
            AND ($4::uuid IS NULL OR NOT EXISTS (
              SELECT 1 FROM account_referral_provider_memberships mine
              WHERE mine.account_id = $4::uuid AND mine.provider_id = provider.provider_id
@@ -580,6 +606,8 @@ export class PostgresMarketplaceService {
         programName: row.program_name, providerKey: row.provider_key,
         ownerHandle: row.owner_handle, createdAt: new Date(row.created_at).toISOString(),
         publishedAt: new Date(row.published_at).toISOString(),
+        matchingMode: row.matching_mode || "open_to_proposals",
+        wantedProviderIds: row.wanted_provider_ids || [],
       }));
     } finally { client.release(); }
   }
