@@ -348,6 +348,12 @@ export async function marketplaceAdminDecideProviderProposal(proposalId, decisio
     method: "POST", body: { decision, note, ...(mergeProviderId ? { mergeProviderId } : {}) },
   });
 }
+export async function marketplaceAdminListLinkRules() {
+  return marketplaceRequest("/v1/admin/directory/link-rules");
+}
+export async function marketplaceAdminCreateLinkRule(body) {
+  return marketplaceRequest("/v1/admin/directory/link-rules", { method: "POST", body });
+}
 
 // Public referral directory — separate from exchange offers and their lifecycle.
 export async function directoryListReferrals({ q = "", country = "", provider = "", category = "" } = {}) {
