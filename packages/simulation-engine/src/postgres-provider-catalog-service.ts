@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { PgPool } from "./postgres-event-store.js";
 
 export interface ProviderMarketInput {
@@ -11,6 +12,7 @@ export interface ProviderMarketInput {
 
 export interface SubmitProviderProposalInput {
   accountId: string;
+  idempotencyKey: string;
   providerName: string;
   providerCategory: string;
   officialWebsite: string;
@@ -109,6 +111,12 @@ export class PostgresProviderCatalogService {
   }
 
   async submitProposal(input: SubmitProviderProposalInput): Promise<string> {
+    const idempotencyKey = input.idempotencyKey;
+    if (typeof idempotencyKey !== "string" || idempotencyKey.trim().length < 8 || idempotencyKey.length > 200) {
+      throw new Error("idempotencyKey must be 8–200 characters");
+    }
+    const { idempotencyKey: _ignoredIdempotencyKey, ...fingerprintPayload } = input;
+    const requestFingerprint = createHash("sha256").update(JSON.stringify(fingerprintPayload)).digest();
     const client = await this.pool.connect();
     let inTransaction = false;
     try {
@@ -135,6 +143,23 @@ export class PostgresProviderCatalogService {
       if (!input.evidenceUrls || input.evidenceUrls.length > 10) throw new Error("At most 10 evidence URLs are allowed");
       const evidence = input.evidenceUrls.map(url => safeWebsite(url).toString());
       await client.query("BEGIN"); inTransaction = true;
+      // Serialize quota and idempotency checks for this account. This closes the
+      // race where concurrent requests could both observe one remaining slot.
+      await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))", [input.accountId]);
+      const previous = await client.query<{ proposal_id: string; request_fingerprint: Buffer | null }>(
+        `SELECT proposal_id, request_fingerprint FROM provider_proposals
+         WHERE submitter_account_id = $1::uuid AND idempotency_key = $2
+         FOR UPDATE`,
+        [input.accountId, idempotencyKey],
+      );
+      if (previous.rows[0]) {
+        const previousFingerprint = previous.rows[0].request_fingerprint;
+        if (!previousFingerprint || !Buffer.from(previousFingerprint).equals(requestFingerprint)) {
+          throw new Error("Idempotency key was already used with different request content");
+        }
+        await client.query("COMMIT"); inTransaction = false;
+        return previous.rows[0].proposal_id;
+      }
       const count = await client.query<{ count: number }>(
         `SELECT count(*)::int AS count FROM provider_proposals
          WHERE submitter_account_id = $1::uuid AND created_at > clock_timestamp() - interval '30 days'`,
@@ -154,12 +179,14 @@ export class PostgresProviderCatalogService {
       if (duplicate.rows.length) throw new Error("This provider domain is already listed or has a proposal under review");
       const result = await client.query<{ proposal_id: string }>(
         `INSERT INTO provider_proposals (
-          submitter_account_id, proposed_provider_name, provider_category, official_website,
+          submitter_account_id, idempotency_key, request_fingerprint,
+          proposed_provider_name, provider_category, official_website,
           proposed_program_name, country_codes, company_description, referral_mechanics,
           reward_details, eligibility_and_conditions, terms_url, evidence_urls, submitter_note, status
-        ) VALUES ($1::uuid, $2, $3, $4, $5, $6::jsonb, $7, $8, $9::jsonb, $10, $11, $12::jsonb, $13, 'pending_review')
+        ) VALUES ($1::uuid, $2, $3, $4, $5, $6, $7, $8::jsonb, $9, $10, $11::jsonb, $12, $13, $14::jsonb, $15, 'pending_review')
         RETURNING proposal_id`,
-        [input.accountId, input.providerName.trim(), input.providerCategory.trim(), website.toString(),
+        [input.accountId, idempotencyKey, requestFingerprint,
+          input.providerName.trim(), input.providerCategory.trim(), website.toString(),
           input.programName.trim(), JSON.stringify(normalizedMarkets.map(m => m.countryCode)),
           input.companyDescription.trim(), input.referralMechanics.trim(), JSON.stringify(normalizedMarkets),
           input.eligibilityAndConditions.trim(), termsUrl, JSON.stringify(evidence), input.submitterNote?.trim() ?? ""],
