@@ -10,6 +10,7 @@ import {
   marketplaceAdminRiskHistory, marketplaceAdminUpdateConfig, marketplaceAdminReviewAccount,
   marketplaceListProviders, marketplaceSubmitProviderProposal, marketplaceListMyProviderProposals,
   marketplaceAdminProviderProposals, marketplaceAdminDecideProviderProposal,
+  marketplaceAdminListLinkRules, marketplaceAdminCreateLinkRule,
   directoryCreateReferral, directoryMyReferrals, directoryUpdateReferral,
   directoryCreateListing, directoryUpdateListing,
 } from "./auth.js";
@@ -45,6 +46,12 @@ function App() {
   const [selectedVariantId, setSelectedVariantId] = useState("");
   const [myProviderProposals, setMyProviderProposals] = useState([]);
   const [adminProviderProposals, setAdminProviderProposals] = useState([]);
+  const [linkRules, setLinkRules] = useState([]);
+  const [linkRuleForm, setLinkRuleForm] = useState({
+    providerId: "", programId: "", allowedHosts: "", allowedPathPrefixes: "/",
+    requiredQueryKeys: "code", requiredPathPrefixes: "", allowHostOnly: false,
+    allowCodeOnly: false, adminNotes: "",
+  });
   const [proposalReviewNote, setProposalReviewNote] = useState("");
   const [providerProposalForm, setProviderProposalForm] = useState({
     providerName: "", providerCategory: "", officialWebsite: "", programName: "",
@@ -128,6 +135,11 @@ function App() {
     const result = await marketplaceAdminProviderProposals();
     if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać kolejki dostawców.");
     setAdminProviderProposals(result.body?.data?.proposals || []);
+  }
+  async function refreshLinkRules() {
+    const result = await marketplaceAdminListLinkRules();
+    if (!result.ok) throw new Error(result.body?.error || "Nie udało się pobrać reguł linków.");
+    setLinkRules(result.body?.data?.rules || []);
   }
   async function refreshOffers() {
     const result = await callMarketplaceListOffers();
@@ -343,6 +355,25 @@ function App() {
       await refreshCatalog();
     }
   }
+  async function submitLinkRule(event) {
+    event.preventDefault();
+    const splitValues = value => value.split(/[\\n,]+/).map(item => item.trim()).filter(Boolean);
+    const result = await task(() => marketplaceAdminCreateLinkRule({
+      providerId: linkRuleForm.providerId,
+      programId: linkRuleForm.programId,
+      allowedHosts: splitValues(linkRuleForm.allowedHosts),
+      allowedPathPrefixes: splitValues(linkRuleForm.allowedPathPrefixes),
+      requiredQueryKeys: splitValues(linkRuleForm.requiredQueryKeys),
+      requiredPathPrefixes: splitValues(linkRuleForm.requiredPathPrefixes),
+      allowHostOnly: linkRuleForm.allowHostOnly,
+      allowCodeOnly: linkRuleForm.allowCodeOnly,
+      adminNotes: linkRuleForm.adminNotes,
+    }), "Reguła linków została zatwierdzona. Poprzednia wersja została zachowana w historii.");
+    if (result?.ok) {
+      await refreshLinkRules();
+      setLinkRuleForm(current => ({ ...current, allowedHosts: "", adminNotes: "" }));
+    }
+  }
     async function publishCreated() {
     const result = await task(() => marketplaceOfferAction(createdOfferId, "publish"), "Oferta została opublikowana.");
     if (result?.ok) { setCreatedOfferId(""); await refreshOffers(); setActiveTab("discover"); }
@@ -493,7 +524,11 @@ function App() {
             <div className="avatar-menu-identity"><b>{user.name || "Twoje konto"}</b><small>{user.email}</small></div>
             <button type="button" onClick={() => { setActiveTab("my-referrals"); setAvatarOpen(false); refreshMyOffers().catch(e => setError(e.message)); refreshMyDirectoryReferrals().catch(e => setError(e.message)); }}>Moje polecenia</button>
             <button type="button" onClick={() => { setActiveTab("activity"); setAvatarOpen(false); }}>Moje wymiany</button>
-            {adminAccess && <button type="button" onClick={() => { setActiveTab("admin"); setAvatarOpen(false); refreshAdminData().catch(e => setError(e.message)); }}>Centrum administratora</button>}
+            {adminAccess && <>
+              <button type="button" onClick={() => { setActiveTab("provider-admin"); setAvatarOpen(false); refreshAdminProviderProposals().catch(e => setError(e.message)); }}>Propozycje dostawców</button>
+              <button type="button" onClick={() => { setActiveTab("link-rules"); setAvatarOpen(false); refreshLinkRules().catch(e => setError(e.message)); }}>Reguły linków</button>
+              <button type="button" onClick={() => { setActiveTab("admin"); setAvatarOpen(false); refreshAdminData().catch(e => setError(e.message)); }}>Centrum administratora</button>
+            </>}
             <div className="avatar-menu-divider"/>
             <button type="button" className="avatar-logout" onClick={signOut} disabled={busy}>Wyloguj się</button>
           </div>}
@@ -753,6 +788,41 @@ function App() {
         </article>)}</div> : <div className="empty-state"><span>↗</span><h3>Nie masz jeszcze wymian</h3><p>Przejdź do odkrywania ofert i wyślij pierwszą prośbę.</p><button onClick={() => setActiveTab("discover")}>Przeglądaj oferty</button></div>}
       </div>}
 
+      {activeTab === "link-rules" && adminAccess && <div className="market-section link-rules-page">
+        <div className="section-heading">
+          <div><p className="market-kicker">ADMINISTRACJA · WALIDACJA LINKÓW</p><h2>Reguły linków polecających</h2><p>Tylko domeny i ścieżki zatwierdzone tutaj mogą automatycznie publikować polecenia w Katalogu. Reguła jest wersjonowana; nowa wersja zastępuje aktywną, ale zachowuje historię.</p></div>
+          <div className="exchange-actions">
+            <button type="button" className="outline-button" onClick={() => { setActiveTab("provider-admin"); refreshAdminProviderProposals().catch(e=>setError(e.message)); }}>Propozycje dostawców</button>
+            <button type="button" className="outline-button" disabled={busy} onClick={() => task(refreshLinkRules,"Reguły linków odświeżone.")}>↻ Odśwież</button>
+          </div>
+        </div>
+        <form className="market-form link-rule-form" onSubmit={submitLinkRule}>
+          <div className="form-divider"><span>NOWA REGUŁA · WERSJA AKTYWNA</span><small>Wymaga uprawnień administratora</small></div>
+          <label>Dostawca<select required value={linkRuleForm.providerId} onChange={event => {
+            const provider = providerCatalog.find(item => item.providerId === event.target.value);
+            setLinkRuleForm(current => ({...current,providerId:event.target.value,programId:provider?.programs?.[0]?.programId || ""}));
+          }}><option value="">Wybierz dostawcę</option>{providerCatalog.map(provider=><option key={provider.providerId} value={provider.providerId}>{provider.providerName}</option>)}</select></label>
+          <label>Program<select required value={linkRuleForm.programId} onChange={event=>setLinkRuleForm({...linkRuleForm,programId:event.target.value})}><option value="">Wybierz program</option>{(providerCatalog.find(item=>item.providerId===linkRuleForm.providerId)?.programs || []).map(program=><option key={program.programId} value={program.programId}>{program.programName}</option>)}</select></label>
+          <label>Dozwolone domeny<textarea required rows="2" maxLength="4000" value={linkRuleForm.allowedHosts} onChange={event=>setLinkRuleForm({...linkRuleForm,allowedHosts:event.target.value})} placeholder={"ref.example.com\nwww.example.com"}/><small>Dokładne hosty, bez wildcardów i bez https://. Jedna domena w wierszu.</small></label>
+          <label>Dozwolone ścieżki<textarea required rows="2" maxLength="4000" value={linkRuleForm.allowedPathPrefixes} onChange={event=>setLinkRuleForm({...linkRuleForm,allowedPathPrefixes:event.target.value})} placeholder={"/invite"}/><small>Granice segmentów ścieżki są sprawdzane dokładnie.</small></label>
+          <label>Wymagane parametry URL<textarea rows="2" maxLength="4000" value={linkRuleForm.requiredQueryKeys} onChange={event=>setLinkRuleForm({...linkRuleForm,requiredQueryKeys:event.target.value})} placeholder={"ref\ncode"}/></label>
+          <label>Wymagane ścieżki referral<textarea rows="2" maxLength="4000" value={linkRuleForm.requiredPathPrefixes} onChange={event=>setLinkRuleForm({...linkRuleForm,requiredPathPrefixes:event.target.value})} placeholder={"/referral\n/invite"}/></label>
+          <div className="link-rule-toggles">
+            <label><input type="checkbox" checked={linkRuleForm.allowHostOnly} onChange={event=>setLinkRuleForm({...linkRuleForm,allowHostOnly:event.target.checked})}/> Dopuszczaj samą domenę jako sygnał referral</label>
+            <label><input type="checkbox" checked={linkRuleForm.allowCodeOnly} onChange={event=>setLinkRuleForm({...linkRuleForm,allowCodeOnly:event.target.checked})}/> Dopuszczaj polecenia zawierające wyłącznie kod</label>
+          </div>
+          <label>Notatka administratora<textarea rows="2" maxLength="2000" value={linkRuleForm.adminNotes} onChange={event=>setLinkRuleForm({...linkRuleForm,adminNotes:event.target.value})} placeholder="Źródło potwierdzenia reguły, warunki programu…"/></label>
+          <div className="exchange-actions"><button className="form-submit" disabled={busy || !linkRuleForm.providerId || !linkRuleForm.programId || !linkRuleForm.allowedHosts.trim() || !linkRuleForm.allowedPathPrefixes.trim()}>{busy ? "Zapisuję…" : "Zatwierdź nową wersję reguły →"}</button></div>
+        </form>
+        <div className="link-rule-list">
+          <div className="abuse-panel-heading"><div><p className="market-kicker">REJESTR REGUŁ</p><h3>Wersje i zatwierdzenia</h3></div><span>{linkRules.length} wpisów</span></div>
+          {linkRules.length ? linkRules.map(rule=><article className="exchange-card link-rule-card" key={rule.ruleId}>
+            <div className="exchange-main"><div><span className="exchange-role">{rule.providerName} · {rule.programName}</span><h3>Wersja {rule.ruleVersion}</h3><p>{(rule.allowedHosts || []).join(", ")} · {(rule.allowedPathPrefixes || []).join(", ")}</p></div><span className={"exchange-status " + (rule.status === "active" ? "status-active" : "status-closed")}>{rule.status === "active" ? "Aktywna" : "Archiwalna"}</span></div>
+            <p><b>Wymagane parametry:</b> {(rule.requiredQueryKeys || []).join(", ") || "brak"} · <b>Wymagane ścieżki:</b> {(rule.requiredPathPrefixes || []).join(", ") || "brak"}</p>
+            <small className="form-note">Zatwierdzono: {rule.approvedAt ? new Date(rule.approvedAt).toLocaleString("pl-PL") : "—"}{rule.adminNotes ? " · " + rule.adminNotes : ""}</small>
+          </article>) : <div className="empty-state"><h3>Brak zatwierdzonych reguł</h3><p>Dodaj pierwszą regułę, aby linki danego programu mogły przejść automatyczną weryfikację.</p></div>}
+        </div>
+      </div>}
       {activeTab === "provider-admin" && adminAccess && <div className="market-section">
         <div className="section-heading"><div><p className="market-kicker">ADMINISTRACJA · KATALOG</p><h2>Propozycje nowych dostawców</h2><p>Żaden dostawca nie trafia do publicznego katalogu bez ręcznej decyzji administratora.</p></div><button className="outline-button" disabled={busy} onClick={()=>task(refreshAdminProviderProposals,"Kolejka odświeżona.")}>↻ Odśwież</button></div>
         <label>Notatka do decyzji<textarea rows="2" maxLength="2000" value={proposalReviewNote} onChange={e=>setProposalReviewNote(e.target.value)} placeholder="Uzasadnienie, warunki do poprawy lub powód odrzucenia…"/></label>
