@@ -59,7 +59,9 @@ export async function verifySessionToken() {
 }
 
 
-const MARKETPLACE_API_URL = "https://referral-exchange-api-test.psz3ola4.workers.dev";
+// Keep the browser smoke panel pointed at the isolated sandbox by default.
+// A build-time override supports local and future environment-specific testing.
+const MARKETPLACE_API_URL = (import.meta.env.VITE_MARKETPLACE_API_URL || "https://referral-exchange-sandbox-api.psz3ola4.workers.dev").replace(/\/+$/, "");
 
 export async function callMarketplaceMeExchanges() {
   let token;
