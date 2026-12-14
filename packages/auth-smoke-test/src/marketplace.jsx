@@ -357,7 +357,7 @@ function App() {
   }
   async function submitLinkRule(event) {
     event.preventDefault();
-    const splitValues = value => value.split(/[\\n,]+/).map(item => item.trim()).filter(Boolean);
+    const splitValues = value => value.split(/[,\r\n]+/).map(item => item.trim()).filter(Boolean);
     const result = await task(() => marketplaceAdminCreateLinkRule({
       providerId: linkRuleForm.providerId,
       programId: linkRuleForm.programId,
