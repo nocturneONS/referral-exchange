@@ -45,7 +45,7 @@ This is an incremental security review of the Marketplace API, public referral d
 
 ## Remaining work before public launch
 
-1. Apply the repository migrations to the new synthetic-only Neon sandbox, create its least-privilege runtime LOGIN role and platform source, and provision a dedicated Hyperdrive config. Confirm rate-limit namespace IDs are unused before any Worker deployment. The deploy workflow remains gated; no deployment has been performed.
+1. Complete connectivity and identity provisioning: migrations 001–023, least-privilege runtime roles and the platform source are now provisioned on the isolated sandbox. Hyperdrive and usable synthetic Neon Auth identities remain outstanding. Four rate-limit namespace IDs were checked against all 21 account Workers and are not currently bound. The deploy workflow is manual-only, main-only, gated, and targets a new Worker name to avoid the existing legacy Worker.
 2. Complete a route-by-route authorization/IDOR audit. PostgreSQL integration tests now cover owner/requester/outsider referral visibility and explicit administrator membership; extend coverage to remaining routes and provider/admin mutations.
 3. Review authentication provider throttling, OTP/password policy, session revocation and account-enumeration behavior. The API currently uses Bearer tokens; revisit CSRF controls if cookie-authenticated mutations are introduced.
 4. Validate the frontend CSP in a real browser across login, OAuth redirects, forms, and external provider assets; add header-level anti-framing protection if the beta is moved behind a header-capable CDN.
@@ -55,7 +55,7 @@ This is an incremental security review of the Marketplace API, public referral d
 
 ## Environment boundary
 
-These code changes and regression tests do not alter `main` and do not merge any pull request. A new isolated Neon project (`referral-exchange-sandbox`, project `shy-cherry-29850471`, branch `br-plain-shadow-bdfej6cz`) was created in the existing free Neon organization, and Managed Better Auth was enabled there. No Marketplace migrations, application accounts, bot users, or seed records have been written to it yet. The legacy production-derived test project remains untouched. No Cloudflare deployment, production database write, custom-domain change or production promotion is authorized by this work.
+These code changes and regression tests do not alter `main` and do not merge any pull request. A new isolated Neon project (`referral-exchange-sandbox`, project `shy-cherry-29850471`, branch `br-plain-shadow-bdfej6cz`) was created, and Managed Better Auth was enabled there. Migrations 001–023, the NOLOGIN runtime group, dedicated LOGIN role and platform source are provisioned; the LOGIN role's least-privilege boundary was verified. No synthetic Neon Auth users, application test accounts or Marketplace seed records have been created yet. Hyperdrive is not configured. The legacy production-derived test project remains untouched by this work. No new Cloudflare Worker deployment, production database write, custom-domain change or production promotion has been performed.
 
 
 ## Existing legacy test Worker boundary
