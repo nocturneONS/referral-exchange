@@ -130,6 +130,84 @@ describe("public referral directory input security", () => {
     expect(insertCall[1]).toContain("66666666-6666-4666-8666-666666666666");
   });
 
+  it("allows only administrators to inspect provider link rules", async () => {
+    const { deps, db, marketplace } = setup();
+    const response = await handlePublicReferralDirectory(new Request(
+      "https://marketplace.test/v1/admin/directory/link-rules",
+      { headers: { authorization: "Bearer valid-test-token" } },
+    ), deps);
+    expect(response?.status).toBe(403);
+    expect(marketplace.isMarketplaceAdmin).toHaveBeenCalledWith(accountId);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
+  it("creates a versioned active link rule with exact host and path allowlists", async () => {
+    const query = vi.fn().mockResolvedValueOnce({ rows: [{
+      ruleId: "88888888-8888-4888-8888-888888888888",
+      providerId, programId, ruleVersion: 1, status: "active",
+      allowedHosts: ["refer.example.com"], allowedPathPrefixes: ["/invite"],
+      requiredQueryKeys: ["code"], requiredPathPrefixes: [],
+      allowHostOnly: false, allowCodeOnly: false,
+    }] });
+    const { deps, marketplace } = setup(query);
+    marketplace.isMarketplaceAdmin.mockResolvedValue(true);
+    const response = await handlePublicReferralDirectory(new Request(
+      "https://marketplace.test/v1/admin/directory/link-rules",
+      {
+        method: "POST",
+        headers: {
+          authorization: "Bearer valid-test-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          providerId, programId,
+          allowedHosts: ["refer.example.com"],
+          allowedPathPrefixes: ["/invite"],
+          requiredQueryKeys: ["code"],
+          requiredPathPrefixes: [],
+          allowHostOnly: false,
+          allowCodeOnly: false,
+          adminNotes: "Zatwierdzony link programu",
+        }),
+      },
+    ), deps);
+    expect(response?.status).toBe(201);
+    const payload = await response!.json() as { data: { rule: { status: string; ruleVersion: number } } };
+    expect(payload.data.rule).toMatchObject({ status: "active", ruleVersion: 1 });
+    expect(query).toHaveBeenCalledOnce();
+    const [sql, values] = query.mock.calls[0]!;
+    expect(sql).toContain("UPDATE provider_referral_link_rules");
+    expect(sql).toContain("approved_by");
+    expect(sql).toContain("FOR UPDATE");
+    expect(values).toEqual([
+      programId, providerId, ["refer.example.com"], ["/invite"], ["code"], [],
+      false, false, "Zatwierdzony link programu", accountId,
+    ]);
+  });
+
+  it("rejects wildcard hosts and path traversal in administrator rules", async () => {
+    const { deps, db, marketplace } = setup();
+    marketplace.isMarketplaceAdmin.mockResolvedValue(true);
+    const response = await handlePublicReferralDirectory(new Request(
+      "https://marketplace.test/v1/admin/directory/link-rules",
+      {
+        method: "POST",
+        headers: {
+          authorization: "Bearer valid-test-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          providerId, programId,
+          allowedHosts: ["*.example.com"],
+          allowedPathPrefixes: ["/invite/../admin"],
+          requiredQueryKeys: ["code"],
+        }),
+      },
+    ), deps);
+    expect(response?.status).toBe(400);
+    expect(db.query).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid UUIDs in owner and moderation routes before querying the database", async () => {
     const { deps, db } = setup();
     const request = new Request("https://marketplace.test/v1/directory/me/referrals/00000000-0000-0000-0000-000000000000", {
