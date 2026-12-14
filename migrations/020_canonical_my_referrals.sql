@@ -110,7 +110,7 @@ CREATE TABLE IF NOT EXISTS public.provider_referral_link_rules (
   FOREIGN KEY (program_id, provider_id)
     REFERENCES public.referral_programs(program_id, provider_id) ON DELETE RESTRICT,
   UNIQUE (program_id, rule_version),
-  CHECK ((status = 'active') = (approved_at IS NOT NULL AND approved_by IS NOT NULL))
+  CHECK (status <> 'active' OR (approved_at IS NOT NULL AND approved_by IS NOT NULL))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS provider_referral_link_rules_one_active_program_idx
   ON public.provider_referral_link_rules (program_id) WHERE status = 'active';
