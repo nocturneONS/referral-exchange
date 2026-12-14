@@ -118,10 +118,12 @@ h1,h2,h3,h4,.market-brand b,.brand strong,.section-heading h2,
 .market-shell .directory-live{border-color:#245B46;background:var(--re-success-bg);color:#79DDB1}
 .market-shell .empty-state,.market-shell .directory-empty{border-color:var(--re-border-strong);background:var(--re-bg-elevated)}
 .market-shell .empty-state h3,.market-shell .directory-empty b{color:var(--re-text)}
-.market-shell .market-shell .market-footer .footer-brand{color:#9DB8FF}
+.market-shell .market-footer .footer-brand{color:#9DB8FF}
 
-/* Light theme — same brand blue, semantic surfaces and text tuned for contrast. */
-.market-shell[data-theme="light"]{
+/* Light theme — theme state is stored on <html>, then inherited by the app shell. */
+:root[data-theme="light"]{color-scheme:light}
+/* Same brand blue, semantic surfaces and text tuned for contrast. */
+:root[data-theme="light"] .market-shell{
   color-scheme:light;
   --re-bg:#F4F6F9;
   --re-bg-elevated:#FFFFFF;
@@ -142,36 +144,36 @@ h1,h2,h3,h4,.market-brand b,.brand strong,.section-heading h2,
   --mx-green-dark:#E8EFFF;
   background:var(--re-bg);
 }
-.market-shell[data-theme="light"] .market-header{border-color:var(--re-border)}
-.market-shell[data-theme="light"] .market-nav button{color:var(--re-text-muted)}
-.market-shell[data-theme="light"] .market-nav button.nav-active{background:var(--re-brand);color:#fff}
-.market-shell[data-theme="light"] .market-hero,.market-shell[data-theme="light"] .marketplace-hero{background:linear-gradient(120deg,#EAF0FF,#F7F9FD)!important;border-color:#D4DFF2}
-.market-shell[data-theme="light"] .market-hero h1,.market-shell[data-theme="light"] .marketplace-hero h1{color:#172338}
-.market-shell[data-theme="light"] .market-lead{color:#52647B}
-.market-shell[data-theme="light"] .offer-card,.market-shell[data-theme="light"] .exchange-card,
-.market-shell[data-theme="light"] .directory-card,.market-shell[data-theme="light"] .market-form,
-.market-shell[data-theme="light"] .directory-form,.market-shell[data-theme="light"] .directory-info,
-.market-shell[data-theme="light"] .abuse-panel,.market-shell[data-theme="light"] .my-referral-stat{
+:root[data-theme="light"] .market-shell .market-header{border-color:var(--re-border)}
+:root[data-theme="light"] .market-shell .market-nav button{color:var(--re-text-muted)}
+:root[data-theme="light"] .market-shell .market-nav button.nav-active{background:var(--re-brand);color:#fff}
+:root[data-theme="light"] .market-shell .market-hero,:root[data-theme="light"] .market-shell .marketplace-hero{background:linear-gradient(120deg,#EAF0FF,#F7F9FD)!important;border-color:#D4DFF2}
+:root[data-theme="light"] .market-shell .market-hero h1,:root[data-theme="light"] .market-shell .marketplace-hero h1{color:#172338}
+:root[data-theme="light"] .market-shell .market-lead{color:#52647B}
+:root[data-theme="light"] .market-shell .offer-card,:root[data-theme="light"] .market-shell .exchange-card,
+:root[data-theme="light"] .market-shell .directory-card,:root[data-theme="light"] .market-shell .market-form,
+:root[data-theme="light"] .market-shell .directory-form,:root[data-theme="light"] .market-shell .directory-info,
+:root[data-theme="light"] .market-shell .abuse-panel,:root[data-theme="light"] .market-shell .my-referral-stat{
   background:#fff;border-color:var(--re-border);box-shadow:none
 }
-.market-shell[data-theme="light"] input,.market-shell[data-theme="light"] textarea,.market-shell[data-theme="light"] select{
+:root[data-theme="light"] .market-shell input,:root[data-theme="light"] .market-shell textarea,:root[data-theme="light"] .market-shell select{
   background:#fff;color:#172338;border-color:var(--re-border-strong)
 }
-.market-shell[data-theme="light"] .reward-box,.market-shell[data-theme="light"] .marketplace-trust,
-.market-shell[data-theme="light"] .directory-code{background:#F1F5FC;border-color:#D9E3F2}
-.market-shell[data-theme="light"] .reward-box b,.market-shell[data-theme="light"] .directory-card h3{color:#172338}
-.market-shell[data-theme="light"] .reward-box small{color:#315BAF}
-.market-shell[data-theme="light"] .market-footer{border-color:var(--re-border);color:var(--re-text-subtle)}
-.market-shell[data-theme="light"] .directory-heading h2,.market-shell[data-theme="light"] .section-heading h2,
-.market-shell[data-theme="light"] .my-referrals-heading h2{color:#172338}
-.market-shell[data-theme="light"] .directory-heading p:not(.matrix-kicker),
-.market-shell[data-theme="light"] .directory-card>p,.market-shell[data-theme="light"] .directory-card>small{color:#52647B}
-.market-shell[data-theme="light"] .marketplace-categories button,.market-shell[data-theme="light"] .my-referral-tabs button,
-.market-shell[data-theme="light"] .directory-tabs button{background:#fff;color:#52647B;border-color:#D9E1EC}
-.market-shell[data-theme="light"] .marketplace-categories button.category-active,
-.market-shell[data-theme="light"] .my-referral-tabs button.selected,
-.market-shell[data-theme="light"] .directory-tabs button.selected{background:#E8EFFF;color:#1747B7;border-color:#9BB5F2}
-.market-shell[data-theme="light"] .directory-live{background:#EAF7F0;color:#16734D;border-color:#B8E1CC}
+:root[data-theme="light"] .market-shell .reward-box,:root[data-theme="light"] .market-shell .marketplace-trust,
+:root[data-theme="light"] .market-shell .directory-code{background:#F1F5FC;border-color:#D9E3F2}
+:root[data-theme="light"] .market-shell .reward-box b,:root[data-theme="light"] .market-shell .directory-card h3{color:#172338}
+:root[data-theme="light"] .market-shell .reward-box small{color:#315BAF}
+:root[data-theme="light"] .market-shell .market-footer{border-color:var(--re-border);color:var(--re-text-subtle)}
+:root[data-theme="light"] .market-shell .directory-heading h2,:root[data-theme="light"] .market-shell .section-heading h2,
+:root[data-theme="light"] .market-shell .my-referrals-heading h2{color:#172338}
+:root[data-theme="light"] .market-shell .directory-heading p:not(.matrix-kicker),
+:root[data-theme="light"] .market-shell .directory-card>p,:root[data-theme="light"] .market-shell .directory-card>small{color:#52647B}
+:root[data-theme="light"] .market-shell .marketplace-categories button,:root[data-theme="light"] .market-shell .my-referral-tabs button,
+:root[data-theme="light"] .market-shell .directory-tabs button{background:#fff;color:#52647B;border-color:#D9E1EC}
+:root[data-theme="light"] .market-shell .marketplace-categories button.category-active,
+:root[data-theme="light"] .market-shell .my-referral-tabs button.selected,
+:root[data-theme="light"] .market-shell .directory-tabs button.selected{background:#E8EFFF;color:#1747B7;border-color:#9BB5F2}
+:root[data-theme="light"] .market-shell .directory-live{background:#EAF7F0;color:#16734D;border-color:#B8E1CC}
 @media(max-width:620px){
   .market-shell .market-header{background:var(--re-bg);border-bottom-color:var(--re-border)}
   .market-shell .market-nav{scrollbar-width:thin}
