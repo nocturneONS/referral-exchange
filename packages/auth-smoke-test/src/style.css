@@ -543,3 +543,18 @@ html[data-theme="light"],html[data-theme="light"] body{background:#f4f7f5!import
   .market-shell .market-account>button.secondary,.market-shell .market-account>.account-primary{min-height:38px;padding-inline:11px;border-radius:12px;font-size:12px}
   .market-shell .market-account .account-identity{display:none}
 }
+
+
+/* Navbar edge alignment: remove shell inset, top gap and outer frame */
+html,body,#root{margin:0!important;padding:0!important;min-height:100%;width:100%}
+body{background:#080d19!important}
+.market-shell{
+  width:100%!important;max-width:none!important;margin:0!important;
+  padding:0 0 34px!important;border:0!important;outline:0!important;
+  border-radius:0!important;box-shadow:none!important;
+}
+.market-shell .market-header{
+  width:100%!important;max-width:none!important;margin:0!important;
+  border:0!important;border-bottom:1px solid rgba(151,174,214,.2)!important;
+  border-radius:0!important;outline:0!important;box-shadow:none!important;
+}
