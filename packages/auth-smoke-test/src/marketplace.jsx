@@ -737,7 +737,7 @@ function App() {
           <div className="exchange-actions">
             {item.status === "published" && <button className="outline-button" disabled={busy} onClick={() => updateDirectoryReferral(item.id,"paused")}>Wstrzymaj w Katalogu</button>}
             {["paused","rejected"].includes(item.status) && <button disabled={busy} onClick={() => updateDirectoryReferral(item.id,"pending_review")}>Wyślij ponownie</button>}
-            {item.referralEntryId && item.validationStatus === "verified" && item.catalogStatus === "published" && <>
+            {item.referralEntryId && ["verified","legacy_moderated"].includes(item.validationStatus) && item.catalogStatus === "published" && <>
               <button type="button" disabled={busy} onClick={() => setListingEditor({
                 referralEntryId: item.referralEntryId,
                 matchingMode: item.matchingMode || "open_to_proposals",
