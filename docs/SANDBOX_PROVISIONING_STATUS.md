@@ -30,7 +30,7 @@ The existing Cloudflare Worker `referral-exchange-api-test` had `workers.dev` en
 - With explicit user approval on 2026-12-14, disabled the Worker's `workers.dev` subdomain using the Cloudflare setting `enabled=false` and `previews_enabled=false`.
 - Read-after-write verification confirmed both settings are false.
 - The Worker script, Hyperdrive binding, and legacy Neon branch were not deleted or modified.
-- Any separately configured custom domain or route was not changed and requires an independent audit.
+- A read-only Cloudflare audit found no custom Worker domains attached to this script and no zones in the connected account, so there are no zone-level Worker routes to detach in this account.
 
 ## Not yet completed
 
