@@ -790,3 +790,21 @@ body{background:#080d19!important}
   .market-shell .listing-editor{padding:12px}
   .market-shell .listing-provider-grid{grid-template-columns:1fr 1fr}
 }
+
+/* Administrator controls for provider-approved referral link rules */
+
+.market-shell .link-rule-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-bottom:28px}
+.market-shell .link-rule-form .form-divider,
+.market-shell .link-rule-form .link-rule-toggles,
+.market-shell .link-rule-form>label:nth-of-type(3),
+.market-shell .link-rule-form>label:nth-of-type(4),
+.market-shell .link-rule-form>label:nth-of-type(7),
+.market-shell .link-rule-form>.exchange-actions{grid-column:1/-1}
+.market-shell .link-rule-form label small{display:block;margin-top:5px;color:var(--mx-muted);font-size:10px;line-height:1.5}
+.market-shell .link-rule-toggles{display:grid;gap:10px;padding:12px;border:1px solid var(--mx-line);border-radius:10px}
+.market-shell .link-rule-toggles label{display:flex;align-items:center;gap:9px;color:var(--mx-text);font-size:12px}
+.market-shell .link-rule-toggles input{width:auto;margin:0;accent-color:#79d5a5}
+.market-shell .link-rule-list{display:grid;gap:12px}
+.market-shell .link-rule-card p{overflow-wrap:anywhere}
+.market-shell[data-theme="light"] .link-rule-toggles{background:#fff;border-color:#d6e0ec}
+@media(max-width:700px){.market-shell .link-rule-form{grid-template-columns:1fr}.market-shell .link-rule-form>*{grid-column:1!important}}
