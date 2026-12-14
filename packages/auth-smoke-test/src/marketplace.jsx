@@ -195,25 +195,46 @@ function App() {
     activeOffers: offers.filter(offer => offer.providerKey === provider.providerKey).length,
   })), [providerCatalog, offers]);
 
-  const myReferralItems = useMemo(() => [
-    ...myDirectoryReferrals.map(item => ({
-      source: "catalog", id: item.referralId, provider: item.providerName, market: item.countryCode,
-      title: item.title, description: item.description || "", status: item.status,
-      viewsCount: item.viewsCount || 0, moderationNote: item.moderationNote || "",
-      referralEntryId: item.referralEntryId || null,
-      validationStatus: item.validationStatus || null, catalogStatus: item.catalogStatus || null,
-      listingStatus: item.listingStatus || "not_listed",
-      matchingMode: item.matchingMode || "open_to_proposals",
-      wantedProviderIds: item.wantedProviderIds || [],
-      createdAt: item.createdAt, updatedAt: item.updatedAt,
-    })),
-    ...myOffers.map(item => ({
-      source: "exchange", id: item.offerId, provider: item.providerKey, market: item.programName,
-      title: item.title, description: item.description || "", rewardSummary: item.rewardSummary || "",
-      status: item.offerStatus, createdAt: item.createdAt, updatedAt: item.updatedAt, raw: item,
-    })),
-  ].sort((a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0)),
-  [myDirectoryReferrals, myOffers]);
+  const myReferralItems = useMemo(() => {
+    const byCanonicalEntry = new Map();
+    for (const item of myDirectoryReferrals) {
+      const normalized = {
+        source: "catalog", id: item.referralId, provider: item.providerName, market: item.countryCode,
+        title: item.title, description: item.description || "", status: item.status,
+        viewsCount: item.viewsCount || 0, moderationNote: item.moderationNote || "",
+        referralEntryId: item.referralEntryId || null,
+        validationStatus: item.validationStatus || null, catalogStatus: item.catalogStatus || null,
+        listingStatus: item.listingStatus || "not_listed",
+        matchingMode: item.matchingMode || "open_to_proposals",
+        wantedProviderIds: item.wantedProviderIds || [],
+        createdAt: item.createdAt, updatedAt: item.updatedAt,
+      };
+      const key = normalized.referralEntryId ? "entry:" + normalized.referralEntryId : "catalog:" + item.referralId;
+      byCanonicalEntry.set(key, normalized);
+    }
+    for (const item of myOffers) {
+      const key = item.referralEntryId ? "entry:" + item.referralEntryId : "offer:" + item.offerId;
+      const existing = byCanonicalEntry.get(key);
+      if (existing) {
+        existing.exchangeOfferId = item.offerId;
+        existing.exchangeStatus = item.offerStatus;
+        existing.rewardSummary = existing.rewardSummary || item.rewardSummary || "";
+        existing.updatedAt = [existing.updatedAt, item.updatedAt].filter(Boolean).sort().at(-1) || existing.updatedAt;
+      } else {
+        byCanonicalEntry.set(key, {
+          source: "exchange", id: item.offerId, exchangeOfferId: item.offerId,
+          referralEntryId: item.referralEntryId || null,
+          provider: item.providerKey, market: item.programName,
+          title: item.title, description: item.description || "", rewardSummary: item.rewardSummary || "",
+          status: item.offerStatus, exchangeStatus: item.offerStatus,
+          createdAt: item.createdAt, updatedAt: item.updatedAt, raw: item,
+        });
+      }
+    }
+    return [...byCanonicalEntry.values()].sort(
+      (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0),
+    );
+  }, [myDirectoryReferrals, myOffers]);
 
   const notificationItems = useMemo(() => exchanges.filter(item =>
     (item.role === "owner" && item.exchangeStatus === "requested") ||
