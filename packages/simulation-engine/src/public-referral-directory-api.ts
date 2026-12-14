@@ -125,24 +125,24 @@ function stringArray(
   const maxLength = options.maxLength ?? 256;
   if (!Array.isArray(value) || value.length < min || value.length > max ||
       value.some(item => typeof item !== "string" || item.length > maxLength ||
-        !item.trim() || /[\\u0000-\\u001f\\u007f]/.test(item) || !options.validate(item))) {
-    throw new DirectoryError(400, `${key} contains invalid values`);
+        !item.trim() || /[\u0000-\u001f\u007f]/.test(item) || !options.validate(item))) {
+    throw new DirectoryError(400, key + " contains invalid values");
   }
   const normalized = (value as string[]).map(item => item.trim());
   if (new Set(normalized.map(item => item.toLowerCase())).size !== normalized.length) {
-    throw new DirectoryError(400, `${key} must not contain duplicates`);
+    throw new DirectoryError(400, key + " must not contain duplicates");
   }
   return normalized;
 }
 function exactHostname(value: string): boolean {
-  const host = value.trim().toLowerCase().replace(/\\.$/, "");
+  const host = value.trim().toLowerCase().replace(/\.$/, "");
   if (host.length > 253 || host.includes("*") || host.includes(":") ||
-      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(host)) return false;
+      !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) return false;
   return true;
 }
 function safePathPrefix(value: string): boolean {
   if (!value.startsWith("/") || value.length > 256 || value.includes("//") ||
-      /[?#%\\\\]/.test(value)) return false;
+      /[?#%]/.test(value) || value.includes("\\")) return false;
   return !value.split("/").some(segment => segment === "." || segment === "..");
 }
 
