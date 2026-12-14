@@ -67,6 +67,9 @@ function App() {
   const [listingEditor, setListingEditor] = useState(null);
   const [activeTab, setActiveTab] = useState("directory");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [myReferralFilter, setMyReferralFilter] = useState("all");
+  const [myReferralSearch, setMyReferralSearch] = useState("");
+  const [myReferralSort, setMyReferralSort] = useState("newest");
   const [globalSearchQuery, setGlobalSearchQuery] = useState("");
   const [searchScope, setSearchScope] = useState("directory");
   const [directorySearchSeed, setDirectorySearchSeed] = useState("");
@@ -235,6 +238,21 @@ function App() {
       (a, b) => new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0),
     );
   }, [myDirectoryReferrals, myOffers]);
+
+  const filteredMyReferralItems = useMemo(() => {
+    const term = myReferralSearch.trim().toLowerCase();
+    return myReferralItems.filter(item => {
+      const status = item.source === "catalog" ? item.status : item.status;
+      const matchesFilter = myReferralFilter === "all"
+        || (myReferralFilter === "catalog" && item.source === "catalog")
+        || (myReferralFilter === "exchange" && (item.source === "exchange" || item.listingStatus === "active"))
+        || (myReferralFilter === "drafts" && ["draft", "pending_review"].includes(status));
+      const matchesSearch = !term || [item.provider, item.market, item.title, item.description].join(" ").toLowerCase().includes(term);
+      return matchesFilter && matchesSearch;
+    }).sort((a,b) => myReferralSort === "oldest"
+      ? new Date(a.updatedAt || a.createdAt || 0) - new Date(b.updatedAt || b.createdAt || 0)
+      : new Date(b.updatedAt || b.createdAt || 0) - new Date(a.updatedAt || a.createdAt || 0));
+  }, [myReferralItems, myReferralFilter, myReferralSearch, myReferralSort]);
 
   const notificationItems = useMemo(() => exchanges.filter(item =>
     (item.role === "owner" && item.exchangeStatus === "requested") ||
@@ -497,7 +515,6 @@ function App() {
       <nav className="market-nav" aria-label="Główna nawigacja">
         {user ? <>
           <button type="button" className="nav-add" onClick={() => beginReferralFlow("directory")}><span aria-hidden="true">＋</span> Dodaj</button>
-          <button type="button" className={activeTab === "my-referrals" ? "nav-active" : ""} onClick={() => { setActiveTab("my-referrals"); refreshMyOffers().catch(e => setError(e.message)); refreshMyDirectoryReferrals().catch(e => setError(e.message)); }}><span>Moje polecenia</span></button>
           <button type="button" className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>Katalog</button>
           <button type="button" className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>Giełda</button>
         </> : <>
@@ -511,17 +528,14 @@ function App() {
           <button type="button" className="nav-search-button" aria-expanded={searchOpen} aria-label="Otwórz wyszukiwarkę" onClick={() => { setSearchOpen(value => !value); setNotificationsOpen(false); setAvatarOpen(false); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg><span>Szukaj</span>
           </button>
-          {searchOpen && <div className="nav-popover nav-search-popover">
-            <form onSubmit={submitGlobalSearch}>
-              <div className="nav-popover-heading"><b>Wyszukaj referral</b><button type="button" aria-label="Zamknij wyszukiwarkę" onClick={() => setSearchOpen(false)}>×</button></div>
-              <div className="nav-search-scopes" role="group" aria-label="Zakres wyszukiwania">
-                <button type="button" className={searchScope === "directory" ? "selected" : ""} onClick={() => setSearchScope("directory")}>Katalog</button>
-                <button type="button" className={searchScope === "exchange" ? "selected" : ""} onClick={() => setSearchScope("exchange")}>Giełda</button>
-              </div>
-              <label className="nav-search-field"><span className="sr-only">Fraza wyszukiwania</span><input autoFocus value={globalSearchQuery} onChange={event => setGlobalSearchQuery(event.target.value)} placeholder="Nazwa dostawcy lub programu…" maxLength="120"/></label>
-              <button className="nav-search-submit" disabled={!globalSearchQuery.trim()}>Szukaj wyników →</button>
-            </form>
-          </div>}
+          {searchOpen && <form className="nav-search-inline" onSubmit={submitGlobalSearch}>
+            <div className="nav-search-scopes" role="group" aria-label="Zakres wyszukiwania">
+              <button type="button" className={searchScope === "directory" ? "selected" : ""} onClick={() => setSearchScope("directory")}>Katalog</button>
+              <button type="button" className={searchScope === "exchange" ? "selected" : ""} onClick={() => setSearchScope("exchange")}>Giełda</button>
+            </div>
+            <input autoFocus value={globalSearchQuery} onChange={event => setGlobalSearchQuery(event.target.value)} placeholder="Szukaj dostawcy lub oferty…" maxLength="120" aria-label="Szukaj dostawcy lub oferty"/>
+            <button type="submit" className="nav-search-submit" disabled={!globalSearchQuery.trim()}>↵</button>
+          </form>}
         </div>
         {user && <div className="nav-popover-wrap">
           <button type="button" className="nav-icon-button notification-button" aria-label="Powiadomienia" aria-expanded={notificationsOpen} onClick={() => { setNotificationsOpen(value => !value); setSearchOpen(false); setAvatarOpen(false); }}>
@@ -539,7 +553,7 @@ function App() {
         <button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"} title={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span></button>
         {user ? <div className="nav-popover-wrap">
           <button type="button" className="avatar-button" aria-label="Menu konta" aria-expanded={avatarOpen} onClick={() => { setAvatarOpen(value => !value); setSearchOpen(false); setNotificationsOpen(false); }}>
-            <span className="avatar-initial">{avatarInitial}</span><span className="avatar-name">{user.name || user.email}</span><span className="avatar-chevron">⌄</span>
+            <span className="avatar-initial">{avatarInitial}</span>
           </button>
           {avatarOpen && <div className="nav-popover avatar-menu">
             <div className="avatar-menu-identity"><b>{user.name || "Twoje konto"}</b><small>{user.email}</small></div>
@@ -710,8 +724,28 @@ function App() {
 
 
       {activeTab === "my-referrals" && <div className="market-section my-referrals-page">
-        <div className="section-heading"><div><p className="market-kicker">TWOJA BAZA</p><h2>Moje polecenia</h2><p>W jednym miejscu zarządzasz wpisami dodanymi do Katalogu i ofertami przeniesionymi ze starszej Giełdy.</p></div><button className="outline-button" disabled={busy} onClick={() => { refreshMyOffers().catch(e => setError(e.message)); refreshMyDirectoryReferrals().catch(e => setError(e.message)); }}>↻ Odśwież</button></div>
-        {myReferralItems.length ? <div className="exchange-list">{myReferralItems.map(item => item.source === "catalog" ? <article className="exchange-card my-referral-card" key={"catalog-" + item.id}>
+        <div className="my-referrals-heading">
+          <div><p className="market-kicker">MOJA BAZA // REFERRALE</p><h2>Moje <em>polecenia</em></h2><p>Zarządzaj swoimi referralami, dodanymi do Katalogu i wystawionymi na Giełdzie.</p></div>
+          <div className="my-referrals-quick-actions"><button className="outline-button" onClick={() => beginReferralFlow("directory")}>＋ Dodaj do katalogu</button><button onClick={() => beginReferralFlow("exchange")}>⇄ Wystaw na giełdę</button></div>
+        </div>
+        <div className="my-referral-stats">
+          <div className="my-referral-stat stat-total"><span>▤</span><b>{myReferralItems.length}</b><small>Wszystkie polecenia</small></div>
+          <div className="my-referral-stat stat-active"><span>✓</span><b>{myReferralItems.filter(item => item.status === "published" || item.status === "active").length}</b><small>Aktywne</small></div>
+          <div className="my-referral-stat stat-review"><span>◷</span><b>{myReferralItems.filter(item => item.status === "pending_review").length}</b><small>W moderacji</small></div>
+          <div className="my-referral-stat stat-paused"><span>Ⅱ</span><b>{myReferralItems.filter(item => item.status === "paused").length}</b><small>Wstrzymane</small></div>
+          <div className="my-referral-stat stat-closed"><span>▣</span><b>{myReferralItems.filter(item => item.status === "closed" || item.status === "rejected").length}</b><small>Zamknięte</small></div>
+        </div>
+        <div className="my-referral-toolbar">
+          <div className="my-referral-tabs">
+            <button className={myReferralFilter === "all" ? "selected" : ""} onClick={() => setMyReferralFilter("all")}>Wszystkie</button>
+            <button className={myReferralFilter === "catalog" ? "selected" : ""} onClick={() => setMyReferralFilter("catalog")}>▤ Katalog ({myReferralItems.filter(x=>x.source==="catalog").length})</button>
+            <button className={myReferralFilter === "exchange" ? "selected" : ""} onClick={() => setMyReferralFilter("exchange")}>⇄ Giełda ({myReferralItems.filter(x=>x.source==="exchange" || x.listingStatus==="active").length})</button>
+            <button className={myReferralFilter === "drafts" ? "selected" : ""} onClick={() => setMyReferralFilter("drafts")}>✎ Szkice ({myReferralItems.filter(x=>["draft","pending_review"].includes(x.status)).length})</button>
+          </div>
+          <div className="my-referral-search"><span>⌕</span><input value={myReferralSearch} onChange={e=>setMyReferralSearch(e.target.value)} placeholder="Szukaj w swoich poleceniach…"/></div>
+          <select aria-label="Sortowanie poleceń" value={myReferralSort} onChange={e=>setMyReferralSort(e.target.value)}><option value="newest">Najnowsze</option><option value="oldest">Najstarsze</option></select>
+        </div>
+        {filteredMyReferralItems.length ? <div className="exchange-list my-referral-list">{filteredMyReferralItems.map(item => item.source === "catalog" ? <article className="exchange-card my-referral-card" key={"catalog-" + item.id}>
           <div className="exchange-main"><div><span className="exchange-role">KATALOG · {item.provider} · {item.market}</span><h3>{item.title}</h3><p>{item.viewsCount} wyświetleń{item.moderationNote ? " · " + item.moderationNote : ""}</p></div><span className={"exchange-status status-" + item.status}>{({pending_review:"Weryfikacja",published:"Opublikowany",paused:"Wstrzymany",rejected:"Odrzucony"})[item.status] || item.status}</span></div>
           <div className="exchange-actions">
             {item.status === "published" && <button className="outline-button" disabled={busy} onClick={() => updateDirectoryReferral(item.id,"paused")}>Wstrzymaj w Katalogu</button>}
@@ -905,7 +939,7 @@ function App() {
         </section>
       </div>}
     </section>
-    <footer className="market-footer"><span>REFERRAL EXCHANGE</span><span>Wersja testowa · Dane demonstracyjne</span><span>Bezpieczna wymiana poleceń</span></footer>
+    <footer className="market-footer"><span className="footer-brand">↗ REFERRAL EXCHANGE</span><div className="footer-benefits"><span>ϟ <b>Szybko</b></span><span>♢ <b>Bezpiecznie</b></span><span>♧ <b>W społeczności</b></span></div></footer>
   </main>;
 }
 
