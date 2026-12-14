@@ -609,7 +609,13 @@ export class PostgresMarketplaceService {
          JOIN accounts a ON a.account_id = o.owner_account_id AND a.account_status = 'active'
           LEFT JOIN marketplace_listings listing
             ON listing.legacy_offer_id=o.offer_id AND listing.listing_status='active'
-          WHERE o.offer_status = 'active' AND ($1::uuid IS NULL OR o.program_id = $1::uuid)
+          WHERE o.offer_status = 'active'
+            AND (o.referral_entry_id IS NULL OR EXISTS (
+              SELECT 1 FROM referral_entries canonical
+              WHERE canonical.referral_entry_id=o.referral_entry_id
+                AND canonical.archived_at IS NULL
+            ))
+            AND ($1::uuid IS NULL OR o.program_id = $1::uuid)
            AND ($4::uuid IS NULL OR NOT EXISTS (
              SELECT 1 FROM account_referral_provider_memberships mine
              WHERE mine.account_id = $4::uuid AND mine.provider_id = provider.provider_id
