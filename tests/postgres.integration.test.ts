@@ -595,13 +595,19 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       actorAccountId: requester, idempotencyKey: "limited-start-" + suffix, entityId: exchangeId,
     });
 
-    // The restricted runtime may read encrypted material only through the
-    // requester-scoped service query; the offer owner and unrelated accounts
-    // must not receive it, even while the exchange is in progress.
+    // Both authenticated participants may inspect the referral after acceptance.
+    // An unrelated active account must still be denied.
     const requesterReferral = await service.getReferralForExchange({ accountId: requester, exchangeId });
     expect(requesterReferral?.referralUrlCiphertext?.toString()).toBe("ciphertext");
     expect(requesterReferral?.encryptionKeyRef).toBe("kms://integration/limited-key");
-    await expect(service.getReferralForExchange({ accountId: owner, exchangeId })).resolves.toBeNull();
+    const ownerReferral = await service.getReferralForExchange({ accountId: owner, exchangeId });
+    expect(ownerReferral?.referralUrlCiphertext?.toString()).toBe("ciphertext");
+    expect(ownerReferral?.encryptionKeyRef).toBe("kms://integration/limited-key");
+    const outsider = await service.provisionAccount({
+      authProvider: "limited-market-test", verifiedSubjectId: "outsider-" + suffix,
+      handle: "limited_outsider_" + suffix, displayName: "Unrelated account",
+    });
+    await expect(service.getReferralForExchange({ accountId: outsider, exchangeId })).resolves.toBeNull();
 
     const providerSource = "limited-provider-source-" + suffix;
     await provisionSource(providerSource, "referral.attribution_verified");
