@@ -14,12 +14,13 @@ This is an incremental security review of the Marketplace API, public referral d
 - SQL user values are passed as positional parameters. Dynamic SQL fragments in exchange transitions are selected only from fixed internal constants, never from request data.
 - Offer updates and lifecycle transitions are scoped to the authenticated owner or exchange participant in SQL predicates.
 - Exchange lifecycle and referral retrieval are scoped to authenticated participants. Either the offer owner or requester may view referral material after acceptance; unrelated accounts remain denied. Provider attribution finalization remains restricted to the verified requester and an eligible exchange state.
-- Referral URLs accepted for storage must be credential-free HTTPS URLs. Browser rendering validates persisted referral destinations again and only creates external links for explicit HTTP(S) URLs, with `noopener noreferrer`.
+- Referral URLs accepted for storage must be credential-free HTTPS URLs. Browser rendering independently rejects non-HTTPS destinations, credentials, malformed URLs and non-web schemes before creating external links, with `noopener noreferrer`.
 - React renders user-provided text as text nodes; no `dangerouslySetInnerHTML` is used for referral content.
 - API Worker responses include `nosniff`, frame denial, restrictive API-only CSP, referrer and permissions policies, and HSTS without `includeSubDomains` on the shared `workers.dev` parent domain.
 - The GitHub Pages beta frontend now has a restrictive CSP meta policy: self-hosted scripts, explicit Neon Auth and Worker API connect origins, bounded font/style sources, no objects or frames, plus a strict referrer policy. Because GitHub Pages does not provide configurable response headers here, `frame-ancestors`/`X-Frame-Options` still needs a header-capable edge layer.
 - CORS permits only the configured GitHub Pages origin and a narrow set of methods and headers. Bearer verification and server-side authorization remain the security boundary; CORS is not authentication.
 - Neon Managed Better Auth JWT verification checks the EdDSA signature, configured issuer, subject, issued-at and expiry claims, and the 15-minute token age. It does not require an `aud` claim: Neon's official Worker-authentication example validates the Managed Better Auth issuer without imposing an audience claim. A regression test covers tokens without `aud`.
+- Authorization headers are capped at 8 KiB before JWT parsing, and the configured JWKS URL must share the HTTPS origin of the expected issuer.
 - Automatic test-Worker deployment on ordinary pushes has been disabled. Deployment now requires an explicit `workflow_dispatch`.
 - The Vitest dependency was upgraded to patched 4.1.12 while retaining `describe.sequential`. A separate SL7 CI run confirmed zero npm audit findings.
 
@@ -29,7 +30,9 @@ This is an incremental security review of the Marketplace API, public referral d
 - Unknown fields and invalid UUID route values fail closed.
 - SQL-looking input remains a bound value and is never concatenated into SQL.
 - Unsafe control characters in Marketplace text are rejected while ordinary SQL-looking text remains valid content.
-- Public referral links reject unsafe schemes and credential-bearing URLs.
+- Public referral links reject unsafe schemes and credential-bearing URLs; browser navigation permits HTTPS only.
+- Oversized authorization headers are rejected before JWT parsing.
+- JWKS configuration pointing outside the configured issuer origin is rejected.
 - Exchange service authorization predicates enforce owner/requester boundaries.
 
 ## Remaining work before public launch
