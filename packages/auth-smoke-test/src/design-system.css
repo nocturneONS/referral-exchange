@@ -1,0 +1,224 @@
+/* Referral Exchange — Design System v1.0
+   Typography: Manrope + JetBrains Mono
+   Brand accent: #0C3ABF
+*/
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root{
+  color-scheme:dark;
+  --re-font-sans:"Manrope",sans-serif;
+  --re-font-mono:"JetBrains Mono",monospace;
+  --re-brand:#0C3ABF;
+  --re-brand-hover:#2456D8;
+  --re-brand-soft:rgba(12,58,191,.18);
+  --re-bg:#080D16;
+  --re-bg-elevated:#0D1420;
+  --re-surface:#111B2A;
+  --re-surface-raised:#172337;
+  --re-surface-input:#0A1220;
+  --re-border:#26364D;
+  --re-border-strong:#385477;
+  --re-text:#EFF0F0;
+  --re-text-muted:#A4A4A2;
+  --re-text-subtle:#75849A;
+  --re-success:#39A77B;
+  --re-success-bg:#10291F;
+  --re-warning:#B77C4E;
+  --re-warning-bg:#2A1D15;
+  --re-danger:#D66B78;
+  --re-danger-bg:#301820;
+  --re-radius-sm:8px;
+  --re-radius-md:12px;
+  --re-radius-lg:16px;
+  --re-radius-xl:20px;
+  --re-shadow:0 16px 42px rgba(0,0,0,.24);
+  --mx-bg:var(--re-bg);
+  --mx-panel:var(--re-surface);
+  --mx-line:var(--re-border);
+  --mx-text:var(--re-text);
+  --mx-muted:var(--re-text-muted);
+  --mx-green:#7EA8FF;
+  --mx-green-dark:#142B5C;
+  font-family:var(--re-font-sans);
+  color:var(--re-text);
+  background:var(--re-bg);
+}
+html,body,#root{min-height:100%;font-family:var(--re-font-sans)}
+body{background:var(--re-bg);color:var(--re-text)}
+button,input,textarea,select{font-family:var(--re-font-sans)}
+code,pre,kbd,samp,.env,.eyebrow,.status,.market-kicker,.matrix-kicker,
+.market-brand small,.market-footer,.program-name,.offer-date,.exchange-role,
+.directory-live,.directory-node,.directory-verified{font-family:var(--re-font-mono)!important}
+h1,h2,h3,h4,.market-brand b,.brand strong,.section-heading h2,
+.my-referrals-heading h2,.auth-layout h2,.create-layout h2{font-family:var(--re-font-sans)!important}
+.market-shell{color:var(--re-text);font-family:var(--re-font-sans)}
+.market-shell .market-header{border-color:var(--re-border)}
+.market-shell .market-brand{color:var(--re-text)}
+.market-shell .market-mark{border-color:#3159C8;color:#8EADFF;background:#101D3D}
+.market-shell .market-brand small{color:var(--re-text-subtle)}
+.market-shell .market-nav button{color:var(--re-text-muted);transition:background .16s ease,color .16s ease,border-color .16s ease}
+.market-shell .market-nav button:hover{color:var(--re-text);background:var(--re-surface-raised)}
+.market-shell .market-nav button.nav-active{color:#fff;background:var(--re-brand);box-shadow:0 0 0 1px rgba(91,132,255,.25),0 5px 18px rgba(12,58,191,.22)}
+.market-shell button:not(.text-button):not(.market-nav button){transition:background .16s ease,border-color .16s ease,transform .16s ease,box-shadow .16s ease}
+.market-shell button:focus-visible,.market-shell a:focus-visible,.market-shell input:focus-visible,
+.market-shell textarea:focus-visible,.market-shell select:focus-visible{outline:2px solid #6E95FF;outline-offset:2px}
+.market-shell .market-hero,.market-shell .marketplace-hero{border-color:var(--re-border-strong);background:radial-gradient(ellipse at 82% 0%,#142B58 0%,#0B172B 48%,#080D16 100%)!important}
+.market-shell .market-kicker,.market-shell .matrix-kicker,.market-shell .marketplace-hero h1 em,
+.market-shell .my-referrals-heading h2 em,.market-shell .directory-heading h2 em{color:#8EADFF}
+.market-shell .market-hero h1 em{color:#8EADFF}
+.market-shell .market-lead,.market-shell .section-heading p:not(.market-kicker){color:var(--re-text-muted)}
+.market-shell .panel,.market-shell .market-form,.market-shell .directory-form,
+.market-shell .directory-info,.market-shell .abuse-panel{border-color:var(--re-border);background:var(--re-surface);border-radius:var(--re-radius-lg);box-shadow:none}
+.market-shell .offer-card,.market-shell .exchange-card,.market-shell .directory-card,
+.market-shell .my-referral-stat,.market-shell .abuse-stats>div{border-color:var(--re-border);background:var(--re-surface);border-radius:var(--re-radius-md);box-shadow:none}
+.market-shell .offer-card:hover,.market-shell .directory-card:hover{border-color:var(--re-border-strong);box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.market-shell input,.market-shell textarea,.market-shell select,
+.market-shell .market-form input,.market-shell .market-form textarea{
+  border-color:var(--re-border-strong);background:var(--re-surface-input);color:var(--re-text);border-radius:var(--re-radius-sm)
+}
+.market-shell input::placeholder,.market-shell textarea::placeholder{color:var(--re-text-subtle)}
+.market-shell input:focus,.market-shell textarea:focus,.market-shell select:focus,
+.market-shell .market-form input:focus,.market-shell .market-form textarea:focus{
+  border-color:#6E95FF;box-shadow:0 0 0 3px rgba(65,112,239,.18)
+}
+.market-shell button:not(.secondary):not(.outline-button):not(.button-quiet):not(.text-button):not(.directory-report):not(.danger-button):not(.market-nav button){
+  border-color:var(--re-brand);background:var(--re-brand);color:#fff;border-radius:var(--re-radius-sm)
+}
+.market-shell button:not(:disabled):not(.secondary):not(.outline-button):not(.button-quiet):not(.text-button):not(.directory-report):not(.danger-button):not(.market-nav button):hover{
+  background:var(--re-brand-hover);border-color:var(--re-brand-hover);box-shadow:0 5px 16px rgba(12,58,191,.22)
+}
+.market-shell .secondary,.market-shell .outline-button,.market-shell .button-quiet{
+  border-color:var(--re-border-strong);background:transparent;color:var(--re-text)
+}
+.market-shell .secondary:hover,.market-shell .outline-button:hover,.market-shell .button-quiet:hover{border-color:#6E95FF;background:var(--re-brand-soft);color:#fff}
+.market-shell .marketplace-categories button,.market-shell .my-referral-tabs button,
+.market-shell .directory-tabs button{border-color:var(--re-border);background:var(--re-bg-elevated);color:var(--re-text-muted)}
+.market-shell .marketplace-categories button.category-active,.market-shell .my-referral-tabs button.selected,
+.market-shell .directory-tabs button.selected{border-color:#416DE0;background:var(--re-brand-soft);color:#B8CCFF;box-shadow:none}
+.market-shell .reward-box,.market-shell .marketplace-trust,.market-shell .directory-code{
+  border-color:var(--re-border);background:var(--re-bg-elevated)
+}
+.market-shell .reward-box{border-left-color:#4775EE}
+.market-shell .reward-box small,.market-shell .marketplace-trust small{color:#9DB8FF}
+.market-shell .provider-tag{background:#172B56;color:#B8CCFF}
+.market-shell .verified-tag,.market-shell .directory-verified{color:#62C99B}
+.market-shell .exchange-status{border:1px solid var(--re-border);background:var(--re-surface-raised);color:var(--re-text-muted)}
+.market-shell .status-good,.market-shell .status-accepted,.market-shell .status-in_progress,
+.market-shell .status-completed{background:var(--re-success-bg);color:#79DDB1}
+.market-shell .status-requested{background:var(--re-warning-bg);color:#E3B18A}
+.market-shell .status-disputed,.market-shell .alert-error{background:var(--re-danger-bg);color:#F0A0AA}
+.market-shell .market-alert{border-color:#245B46;background:var(--re-success-bg);color:#8CE0B8}
+.market-shell .market-footer{border-color:var(--re-border);color:var(--re-text-subtle)}
+.market-shell .directory-heading h2,.market-shell .section-heading h2,.market-shell .my-referrals-heading h2{color:var(--re-text)}
+.market-shell .directory-heading p:not(.matrix-kicker),.market-shell .directory-card>p,
+.market-shell .directory-card>small{color:var(--re-text-muted)}
+.market-shell .directory-card{background:var(--re-surface)}
+.market-shell .directory-card h3{color:var(--re-text)}
+.market-shell .directory-detail-button{border-color:var(--re-border-strong);background:var(--re-bg-elevated);color:#B8CCFF}
+.market-shell .directory-live{border-color:#245B46;background:var(--re-success-bg);color:#79DDB1}
+.market-shell .empty-state,.market-shell .directory-empty{border-color:var(--re-border-strong);background:var(--re-bg-elevated)}
+.market-shell .empty-state h3,.market-shell .directory-empty b{color:var(--re-text)}
+.market-shell .market-footer .footer-brand{color:#9DB8FF}
+
+/* Light theme — theme state is stored on <html>, then inherited by the app shell. */
+:root[data-theme="light"]{color-scheme:light}
+/* Same brand blue, semantic surfaces and text tuned for contrast. */
+:root[data-theme="light"] .market-shell{
+  color-scheme:light;
+  --re-bg:#F4F6F9;
+  --re-bg-elevated:#FFFFFF;
+  --re-surface:#FFFFFF;
+  --re-surface-raised:#EEF2F7;
+  --re-surface-input:#FFFFFF;
+  --re-border:#D9E1EC;
+  --re-border-strong:#B8C7D9;
+  --re-text:#172338;
+  --re-text-muted:#52647B;
+  --re-text-subtle:#6E7F93;
+  --mx-bg:var(--re-bg);
+  --mx-panel:var(--re-surface);
+  --mx-line:var(--re-border);
+  --mx-text:var(--re-text);
+  --mx-muted:var(--re-text-muted);
+  --mx-green:#0C3ABF;
+  --mx-green-dark:#E8EFFF;
+  background:var(--re-bg);
+}
+:root[data-theme="light"] .market-shell .market-header{border-color:var(--re-border)}
+:root[data-theme="light"] .market-shell .market-nav button{color:var(--re-text-muted)}
+:root[data-theme="light"] .market-shell .market-nav button.nav-active{background:var(--re-brand);color:#fff}
+:root[data-theme="light"] .market-shell .market-hero,:root[data-theme="light"] .market-shell .marketplace-hero{background:linear-gradient(120deg,#EAF0FF,#F7F9FD)!important;border-color:#D4DFF2}
+:root[data-theme="light"] .market-shell .market-hero h1,:root[data-theme="light"] .market-shell .marketplace-hero h1{color:#172338}
+:root[data-theme="light"] .market-shell .market-lead{color:#52647B}
+:root[data-theme="light"] .market-shell .offer-card,:root[data-theme="light"] .market-shell .exchange-card,
+:root[data-theme="light"] .market-shell .directory-card,:root[data-theme="light"] .market-shell .market-form,
+:root[data-theme="light"] .market-shell .directory-form,:root[data-theme="light"] .market-shell .directory-info,
+:root[data-theme="light"] .market-shell .abuse-panel,:root[data-theme="light"] .market-shell .my-referral-stat{
+  background:#fff;border-color:var(--re-border);box-shadow:none
+}
+:root[data-theme="light"] .market-shell input,:root[data-theme="light"] .market-shell textarea,:root[data-theme="light"] .market-shell select{
+  background:#fff;color:#172338;border-color:var(--re-border-strong)
+}
+:root[data-theme="light"] .market-shell .reward-box,:root[data-theme="light"] .market-shell .marketplace-trust,
+:root[data-theme="light"] .market-shell .directory-code{background:#F1F5FC;border-color:#D9E3F2}
+:root[data-theme="light"] .market-shell .reward-box b,:root[data-theme="light"] .market-shell .directory-card h3{color:#172338}
+:root[data-theme="light"] .market-shell .reward-box small{color:#315BAF}
+:root[data-theme="light"] .market-shell .market-footer{border-color:var(--re-border);color:var(--re-text-subtle)}
+:root[data-theme="light"] .market-shell .directory-heading h2,:root[data-theme="light"] .market-shell .section-heading h2,
+:root[data-theme="light"] .market-shell .my-referrals-heading h2{color:#172338}
+:root[data-theme="light"] .market-shell .directory-heading p:not(.matrix-kicker),
+:root[data-theme="light"] .market-shell .directory-card>p,:root[data-theme="light"] .market-shell .directory-card>small{color:#52647B}
+:root[data-theme="light"] .market-shell .marketplace-categories button,:root[data-theme="light"] .market-shell .my-referral-tabs button,
+:root[data-theme="light"] .market-shell .directory-tabs button{background:#fff;color:#52647B;border-color:#D9E1EC}
+:root[data-theme="light"] .market-shell .marketplace-categories button.category-active,
+:root[data-theme="light"] .market-shell .my-referral-tabs button.selected,
+:root[data-theme="light"] .market-shell .directory-tabs button.selected{background:#E8EFFF;color:#1747B7;border-color:#9BB5F2}
+:root[data-theme="light"] .market-shell .directory-live{background:#EAF7F0;color:#16734D;border-color:#B8E1CC}
+@media(max-width:620px){
+  .market-shell .market-header{background:var(--re-bg);border-bottom-color:var(--re-border)}
+  .market-shell .market-nav{scrollbar-width:thin}
+}
+
+/* Dashboard — signed-in home, powered only by already loaded account data. */
+.re-dashboard{max-width:1240px;margin:0 auto;padding:38px 28px 54px}
+.re-dashboard-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;margin-bottom:28px}
+.re-dashboard-heading h1{font-size:clamp(28px,4vw,42px);line-height:1.12;letter-spacing:-.04em;margin:8px 0 10px;color:var(--re-text)}
+.re-dashboard-heading h1 em{font-style:normal;color:#8EADFF}
+.re-dashboard-heading p:not(.market-kicker){color:var(--re-text-muted);margin:0;max-width:650px}
+.re-dashboard-actions{display:flex;gap:10px;flex-wrap:wrap}
+.re-dashboard-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:18px}
+.re-dashboard-stats article{position:relative;display:flex;flex-direction:column;gap:8px;min-height:145px;padding:20px;border:1px solid var(--re-border);border-radius:var(--re-radius-lg);background:var(--re-surface)}
+.re-dashboard-stats article>span{position:absolute;right:18px;top:17px;width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--re-brand-soft);color:#9DB8FF;font-size:18px}
+.re-dashboard-stats small{color:var(--re-text-muted);font-size:12px}
+.re-dashboard-stats b{font-size:32px;line-height:1;font-weight:800;letter-spacing:-.04em;color:var(--re-text);font-variant-numeric:tabular-nums}
+.re-dashboard-stats em{font-style:normal;font-size:11px;color:var(--re-text-subtle)}
+.re-dashboard-grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:18px;margin-bottom:18px}
+.re-dashboard-panel{min-width:0;padding:22px;border:1px solid var(--re-border);border-radius:var(--re-radius-lg);background:var(--re-surface)}
+.re-dashboard-panel-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:16px}
+.re-dashboard-panel-head h2{font-size:19px;letter-spacing:-.025em;margin:4px 0 0;color:var(--re-text)}
+.re-dashboard-panel-head .market-kicker{margin:0;font-size:10px}
+.re-dashboard-item{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--re-border);min-width:0}
+.re-dashboard-avatar{width:38px;height:38px;flex:0 0 38px;display:grid;place-items:center;border:1px solid var(--re-border-strong);border-radius:11px;background:var(--re-bg-elevated);color:#9DB8FF;font-weight:800}
+.re-dashboard-item>div{display:flex;flex:1;flex-direction:column;gap:4px;min-width:0}
+.re-dashboard-item>div b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--re-text);font-size:13px}
+.re-dashboard-item>div small{color:var(--re-text-subtle);font-size:11px}
+.re-dashboard-status{flex:0 0 auto;max-width:145px;padding:5px 9px;border:1px solid var(--re-border);border-radius:999px;background:var(--re-bg-elevated);color:var(--re-text-muted);font-size:10px;text-align:center}
+.re-dashboard-status.is-good{border-color:#245B46;background:var(--re-success-bg);color:#79DDB1}
+.re-dashboard-status.is-wait{border-color:#68472F;background:var(--re-warning-bg);color:#E3B18A}
+.re-dashboard-link{display:flex!important;align-items:center!important;gap:12px;width:100%;padding:13px 10px!important;border:0!important;border-top:1px solid var(--re-border)!important;border-radius:0!important;background:transparent!important;color:var(--re-text)!important;text-align:left}
+.re-dashboard-link>span{width:34px;height:34px;display:grid;place-items:center;border-radius:10px;background:var(--re-brand-soft);color:#9DB8FF;font-size:17px}
+.re-dashboard-link>div{display:flex;flex:1;flex-direction:column;gap:4px}
+.re-dashboard-link>div b{font-size:13px}
+.re-dashboard-link>div small{font-size:11px;color:var(--re-text-subtle)}
+.re-dashboard-link>i{font-style:normal;color:#8EADFF}
+.re-dashboard-link:hover{background:var(--re-bg-elevated)!important}
+.re-dashboard-empty{padding:30px 18px;text-align:center;border:1px dashed var(--re-border-strong);border-radius:var(--re-radius-md);background:var(--re-bg-elevated)}
+.re-dashboard-empty b{color:var(--re-text)}
+.re-dashboard-empty p{margin:7px 0 15px;color:var(--re-text-muted);font-size:13px}
+.re-dashboard-empty.compact{padding:18px}
+.re-dashboard-exchanges .re-dashboard-item:first-of-type{border-top:1px solid var(--re-border)}
+:root[data-theme="light"] .re-dashboard-heading h1 em{color:#1747B7}
+:root[data-theme="light"] .re-dashboard-stats article>span,:root[data-theme="light"] .re-dashboard-link>span{color:#1747B7}
+:root[data-theme="light"] .re-dashboard-avatar{color:#1747B7}
+@media(max-width:850px){.re-dashboard-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.re-dashboard-grid{grid-template-columns:1fr}}
+@media(max-width:620px){.re-dashboard{padding:26px 16px 38px}.re-dashboard-heading{align-items:flex-start;flex-direction:column}.re-dashboard-heading h1{font-size:30px}.re-dashboard-actions{width:100%}.re-dashboard-stats article{min-height:130px;padding:16px}.re-dashboard-stats b{font-size:28px}.re-dashboard-panel{padding:17px}.re-dashboard-item{gap:9px}.re-dashboard-status{max-width:105px;font-size:9px}}
