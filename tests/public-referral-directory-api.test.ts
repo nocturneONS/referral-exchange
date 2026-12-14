@@ -248,7 +248,7 @@ describe("public referral directory input security", () => {
     const payload = await response!.json() as { data: { listing: { matchingMode: string; listingStatus: string } } };
     expect(payload.data.listing).toMatchObject({ matchingMode: "wanted_providers", listingStatus: "active" });
     const [sql, values] = query.mock.calls[1]!;
-    expect(sql).toContain("validation_status='verified'");
+    expect(sql).toContain("validation_status IN ('verified','legacy_moderated')");
     expect(sql).toContain("catalog_status='published'");
     expect(sql).toContain("owner_account_id=$1");
     expect(values).toEqual([accountId, referralEntryId, "wanted_providers", [providerId]]);
