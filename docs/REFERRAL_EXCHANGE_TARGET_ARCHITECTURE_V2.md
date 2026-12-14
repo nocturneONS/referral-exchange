@@ -19,7 +19,7 @@ My Referrals jest publicznym wykazem referralów/programów użytkownika i pełn
 
 ### Reguła wykluczania
 
-Jeżeli zalogowany użytkownik ma w biblioteczce dostawcę, nie powinien otrzymywać ofert tego dostawcy ani w Katalogu, ani na Giełdzie.
+Jeżeli zalogowany użytkownik ma w My Referrals dostawcę, nie powinien otrzymywać ofert tego dostawcy ani w Katalogu, ani na Giełdzie.
 
 Przykład: My Referrals zawiera Revolut, Wise i Binance. Wyniki obu powierzchni nie zwracają ofert Revolut, Wise ani Binance.
 
@@ -33,7 +33,7 @@ Reguły dostępu:
 
 Wykluczenie jest liczone po kanonicznym `provider_id`, a nie po nazwie wyświetlanej ani luźnym dopasowaniu tekstowym. Obejmuje wszystkie programy i warianty rynkowe danego dostawcy.
 
-Obecność dostawcy w biblioteczce powinna wykluczać go niezależnie od tego, czy konkretny wpis jest aktualnie opublikowany, wstrzymany lub oczekuje na moderację. Zmiana widoczności oferty nie powinna przypadkowo sprawiać, że system zacznie proponować użytkownikowi program, w którym już uczestniczy.
+Obecność dostawcy w My Referrals powinna wykluczać go niezależnie od tego, czy konkretny wpis jest aktualnie opublikowany, wstrzymany lub oczekuje na moderację. Zmiana widoczności oferty nie powinna przypadkowo sprawiać, że system zacznie proponować użytkownikowi program, w którym już uczestniczy.
 
 ### Backend — obowiązkowe filtrowanie
 
@@ -42,13 +42,13 @@ Filtrowanie musi nastąpić w zapytaniu backendowym do PostgreSQL, przed paginac
 Wzorzec logiczny:
 
 ```sql
--- Pseudokod: account_provider_library to docelowy zbiór
--- dostawców obecnych w biblioteczce danego konta.
+-- Pseudokod: account_referral_provider_memberships to docelowy zbiór
+-- dostawców obecnych w My Referrals danego konta.
 AND (
   $viewer_account_id IS NULL
   OR NOT EXISTS (
     SELECT 1
-    FROM account_provider_library mine
+    FROM account_referral_provider_memberships mine
     WHERE mine.account_id = $viewer_account_id
       AND mine.provider_id = offer.provider_id
   )
@@ -63,11 +63,11 @@ Odpowiedzi spersonalizowane muszą mieć prywatną politykę cache (co najmniej 
 
 ## 3. Katalog
 
-Katalog pokazuje wszystkie aktywne, opublikowane referral listings z wyjątkiem dostawców znajdujących się w biblioteczce zalogowanego odbiorcy.
+Katalog pokazuje wszystkie aktywne, opublikowane referral listings z wyjątkiem dostawców znajdujących się w My Referrals zalogowanego odbiorcy.
 
 - Użytkownik anonimowy widzi wszystkie oferty.
 - Zalogowany z pustą My Referralsą widzi wszystkie oferty.
-- Zalogowany z niepustą My Referralsą nie widzi ofert dostawców już obecnych w jego biblioteczce.
+- Zalogowany z niepustą My Referralsą nie widzi ofert dostawców już obecnych w jego My Referrals.
 - Kliknięcie oferty katalogowej pozwala skorzystać z linku bez tworzenia zgłoszenia i bez transakcji wymiany.
 - Katalog ma wyszukiwanie, filtry, sortowanie i paginację po stronie serwera.
 
@@ -91,7 +91,7 @@ System nie wysyła automatycznych zaproszeń w imieniu Adama i nie inicjuje nach
 
 ### Warunek wzajemnego dopasowania
 
-Dla oferty Adama dotyczącej dostawcy A, propozycja wzajemna Ewy musi wskazywać referral dostawcy B, którego Adam nie ma w swojej biblioteczce.
+Dla oferty Adama dotyczącej dostawcy A, propozycja wzajemna Ewy musi wskazywać referral dostawcy B, którego Adam nie ma w swojej My Referrals.
 
 W uproszczeniu:
 
@@ -198,7 +198,7 @@ Obecna implementacja nie realizuje jeszcze docelowego modelu Katalog + Giełda. 
 
 1. Anonimowy użytkownik widzi wszystkie aktywne opublikowane referral listings.
 2. Zalogowany użytkownik z pustą My Referralsą widzi ten sam zbiór.
-3. Zalogowany użytkownik z Revolut/Wise/Binance w biblioteczce nie otrzymuje ofert tych dostawców ani w Katalogu, ani na Giełdzie.
+3. Zalogowany użytkownik z Revolut/Wise/Binance w My Referrals nie otrzymuje ofert tych dostawców ani w Katalogu, ani na Giełdzie.
 4. Wykluczenie działa po `provider_id` dla wszystkich programów i wariantów rynkowych.
 5. Wykluczone oferty nie występują w odpowiedzi HTTP — nie są jedynie ukryte w interfejsie.
 6. Filtry, sortowanie, licznik i paginacja działają na tym samym spersonalizowanym zbiorze.
@@ -209,11 +209,25 @@ Obecna implementacja nie realizuje jeszcze docelowego modelu Katalog + Giełda. 
 11. Transakcja jest zakończona dopiero po realizacji obu nóg.
 12. Wszystkie migracje początkowe są addytywne i odwracalne; brak automatycznego usuwania starych rekordów.
 
-## 11. Uzgodnione decyzje i jedna kwestia do doprecyzowania
+## 12. Status implementacji — 2026-12-14
+
+Pierwszy etap wdrożenia serwerowego filtra My Referrals został dodany na gałęzi roboczej:
+
+- Migracja addytywna `019_my_referrals_provider_memberships.sql` tworzy widok `account_referral_provider_memberships` oraz indeksy wspierające wyszukiwanie po właścicielu i dostawcy.
+- Widok obejmuje wpisy użytkownika z obecnych `referral_offers` i `public_referrals`, niezależnie od statusu wpisu. Dzięki temu przejściowy filtr nie gubi danych z żadnego z dotychczasowych źródeł.
+- `GET /v1/offers` i `GET /v1/directory/referrals` przyjmują opcjonalny zweryfikowany bearer token. Bez tokenu zachowują publiczny dostęp do pełnego zbioru; z tokenem wykluczają dostawców obecnych w My Referrals.
+- Bezpośredni endpoint szczegółów Katalogu stosuje identyczny filtr, aby nie dało się ominąć go przez ręczne wywołanie URL.
+- Nieprawidłowy token nie powoduje przejścia w tryb anonimowy. Klient nie przesyła identyfikatora konta.
+- Klient dołącza token tylko wtedy, gdy istnieje sesja, a listy odświeżają się po zalogowaniu/wylogowaniu.
+- Dodano testy kontraktów API i test integracyjny sprawdzający wykluczenie po wpisie draft w `referral_offers` oraz po wpisie oczekującym w `public_referrals`.
+
+**Granica tego etapu:** źródła referralów nadal są rozdzielone. Widok zapewnia wspólne wyliczanie obecności dostawcy, ale nie jest jeszcze docelowym, kanonicznym modelem wpisu. Migracja 019 nie została zastosowana do Neon, Worker nie został wdrożony, a pełna konsolidacja Katalogu i Giełdy pozostaje kolejnym etapem. Nie należy traktować bieżących zmian jako zakończonego wdrożenia produkcyjnego.
+
+## 13. Uzgodnione decyzje i jedna kwestia do doprecyzowania
 
 - Jedna pozycja referralowa jest źródłem danych dla Katalogu i Giełdy; nie tworzymy dwóch niezależnych wpisów.
 - Domyślny przepływ: aktywny, zatwierdzony wpis My Referrals jest widoczny w Katalogu i Giełdzie. Wstrzymany, zamknięty lub niezatwierdzony wpis nie jest oferowany.
 - Cała My Referrals jest publicznie widoczna. Dla opublikowanych wpisów Katalog udostępnia link bezpośrednio; ten sam link jest zatem publiczny również wtedy, gdy oferta pojawia się na Giełdzie.
 - Wykluczenie jest na poziomie kanonicznego dostawcy (`provider_id`) i obejmuje wszystkie programy oraz warianty rynkowe tego dostawcy.
 
-Do doprecyzowania pozostaje wyłącznie zachowanie przy pustej biblioteczce: użytkownik widzi wszystkie oferty (zgodnie z ustaloną regułą), ale nie ma jeszcze własnego referrala, który mógłby zaproponować w zamian. Domyślna propozycja UX w tym dokumencie: pozwolić mu przeglądać Giełdę, a przy próbie zgłoszenia jasno poprosić o dodanie przynajmniej jednego referrala do My Referrals.
+Do doprecyzowania pozostaje wyłącznie zachowanie przy pustej My Referrals: użytkownik widzi wszystkie oferty (zgodnie z ustaloną regułą), ale nie ma jeszcze własnego referrala, który mógłby zaproponować w zamian. Domyślna propozycja UX w tym dokumencie: pozwolić mu przeglądać Giełdę, a przy próbie zgłoszenia jasno poprosić o dodanie przynajmniej jednego referrala do My Referrals.
