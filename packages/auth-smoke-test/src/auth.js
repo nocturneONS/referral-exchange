@@ -373,6 +373,9 @@ export async function directoryMyReferrals() {
 export async function directoryUpdateReferral(referralId, status) {
   return marketplaceRequest(`/v1/directory/me/referrals/${encodeURIComponent(referralId)}`, { method: "PATCH", body: { status } });
 }
+export async function directoryArchiveReferral(referralId) {
+  return marketplaceRequest(`/v1/directory/me/referrals/${encodeURIComponent(referralId)}`, { method: "DELETE" });
+}
 export async function directoryCreateListing(referralEntryId, { matchingMode = "open_to_proposals", wantedProviderIds = [] } = {}) {
   return marketplaceRequest(`/v1/directory/me/referrals/${encodeURIComponent(referralEntryId)}/listing`, {
     method: "POST", body: { matchingMode, wantedProviderIds },
