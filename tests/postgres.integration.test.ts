@@ -117,12 +117,13 @@ beforeAll(async () => {
   await pool.query(migration6);
   // Production migrations grant permissions to this shared runtime role.
   // Create it once in the dedicated integration database; preserve it across CI reruns.
-  await pool.query(`DO $
-  BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'referral_exchange_marketplace_runtime') THEN
-      EXECUTE 'CREATE ROLE referral_exchange_marketplace_runtime NOLOGIN';
-    END IF;
-  END $`);
+  const sharedRuntimeRole = await pool.query(
+    "SELECT 1 FROM pg_roles WHERE rolname=$1",
+    ["referral_exchange_marketplace_runtime"],
+  );
+  if (sharedRuntimeRole.rowCount === 0) {
+    await pool.query("CREATE ROLE referral_exchange_marketplace_runtime NOLOGIN");
+  }
   await pool.query(migration12);
   await pool.query(migration13);
   await pool.query(migration14);
