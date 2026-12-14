@@ -54,8 +54,8 @@ function App() {
   });
   const [proposalReviewNote, setProposalReviewNote] = useState("");
   const [providerProposalForm, setProviderProposalForm] = useState({
-    providerName: "", providerCategory: "", officialWebsite: "", programName: "",
-    countryCode: "PL", locale: "pl-PL", currency: "PLN", rewardType: "cash",
+    providerName: "", providerCategory: "", officialWebsite: "",
+    rewardType: "cash",
     rewardValue: "", rewardDescription: "", companyDescription: "",
     referralMechanics: "", eligibilityAndConditions: "", termsUrl: "",
     evidenceUrl: "", submitterNote: "",
@@ -355,11 +355,11 @@ function App() {
       providerName: providerProposalForm.providerName,
       providerCategory: providerProposalForm.providerCategory,
       officialWebsite: providerProposalForm.officialWebsite,
-      programName: providerProposalForm.programName,
+      programName: "Program poleceń",
       countryMarkets: [{
-        countryCode: providerProposalForm.countryCode,
-        locale: providerProposalForm.locale,
-        currency: providerProposalForm.currency,
+        countryCode: "PL",
+        locale: "pl-PL",
+        currency: "PLN",
         rewardType: providerProposalForm.rewardType,
         rewardValue: providerProposalForm.rewardValue,
         rewardDescription: providerProposalForm.rewardDescription,
@@ -373,8 +373,8 @@ function App() {
     }), "Propozycja dostawcy została wysłana do ręcznej weryfikacji.");
     if (result?.ok) {
       setProviderProposalForm({
-        providerName: "", providerCategory: "", officialWebsite: "", programName: "",
-        countryCode: "PL", locale: "pl-PL", currency: "PLN", rewardType: "cash",
+        providerName: "", providerCategory: "", officialWebsite: "",
+        rewardType: "cash",
         rewardValue: "", rewardDescription: "", companyDescription: "",
         referralMechanics: "", eligibilityAndConditions: "", termsUrl: "",
         evidenceUrl: "", submitterNote: "",
@@ -631,15 +631,14 @@ function App() {
       </div>}
 
       {activeTab === "wizard" && <div className="rx-wizard">
-        <div className="rx-wizard-top"><button className="rx-back" onClick={() => createStep === 1 ? setActiveTab("start") : setCreateStep(v => v-1)}>← Wróć</button><div className="rx-crumb">Dodaj referral <span>/</span> <b>{createDestination === "directory" ? "Katalog" : "Giełda"}</b></div>
-          <div className="rx-stepper">{["Dostawca","Formularz","Podsumowanie"].map((label,i)=><React.Fragment key={label}><div className={createStep >= i+1 ? "active" : ""}><span>{createStep > i+1 ? "✓" : i+1}</span><small>{label}</small></div>{i<2 && <i className={createStep > i+1 ? "filled" : ""}/>}</React.Fragment>)}</div>
+        <div className="rx-wizard-top"><div className="rx-stepper">{["Dostawca","Formularz","Podsumowanie"].map((label,i)=><React.Fragment key={label}><div className={createStep >= i+1 ? "active" : ""}><span>{createStep > i+1 ? "✓" : i+1}</span><small>{label}</small></div>{i<2 && <i className={createStep > i+1 ? "filled" : ""}/>}</React.Fragment>)}</div>
         </div>
         <div className="rx-wizard-card">
           {createStep === 1 && <>
             <h1>Jaki dostawca?</h1><p className="rx-subtitle">Wybierz, do jakiego serwisu chcesz dodać referral.</p>
             <div className="rx-search"><span>⌕</span><input value={providerSearch} onChange={e=>setProviderSearch(e.target.value)} placeholder="Wybierz lub wyszukaj dostawcę"/></div>
             <div className="rx-provider-list">{providers.filter(p=>p.providerName.toLowerCase().includes(providerSearch.toLowerCase())).map(p=><button key={p.providerId} className={selectedProviderId===p.providerId ? "selected" : ""} onClick={()=>{setSelectedProviderId(p.providerId);const prog=p.programs?.[0];setSelectedProgramId(prog?.programId||"");setSelectedVariantId(prog?.variants?.[0]?.variantId||"");setCreateStep(2);}}><span className="rx-provider-logo">{p.providerName.slice(0,1).toUpperCase()}</span><b>{p.providerName}</b><small>{p.programs?.length || 0} programów</small><span className="rx-chevron">›</span></button>)}</div>
-            <button className="rx-propose" onClick={()=>{setActiveTab("propose-provider");refreshMyProviderProposals().catch(e=>setError(e.message));}}>＋ Zaproponuj nowego dostawcę <span>›</span></button>
+            <button className="rx-propose" onClick={()=>{setActiveTab("propose-provider");refreshMyProviderProposals().catch(e=>setError(e.message));}}>＋ Zaproponuj innego dostawcę <span>›</span></button>
             {!providers.length && <p className="rx-empty-note">Katalog dostawców jest pusty. Możesz zaproponować nowego dostawcę.</p>}
           </>}
           {createStep === 2 && <>
@@ -695,23 +694,19 @@ function App() {
         </article>)}</div> : <div className="empty-state"><span>⌕</span><h3>Katalog jest jeszcze pusty</h3><p>Nowi dostawcy pojawią się po ręcznym zatwierdzeniu przez administrację.</p>{user && <button onClick={() => setActiveTab("propose-provider")}>Zaproponuj dostawcę</button>}</div>}
       </div>}
 
-      {activeTab === "propose-provider" && <div className="create-layout">
-        <div><p className="market-kicker">ZGŁOSZENIE DO KATALOGU</p><h2>Zaproponuj nowego dostawcę</h2><p>To nie jest formularz dodawania oferty. Twoje zgłoszenie zobaczy wyłącznie administracja. Po zatwierdzeniu dostawca i program będą dostępne dla wszystkich użytkowników.</p><div className="security-note"><b>Ważne</b><span>Nie podawaj tutaj własnego linku ani kodu polecającego. Zgłoszenie nie publikuje oferty.</span></div>
+      {activeTab === "propose-provider" && <div className="market-section provider-proposal-page">
+        <div className="section-heading"><div><p className="market-kicker">ZGŁOSZENIE DO KATALOGU</p><h2>Zaproponuj innego dostawcę</h2><p>Dodaj markę, której brakuje w katalogu. Zgłoszenie trafi do administracji i nie opublikuje automatycznie Twojego referrala.</p></div><button type="button" className="outline-button" onClick={()=>setActiveTab("wizard")}>← Wróć do dodawania</button></div>
+        <div className="provider-proposal-layout">
+        <div className="provider-proposal-intro"><div className="security-note"><b>Ważne</b><span>Nie podawaj tutaj własnego linku ani kodu polecającego. Zgłoszenie służy wyłącznie do uzupełnienia katalogu dostawców.</span></div>
           <h3>Moje zgłoszenia</h3>{myProviderProposals.length ? myProviderProposals.map(p=><div className="provider-program-line" key={p.proposalId}><b>{p.providerName} · {p.programName}</b><small>{({pending_review:"Oczekuje na weryfikację",needs_changes:"Wymaga uzupełnienia",approved:"Zatwierdzono",rejected:"Odrzucono"})[p.status] || p.status}</small>{p.reviewNote && <p>{p.reviewNote}</p>}</div>) : <p>Nie wysłano jeszcze żadnej propozycji.</p>}
         </div>
-        <form className="market-form create-card" onSubmit={submitProviderProposal}>
+        <form className="market-form create-card provider-proposal-form" onSubmit={submitProviderProposal}>
           <label>Nazwa dostawcy / marki<input required minLength="2" maxLength="160" value={providerProposalForm.providerName} onChange={e=>setProviderProposalForm({...providerProposalForm,providerName:e.target.value})}/></label>
           <label>Kategoria działalności<input required minLength="2" maxLength="80" value={providerProposalForm.providerCategory} onChange={e=>setProviderProposalForm({...providerProposalForm,providerCategory:e.target.value})} placeholder="Np. fintech, e-commerce, telekomunikacja"/></label>
           <label>Oficjalna strona dostawcy<input required type="url" value={providerProposalForm.officialWebsite} onChange={e=>setProviderProposalForm({...providerProposalForm,officialWebsite:e.target.value})} placeholder="https://firma.example"/></label>
-          <label>Nazwa programu poleceń<input required minLength="2" maxLength="160" value={providerProposalForm.programName} onChange={e=>setProviderProposalForm({...providerProposalForm,programName:e.target.value})}/></label>
           <label>Opis firmy<textarea required minLength="20" maxLength="3000" rows="3" value={providerProposalForm.companyDescription} onChange={e=>setProviderProposalForm({...providerProposalForm,companyDescription:e.target.value})}/></label>
           <label>Jak działa referral? (krok po kroku)<textarea required minLength="20" maxLength="4000" rows="4" value={providerProposalForm.referralMechanics} onChange={e=>setProviderProposalForm({...providerProposalForm,referralMechanics:e.target.value})}/></label>
-          <div className="form-divider"><span>WARIANT RYNKOWY I NAGRODA</span></div>
-          <div className="abuse-threshold-grid">
-            <label>Kraj<input required maxLength="2" value={providerProposalForm.countryCode} onChange={e=>setProviderProposalForm({...providerProposalForm,countryCode:e.target.value.toUpperCase()})}/></label>
-            <label>Język / locale<input required value={providerProposalForm.locale} onChange={e=>setProviderProposalForm({...providerProposalForm,locale:e.target.value})}/></label>
-            <label>Waluta<input required maxLength="3" value={providerProposalForm.currency} onChange={e=>setProviderProposalForm({...providerProposalForm,currency:e.target.value.toUpperCase()})}/></label>
-          </div>
+          <div className="form-divider"><span>INFORMACJE O NAGRODZIE</span></div>
           <label>Rodzaj nagrody<select value={providerProposalForm.rewardType} onChange={e=>setProviderProposalForm({...providerProposalForm,rewardType:e.target.value})}><option value="cash">Gotówka / premia</option><option value="discount">Rabat</option><option value="points">Punkty / cashback</option><option value="stock">Akcje / instrumenty</option><option value="product">Produkt / usługa</option><option value="other">Inna nagroda</option></select></label>
           <label>Wartość nagrody<input maxLength="160" value={providerProposalForm.rewardValue} onChange={e=>setProviderProposalForm({...providerProposalForm,rewardValue:e.target.value})} placeholder="Np. 50"/></label>
           <label>Opis nagrody i warunków<textarea required minLength="10" maxLength="1000" rows="3" value={providerProposalForm.rewardDescription} onChange={e=>setProviderProposalForm({...providerProposalForm,rewardDescription:e.target.value})}/></label>
@@ -722,6 +717,7 @@ function App() {
           <button className="form-submit" disabled={busy}>{busy ? "Wysyłam…" : "Wyślij do weryfikacji →"}</button>
           <small className="form-note">Limit antyspamowy: maksymalnie 2 zgłoszenia na konto w ciągu 30 dni.</small>
         </form>
+        </div>
       </div>}
 
 
