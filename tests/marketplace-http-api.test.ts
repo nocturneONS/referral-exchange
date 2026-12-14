@@ -579,7 +579,7 @@ describe("marketplace HTTP command API", () => {
     expect(submitted.status).toBe(201);
     expect(await submitted.json()).toEqual({ data: { proposalId: "proposal-123", status: "pending_review" } });
     expect(providerCatalog.submitProposal).toHaveBeenCalledWith(expect.objectContaining({
-      accountId, providerName: "Example Provider", programName: "Invite friends", countryMarkets: body.countryMarkets,
+      accountId, idempotencyKey: "proposal-test-0002", providerName: "Example Provider", programName: "Invite friends", countryMarkets: body.countryMarkets,
     }));
     const tooManyMarkets = await handler(request("/v1/me/provider-proposals", {
       ...body, countryMarkets: Array.from({ length: 21 }, (_, index) => ({
