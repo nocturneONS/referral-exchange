@@ -256,6 +256,8 @@ beforeAll(async () => {
     [migration20Owner],
   );
   expect(archivedMembership.rows[0].count).toBe(0);
+  const archivedOfferDiscovery = await migration20Service.listActiveOffers({ limit: 50, offset: 0 });
+  expect(archivedOfferDiscovery.some(offer => offer.offerId === migration20Offer)).toBe(false);
   const preservedExchange = await pool.query(
     "SELECT count(*)::int AS count FROM exchanges WHERE exchange_id=$1::uuid AND offer_id=$2::uuid",
     [migration20Exchange, migration20Offer],
