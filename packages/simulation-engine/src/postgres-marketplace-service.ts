@@ -579,7 +579,7 @@ export class PostgresMarketplaceService {
   async listActiveOffers(input: { programId?: string; viewerAccountId?: string; limit?: number; offset?: number } = {}): Promise<Array<{
     offerId: string; title: string; description: string; rewardSummary: string;
     programId: string; programName: string; providerKey: string; ownerHandle: string;
-    createdAt: string; publishedAt: string; matchingMode: string; wantedProviderIds: string[]; matchingMode: string; wantedProviderIds: string[];
+    createdAt: string; publishedAt: string; matchingMode: string; wantedProviderIds: string[];
   }>> {
     const limit = Math.max(1, Math.min(50, Math.trunc(input.limit ?? 20)));
     const offset = Math.max(0, Math.min(10_000, Math.trunc(input.offset ?? 0)));
@@ -592,7 +592,6 @@ export class PostgresMarketplaceService {
         program_id: string; program_name: string; provider_key: string; owner_handle: string;
         created_at: Date | string; published_at: Date | string;
         matching_mode: string | null; wanted_provider_ids: string[];
-        matching_mode: string | null; wanted_provider_ids: string[];
       }>(
         `SELECT o.offer_id, o.title, o.description, o.reward_summary, p.program_id,
                 p.program_name, p.provider_key, a.handle_normalized AS owner_handle,
@@ -602,11 +601,6 @@ export class PostgresMarketplaceService {
                    SELECT wanted.provider_id::text FROM marketplace_listing_wanted_providers wanted
                    WHERE wanted.listing_id=listing.listing_id ORDER BY wanted.provider_id
                  ), ARRAY[]::text[]) AS wanted_provider_ids,
-                 COALESCE(listing.matching_mode,'open_to_proposals') AS matching_mode,
-                 COALESCE(ARRAY(
-                   SELECT wanted.provider_id::text FROM marketplace_listing_wanted_providers wanted
-                   WHERE wanted.listing_id=listing.listing_id ORDER BY wanted.provider_id
-                 ), ARRAY[]::text[]) AS wanted_provider_ids
           FROM referral_offers o
          JOIN referral_programs p ON p.program_id = o.program_id AND p.program_status = 'active'
          JOIN referral_providers provider ON provider.provider_id = p.provider_id AND provider.status = 'active'
@@ -631,8 +625,6 @@ export class PostgresMarketplaceService {
         ownerHandle: row.owner_handle, createdAt: new Date(row.created_at).toISOString(),
         publishedAt: new Date(row.published_at).toISOString(),
         matchingMode: row.matching_mode || 'open_to_proposals',
-        wantedProviderIds: row.wanted_provider_ids || [],
-        matchingMode: row.matching_mode || "open_to_proposals",
         wantedProviderIds: row.wanted_provider_ids || [],
       }));
     } finally { client.release(); }
