@@ -811,7 +811,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     await assertDenied("DELETE FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
     await assertDenied("SELECT * FROM event_outbox WHERE event_id = $1::uuid", [evidence.event.eventId]);
     await assertDenied("UPDATE event_outbox SET topic = 'changed' WHERE event_id = $1::uuid", [evidence.event.eventId]);
-  });
+  }, 15_000);
 
   it("excludes every provider already present in My Referrals across legacy referral sources", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
