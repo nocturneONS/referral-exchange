@@ -680,13 +680,13 @@ export class PostgresMarketplaceService {
       }>(
         `SELECT o.referral_url_ciphertext, o.referral_code_ciphertext, o.encryption_key_ref
          FROM exchanges e
-         JOIN referral_offers o ON o.offer_id = e.offer_id
-         JOIN accounts requester ON requester.account_id = e.requester_account_id
-           AND requester.account_status = 'active'
-         WHERE e.exchange_id = $1::uuid
-           AND e.requester_account_id = $2::uuid
-           AND e.exchange_status IN ('accepted', 'in_progress', 'completed')
-           AND (o.referral_url_ciphertext IS NOT NULL OR o.referral_code_ciphertext IS NOT NULL)
+          JOIN referral_offers o ON o.offer_id = e.offer_id
+          JOIN accounts participant ON participant.account_id = $2::uuid
+            AND participant.account_status = 'active'
+          WHERE e.exchange_id = $1::uuid
+            AND (e.requester_account_id = $2::uuid OR e.owner_account_id = $2::uuid)
+            AND e.exchange_status IN ('accepted', 'in_progress', 'completed')
+            AND (o.referral_url_ciphertext IS NOT NULL OR o.referral_code_ciphertext IS NOT NULL)
          LIMIT 1`,
         [input.exchangeId, input.accountId],
       );
