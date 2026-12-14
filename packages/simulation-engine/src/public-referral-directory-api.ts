@@ -415,7 +415,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
                  reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref
           FROM referral_entries
           WHERE referral_entry_id=$2 AND owner_account_id=$1
-            AND validation_status='verified' AND catalog_status='published' AND archived_at IS NULL
+            AND validation_status IN ('verified','legacy_moderated') AND catalog_status='published' AND archived_at IS NULL
         ), offer AS (
           INSERT INTO referral_offers (
             owner_account_id, program_id, market_variant_id, title, description, reward_summary,
