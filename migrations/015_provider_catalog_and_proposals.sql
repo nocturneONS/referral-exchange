@@ -25,9 +25,19 @@ FROM referral_providers rp
 WHERE p.provider_id IS NULL AND rp.provider_key = p.provider_key;
 CREATE INDEX IF NOT EXISTS referral_programs_provider_status_idx
   ON referral_programs (provider_id, program_status);
-ALTER TABLE referral_programs
-  ADD CONSTRAINT referral_programs_provider_id_required
-  CHECK (provider_id IS NOT NULL) NOT VALID;
+DO $provider_guard$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'referral_programs_provider_id_required'
+      AND conrelid = 'public.referral_programs'::regclass
+  ) THEN
+    ALTER TABLE referral_programs
+      ADD CONSTRAINT referral_programs_provider_id_required
+      CHECK (provider_id IS NOT NULL) NOT VALID;
+  END IF;
+END
+$provider_guard$;
 ALTER TABLE referral_programs VALIDATE CONSTRAINT referral_programs_provider_id_required;
 
 CREATE TABLE IF NOT EXISTS program_market_variants (
@@ -53,11 +63,21 @@ CREATE INDEX IF NOT EXISTS program_market_variants_discovery_idx
 
 ALTER TABLE referral_offers
   ADD COLUMN IF NOT EXISTS market_variant_id uuid;
-ALTER TABLE referral_offers
-  ADD CONSTRAINT referral_offers_program_variant_fk
-  FOREIGN KEY (program_id, market_variant_id)
-  REFERENCES program_market_variants(program_id, variant_id)
-  ON DELETE RESTRICT;
+DO $offer_variant_guard$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'referral_offers_program_variant_fk'
+      AND conrelid = 'public.referral_offers'::regclass
+  ) THEN
+    ALTER TABLE referral_offers
+      ADD CONSTRAINT referral_offers_program_variant_fk
+      FOREIGN KEY (program_id, market_variant_id)
+      REFERENCES program_market_variants(program_id, variant_id)
+      ON DELETE RESTRICT;
+  END IF;
+END
+$offer_variant_guard$;
 CREATE INDEX IF NOT EXISTS referral_offers_market_variant_idx
   ON referral_offers (market_variant_id, offer_status);
 
