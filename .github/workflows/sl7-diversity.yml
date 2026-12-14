@@ -42,6 +42,9 @@ on:
         default: "2026-12-14T10:00:00.000Z"
         type: string
 
+permissions:
+  contents: read
+
 concurrency:
   group: sl7-diversity-${{ github.ref }}
   cancel-in-progress: false
