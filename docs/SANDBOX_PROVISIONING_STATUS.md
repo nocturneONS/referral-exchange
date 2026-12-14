@@ -22,6 +22,7 @@ This is a new synthetic-only project. The legacy `referral-exchange-test` projec
 - Created active platform event source `referral-exchange-sandbox-platform-v1` using `platform_internal` authentication and granted it 17 platform-owned event types.
 - Added the GitHub Pages origin `https://nocturneons.github.io` and Vite local origin `http://localhost:5173` to Neon Auth's trusted-origin list.
 - Audited all 21 Cloudflare Workers for rate-limit bindings. The four proposed namespace IDs were not in use by existing Worker bindings.
+- Created Cloudflare Hyperdrive config `referral-exchange-sandbox` (`ee22434d7781446c8e05956d616f6fca`) pointing to the new sandbox database through the dedicated LOGIN principal. Query caching is disabled and the origin connection limit is 5. The credential was entered through the Cloudflare dashboard and is not stored in repository files.
 
 ## Legacy public Worker containment
 
@@ -35,7 +36,6 @@ The existing Cloudflare Worker `referral-exchange-api-test` had `workers.dev` en
 ## Not yet completed
 
 - No synthetic Neon Auth users or Marketplace application accounts have been created. The available Neon Auth user-provisioning action creates passwordless users; these are not treated as usable test accounts.
-- Created Cloudflare Hyperdrive config `referral-exchange-sandbox` (`ee22434d7781446c8e05956d616f6fca`) pointing to the new sandbox database through the dedicated LOGIN principal. Query caching is disabled and the origin connection limit is 5. The credential was entered through the Cloudflare dashboard and is not stored in repository files.
 - No new Cloudflare Worker has been deployed. The repository deployment gate remains disabled.
 - The new deployment workflow targets the distinct Worker name `referral-exchange-sandbox-api` to avoid overwriting the legacy Worker.
 - No production resource, database, custom domain, or production deployment was changed.
@@ -43,10 +43,15 @@ The existing Cloudflare Worker `referral-exchange-api-test` had `workers.dev` en
 ## Next safe steps
 
 1. Provision real test identities through Neon Auth sign-up/sign-in, with credentials held in an appropriate secret store rather than source control or logs. The passwordless Neon admin user-creation action is not suitable.
-2. Create the dedicated Hyperdrive config using the sandbox LOGIN principal, with query caching disabled for auth and transactional Marketplace traffic.
-3. Attach Hyperdrive `ee22434d7781446c8e05956d616f6fca` as `REFERRAL_EXCHANGE_DB` and bind the four rate limiters to the new sandbox Worker; verify all bindings.
+2. Attach Hyperdrive `ee22434d7781446c8e05956d616f6fca` as `REFERRAL_EXCHANGE_DB` and bind the four rate limiters to the new sandbox Worker; verify all bindings.
 4. Run authenticated HTTP E2E tests for admin, owner, requester, second bot and outsider identities.
 5. Keep deployment manual and gated; public Worker deployment requires separate explicit approval.
+
+## Deployment consistency fixes (2026-12-14)
+
+- Corrected the GitHub Pages auth smoke-test workflow to use the isolated Neon Auth base URL and JWKS endpoint instead of the stale legacy project endpoint.
+- Made the Worker health endpoint service label environment-configurable. The sandbox deployment workflow sets `WORKER_SERVICE_NAME=referral-exchange-sandbox-api`, and the Worker unit test covers that setting.
+- The deployment workflow still does not run automatically, and Cloudflare currently has no deployed `referral-exchange-sandbox-api` script. No public sandbox Worker was created.
 
 ## CI isolation correction (2026-12-14)
 
