@@ -353,6 +353,33 @@ beforeAll(async () => {
 }, 30_000);
 
 describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and outbox", () => {
+  it("grants administrator capability only through explicit database membership", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const insertAccount = async (prefix: string) => {
+      const result = await pool!.query(
+        "INSERT INTO accounts (auth_provider, auth_subject_id, handle_normalized, display_name) VALUES ('admin-membership-test', $1, $2, $3) RETURNING account_id",
+        [prefix + suffix, prefix + "_" + suffix, prefix + " test account"],
+      );
+      return result.rows[0].account_id as string;
+    };
+    const adminAccount = await insertAccount("explicit-admin");
+    const regularAccount = await insertAccount("ordinary-member");
+    const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: "admin-membership-integration" });
+
+    expect(await service.isMarketplaceAdmin(adminAccount)).toBe(false);
+    expect(await service.isMarketplaceAdmin(regularAccount)).toBe(false);
+
+    await pool!.query(
+      "INSERT INTO marketplace_admin_accounts (account_id, created_by) VALUES ($1::uuid, $1::uuid)",
+      [adminAccount],
+    );
+    expect(await service.isMarketplaceAdmin(adminAccount)).toBe(true);
+    expect(await service.isMarketplaceAdmin(regularAccount)).toBe(false);
+
+    await pool!.query("DELETE FROM marketplace_admin_accounts WHERE account_id = $1::uuid", [adminAccount]);
+    expect(await service.isMarketplaceAdmin(adminAccount)).toBe(false);
+  });
+
 
 
   it("runs idempotent marketplace commands and provider-confirmed completion atomically with the event ledger", async () => {
