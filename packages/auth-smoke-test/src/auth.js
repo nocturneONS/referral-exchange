@@ -367,6 +367,16 @@ export async function directoryMyReferrals() {
 export async function directoryUpdateReferral(referralId, status) {
   return marketplaceRequest(`/v1/directory/me/referrals/${encodeURIComponent(referralId)}`, { method: "PATCH", body: { status } });
 }
+export async function directoryCreateListing(referralEntryId, { matchingMode = "open_to_proposals", wantedProviderIds = [] } = {}) {
+  return marketplaceRequest(`/v1/directory/me/referrals/${encodeURIComponent(referralEntryId)}/listing`, {
+    method: "POST", body: { matchingMode, wantedProviderIds },
+  });
+}
+export async function directoryUpdateListing(referralEntryId, status) {
+  return marketplaceRequest(`/v1/directory/me/referrals/${encodeURIComponent(referralEntryId)}/listing`, {
+    method: "PATCH", body: { status },
+  });
+}
 export async function directoryReportReferral(body) {
   return marketplaceRequest("/v1/directory/reports", { method: "POST", body });
 }
