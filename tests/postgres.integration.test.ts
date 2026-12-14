@@ -200,7 +200,7 @@ beforeAll(async () => {
   await pool.query(migration20);
   await pool.query(migration21);
   const migration20Audit = await pool.query(
-    `SELECT e.legacy_source_type, e.validation_status, e.catalog_status,
+    `SELECT e.referral_entry_id, e.legacy_source_type, e.validation_status, e.catalog_status,
             l.listing_status, l.legacy_offer_id,
             e.referral_url_ciphertext IS NOT NULL AS has_ciphertext
      FROM referral_entries e
