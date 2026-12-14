@@ -82,6 +82,9 @@ function App() {
   const [wizardForm, setWizardForm] = useState({ title: "", description: "", rewardSummary: "", referralUrl: "", referralCode: "", category: "Finanse" });
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("Wszystkie");
+  const [exchangeTypeFilter, setExchangeTypeFilter] = useState("all");
+  const [exchangeSort, setExchangeSort] = useState("newest");
+  const [selectedExchangeOffer, setSelectedExchangeOffer] = useState(null);
   const [offerForm, setOfferForm] = useState({ title: "", description: "", rewardSummary: "", referralUrl: "", referralCode: "" });
   const [createdOfferId, setCreatedOfferId] = useState("");
   const [revealedReferral, setRevealedReferral] = useState(null);
@@ -273,8 +276,9 @@ function App() {
     const matchesQuery = haystack.includes(query.toLowerCase());
     const categoryTerms = {"Finanse":["bank","finans","konto","inwest","krypto"],"Inwestycje":["inwest","akcj","makler","trading","krypto"],"E-commerce":["sklep","e-commerce","ecommerce","shop","zakup"],"Przelewy":["przelew","transfer","walut","remit","wise"]};
     const terms = categoryTerms[selectedCategory];
-    return matchesQuery && (!terms || terms.some(term => haystack.includes(term)));
-  }), [offers, query, selectedCategory]);
+    const matchesType = exchangeTypeFilter === "all" || (exchangeTypeFilter === "wanted_providers" && o.matchingMode === "wanted_providers") || (exchangeTypeFilter === "open" && o.matchingMode !== "wanted_providers");
+    return matchesQuery && matchesType && (!terms || terms.some(term => haystack.includes(term)));
+  }), [offers, query, selectedCategory, exchangeTypeFilter]).sort((a,b) => exchangeSort === "oldest" ? new Date(a.createdAt || 0)-new Date(b.createdAt || 0) : new Date(b.createdAt || 0)-new Date(a.createdAt || 0));
 
   async function refreshAdminData(filters = riskFilters) {
     const [overview, accounts, audit] = await Promise.all([
@@ -574,11 +578,11 @@ function App() {
       </div>
     </header>
 
-    {activeTab === "discover" && <section className="market-hero marketplace-hero">
-      <div className="marketplace-hero-copy"><p className="market-kicker">REFERRAL EXCHANGE · POLSKA</p><h1>Marketplace<br/><em>zweryfikowanych poleceń</em></h1><p className="market-lead">Wymieniaj polecenia z osobami o potwierdzonej historii. Linki i kody są chronione do momentu akceptacji wymiany.</p></div>
-      <div className="marketplace-trust"><span className="trust-icon">✓</span><div><b>{offers.length.toLocaleString("pl-PL")} aktywnych ofert</b><small>{providerCatalog.length} dostawców w katalogu</small></div></div>
-      <div className="marketplace-search"><span aria-hidden="true">⌕</span><input value={query} onChange={e => setQuery(e.target.value)} placeholder="Szukaj po nazwie dostawcy (np. Revolut, Wise, Trading 212, Shopify)…" aria-label="Szukaj ofert"/></div>
-      <div className="marketplace-categories" role="group" aria-label="Kategorie ofert">{["Wszystkie","Finanse","Inwestycje","E-commerce","Przelewy"].map(category => <button key={category} className={selectedCategory === category ? "category-active" : ""} onClick={() => setSelectedCategory(category)}>{category}</button>)}</div>
+    {activeTab === "discover" && <section className="market-hero marketplace-hero exchange-hero">
+      <div className="marketplace-hero-copy">
+        <h1>Marketplace<br/><em>zweryfikowanych poleceń</em></h1>
+        <p className="market-lead">Wymieniaj polecenia z osobami o potwierdzonej historii. Linki i kody są chronione do momentu akceptacji wymiany.</p>
+      </div>
     </section>}
 
     {(notice || error) && <div className={error ? "market-alert alert-error" : "market-alert"}>{error || notice}<button onClick={() => {setError("");setNotice("");}}>×</button></div>}
@@ -663,23 +667,23 @@ function App() {
           {createStep === 4 && <div className="rx-success"><span>✓</span><h1>Dodano do Moich poleceń</h1><p>{createdReferralResult?.validationStatus === "verified" ? "Link przeszedł automatyczną weryfikację i został opublikowany w Katalogu. Możesz go teraz wystawić na Giełdzie z poziomu Moich poleceń." : createdReferralResult?.validationStatus === "rejected" ? "Link nie spełnia zatwierdzonych reguł dostawcy. Nie został opublikowany. Sprawdź dane i dodaj poprawny link." : "Wpis został zapisany. Ponieważ nie ma zatwierdzonej reguły lub link wymaga dodatkowego sprawdzenia, pozostaje niepubliczny do czasu weryfikacji."}</p><button className="secondary" onClick={()=>{setActiveTab("my-referrals");setCreateStep(1);setWizardForm({title:"",description:"",rewardSummary:"",referralUrl:"",referralCode:"",category:"Finanse"});refreshMyOffers().catch(e=>setError(e.message));refreshMyDirectoryReferrals().catch(e=>setError(e.message));}}>Otwórz Moje polecenia →</button></div>}
         </div>
       </div>}
-      {activeTab === "discover" && <div className="market-section marketplace-results">
-        <aside className="marketplace-filters">
-          <div className="filters-heading"><b>Filtry</b><button onClick={() => {setQuery("");setSelectedCategory("Wszystkie");}}>Wyczyść</button></div>
-          <div className="filter-group"><b>Kategoria</b>{["Wszystkie","Finanse","Inwestycje","E-commerce","Przelewy"].map(category => <button key={category} className={selectedCategory === category ? "filter-choice selected" : "filter-choice"} onClick={() => setSelectedCategory(category)}><span className="filter-radio"/>{category}</button>)}</div>
-          <div className="filter-group"><b>Bezpieczeństwo</b><div className="filter-info"><span>✓</span><p>Oferty w katalogu są powiązane z zatwierdzonymi dostawcami.</p></div></div>
-          <div className="filter-group"><b>Ochrona linków</b><div className="filter-info"><span>⌑</span><p>Dane referralowe są udostępniane dopiero po akceptacji wymiany.</p></div></div>
-        </aside>
+      {activeTab === "discover" && <div className="market-section marketplace-results exchange-page">
+        <div className="exchange-toolbar">
+          <label className="exchange-search"><span aria-hidden="true">⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Szukaj ofert na giełdzie…" aria-label="Szukaj ofert na giełdzie"/></label>
+          <select aria-label="Kategoria" value={selectedCategory} onChange={e=>setSelectedCategory(e.target.value)}>{["Wszystkie","Finanse","Inwestycje","E-commerce","Przelewy"].map(category=><option key={category} value={category}>{category === "Wszystkie" ? "Kategoria: Wszystkie" : category}</option>)}</select>
+          <select aria-label="Typ oferty" value={exchangeTypeFilter} onChange={e=>setExchangeTypeFilter(e.target.value)}><option value="all">Typ oferty: Wszystkie</option><option value="wanted_providers">Szukam konkretnego dostawcy</option><option value="open">Otwarta na wymianę</option></select>
+          <select aria-label="Sortowanie" value={exchangeSort} onChange={e=>setExchangeSort(e.target.value)}><option value="newest">Najnowsze</option><option value="oldest">Najstarsze</option></select>
+        </div>
         <div className="marketplace-listing">
-          <div className="listing-toolbar"><span>Wyświetlono <b>{filteredOffers.length}</b> {filteredOffers.length === 1 ? "ofertę" : "ofert"}</span><button className="outline-button" disabled={busy} onClick={() => task(refreshOffers, "Lista ofert odświeżona.")}>↻ Odśwież</button></div>
-          {filteredOffers.length ? <div className="offer-grid">{filteredOffers.map(offer => <article className="offer-card" key={offer.offerId}>
-            <div className="offer-card-top"><div className="provider-identity"><span className="provider-logo">{String(offer.providerKey || "R").slice(0,1).toUpperCase()}</span><div><b>{offer.providerKey}</b><small>{offer.programName}</small></div></div><span className="verified-tag">✓ Zweryfikowana</span></div>
-            <p className="offer-match-policy">{offer.matchingMode === "wanted_providers"
-              ? "Właściciel oczekuje: " + (offer.wantedProviderIds || []).map(id => providerCatalog.find(provider => provider.providerId === id)?.providerName).filter(Boolean).join(", ")
-              : "Otwarta na propozycje wymiany"}</p>
-            <div className="reward-box"><small>PREMIA ZA POLECENIE</small><b>{offer.rewardSummary || offer.title}</b><p>{offer.description || "Warunki programu sprawdź przed rozpoczęciem wymiany."}</p></div>
-            <div className="offer-card-footer"><div className="seller-identity"><span className="seller-avatar">{String(offer.ownerHandle || "U").slice(0,1).toUpperCase()}</span><span><b>@{offer.ownerHandle}</b><small>Użytkownik Referral Exchange</small></span></div><button disabled={busy || !user} onClick={() => requestExchange(offer.offerId)}>{user ? "Poproś o wymianę" : "Zaloguj się"}</button></div>
+          <div className="listing-toolbar"><span>Oferty na giełdzie · <b>{filteredOffers.length}</b></span><button className="outline-button" disabled={busy} onClick={() => task(refreshOffers, "Lista ofert odświeżona.")}>↻ Odśwież</button></div>
+          {filteredOffers.length ? <div className="offer-grid exchange-offer-list">{filteredOffers.map(offer => <article className="offer-card exchange-row" key={offer.offerId}>
+            <div className="offer-card-top"><div className="provider-identity"><span className="provider-logo">{String(offer.providerKey || "R").slice(0,1).toUpperCase()}</span><div><b>{offer.providerKey}</b><small>{offer.rewardSummary || offer.programName || offer.title}</small></div></div></div>
+            <span className="exchange-category">{offer.category || offer.providerCategory || "Polecenie"}</span>
+            <span className={"exchange-status-pill " + (offer.matchingMode === "wanted_providers" ? "is-wanted" : "is-open")}>{offer.matchingMode === "wanted_providers" ? "Na wymianę" : "Na sprzedaż"}</span>
+            <div className="exchange-value"><small>Wartość</small><b>{offer.rewardSummary || offer.title || "—"}</b></div>
+            <div className="exchange-row-actions"><button type="button" className="icon-action" aria-label="Szczegóły oferty" title="Szczegóły oferty" onClick={()=>setSelectedExchangeOffer(offer)}>◉</button><button type="button" className="icon-action primary" aria-label="Poproś o wymianę" title="Poproś o wymianę" disabled={busy || !user} onClick={() => requestExchange(offer.offerId)}>⇄</button></div>
           </article>)}</div> : <div className="empty-state"><span>⌕</span><h3>Nie znaleziono ofert</h3><p>Spróbuj zmienić kategorię lub wyszukiwaną frazę.</p></div>}
+          {selectedExchangeOffer && <div className="exchange-detail-panel"><button type="button" className="detail-close" onClick={()=>setSelectedExchangeOffer(null)}>×</button><h3>{selectedExchangeOffer.providerKey}</h3><p>{selectedExchangeOffer.description || selectedExchangeOffer.rewardSummary}</p><small>{selectedExchangeOffer.ownerHandle ? "@" + selectedExchangeOffer.ownerHandle : ""}</small><button type="button" disabled={busy || !user} onClick={()=>requestExchange(selectedExchangeOffer.offerId)}>{user ? "Poproś o wymianę" : "Zaloguj się"}</button></div>}
         </div>
       </div>}
 
