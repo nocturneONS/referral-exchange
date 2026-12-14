@@ -796,7 +796,8 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       providerKey: "limited-provider-" + suffix, providerReference: "external-" + suffix,
       evidenceEventId: evidence.event.eventId,
     });
-    // A second exchange exercises manual two-party completion under the restricted runtime role.    const manualExchangeId = await service.requestExchange({
+    // A second exchange exercises manual two-party completion under the restricted runtime role.
+    const manualExchangeId = await service.requestExchange({
       actorAccountId: requester, idempotencyKey: "manual-request-" + suffix, entityId: offerId,
     });
     await service.acceptExchange({
