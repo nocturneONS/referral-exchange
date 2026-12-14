@@ -322,7 +322,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         if (!identity || !identity.authProvider || !identity.subjectId || !identity.handle || !identity.displayName) {
           throw new HttpError(401, "Authentication did not provide a verified account identity");
         }
-        idempotencyKey(request);
+        const proposalIdempotencyKey = idempotencyKey(request);
         const body = await readJson(request, maxBodyBytes);
         assertOnlyKeys(body, ["providerName", "providerCategory", "officialWebsite", "programName", "countryMarkets",
           "companyDescription", "referralMechanics", "eligibilityAndConditions", "termsUrl", "evidenceUrls", "submitterNote"]);
@@ -348,6 +348,7 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         const accountId = await provisionAuthenticatedAccount(options, identity, request);
         const proposalId = await options.providerCatalog.submitProposal({
           accountId,
+          idempotencyKey: proposalIdempotencyKey,
           providerName: requireString(body, "providerName", 160),
           providerCategory: requireString(body, "providerCategory", 80),
           officialWebsite: requireString(body, "officialWebsite", 2048),
