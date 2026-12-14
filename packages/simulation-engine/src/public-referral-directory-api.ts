@@ -380,7 +380,15 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
           ON source.source_type='public_referrals' AND source.source_record_id=r.referral_id
         LEFT JOIN referral_entries e ON e.referral_entry_id=source.referral_entry_id
         LEFT JOIN marketplace_listings listing ON listing.referral_entry_id=e.referral_entry_id
-        WHERE r.owner_account_id=$1 ORDER BY r.created_at DESC LIMIT 100`, [accountId]);
+        WHERE r.owner_account_id=$1
+          AND NOT EXISTS (
+            SELECT 1 FROM referral_entry_sources archived_source
+            JOIN referral_entries archived_entry ON archived_entry.referral_entry_id=archived_source.referral_entry_id
+            WHERE archived_source.source_type='public_referrals'
+              AND archived_source.source_record_id=r.referral_id
+              AND archived_entry.archived_at IS NOT NULL
+          )
+        ORDER BY r.created_at DESC LIMIT 100`, [accountId]);
       return reply(200, { data: { referrals: result.rows } });
     }
     const listing = path.match(/^\/v1\/directory\/me\/referrals\/([0-9a-f-]{36})\/listing$/i);
