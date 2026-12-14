@@ -658,6 +658,9 @@ function App() {
           <div className="listing-toolbar"><span>Wyświetlono <b>{filteredOffers.length}</b> {filteredOffers.length === 1 ? "ofertę" : "ofert"}</span><button className="outline-button" disabled={busy} onClick={() => task(refreshOffers, "Lista ofert odświeżona.")}>↻ Odśwież</button></div>
           {filteredOffers.length ? <div className="offer-grid">{filteredOffers.map(offer => <article className="offer-card" key={offer.offerId}>
             <div className="offer-card-top"><div className="provider-identity"><span className="provider-logo">{String(offer.providerKey || "R").slice(0,1).toUpperCase()}</span><div><b>{offer.providerKey}</b><small>{offer.programName}</small></div></div><span className="verified-tag">✓ Zweryfikowana</span></div>
+            <p className="offer-match-policy">{offer.matchingMode === "wanted_providers"
+              ? "Właściciel oczekuje: " + (offer.wantedProviderIds || []).map(id => providerCatalog.find(provider => provider.providerId === id)?.providerName).filter(Boolean).join(", ")
+              : "Otwarta na propozycje wymiany"}</p>
             <div className="reward-box"><small>PREMIA ZA POLECENIE</small><b>{offer.rewardSummary || offer.title}</b><p>{offer.description || "Warunki programu sprawdź przed rozpoczęciem wymiany."}</p></div>
             <div className="offer-card-footer"><div className="seller-identity"><span className="seller-avatar">{String(offer.ownerHandle || "U").slice(0,1).toUpperCase()}</span><span><b>@{offer.ownerHandle}</b><small>Użytkownik Referral Exchange</small></span></div><button disabled={busy || !user} onClick={() => requestExchange(offer.offerId)}>{user ? "Poproś o wymianę" : "Zaloguj się"}</button></div>
           </article>)}</div> : <div className="empty-state"><span>⌕</span><h3>Nie znaleziono ofert</h3><p>Spróbuj zmienić kategorię lub wyszukiwaną frazę.</p></div>}
@@ -704,31 +707,7 @@ function App() {
           <small className="form-note">Limit antyspamowy: maksymalnie 2 zgłoszenia na konto w ciągu 30 dni.</small>
         </form>
       </div>}
-      {activeTab === "create" && <div className="create-layout"><div><p className="market-kicker">SPRZEDAWCA</p><h2>Dodaj nową ofertę</h2><p>Wybierz zatwierdzonego dostawcę, program i rynek. Nie można dodawać promocji spoza katalogu.</p><div className="security-note"><b>Twoje dane są chronione</b><span>Link i kod polecający nie są zapisywane w postaci jawnej.</span></div></div>
-        <form className="market-form create-card" onSubmit={createOffer}>
-          {providerCatalog.length ? <>
-            <label>Dostawca<select required value={selectedProviderId} onChange={e => { const provider=providerCatalog.find(p=>p.providerId===e.target.value); setSelectedProviderId(e.target.value); const program=provider?.programs?.[0]; setSelectedProgramId(program?.programId || ""); setSelectedVariantId(program?.variants?.[0]?.variantId || ""); }}>
-              <option value="">Wybierz dostawcę</option>{providerCatalog.map(provider=><option key={provider.providerId} value={provider.providerId}>{provider.providerName}</option>)}
-            </select></label>
-            <label>Program poleceń<select required value={selectedProgramId} onChange={e => { const program=availablePrograms.find(p=>p.programId===e.target.value); setSelectedProgramId(e.target.value); setSelectedVariantId(program?.variants?.[0]?.variantId || ""); }}>
-              <option value="">Wybierz program</option>{availablePrograms.map(program=><option key={program.programId} value={program.programId}>{program.programName}</option>)}
-            </select></label>
-            <label>Kraj / wariant<select required value={selectedVariantId} onChange={e=>setSelectedVariantId(e.target.value)}>
-              <option value="">Wybierz rynek</option>{availableVariants.map(variant=><option key={variant.variantId} value={variant.variantId}>{variant.countryCode} · {variant.locale} · {variant.currency}</option>)}
-            </select></label>
-            {selectedVariantId && <div className="security-note"><b>Warunki programu</b><span>{availableVariants.find(v=>v.variantId===selectedVariantId)?.eligibilitySummary || "Sprawdź oficjalne warunki dostawcy."}</span></div>}
-            <label>Tytuł oferty<input required minLength="3" maxLength="120" value={offerForm.title} onChange={e=>setOfferForm({...offerForm,title:e.target.value})} placeholder="Np. Bonus za rejestrację"/></label>
-            <label>Opis<textarea maxLength="4000" rows="4" value={offerForm.description} onChange={e=>setOfferForm({...offerForm,description:e.target.value})} placeholder="Wyjaśnij, jak działa Twoja oferta…"/></label>
-            <label>Korzyść dla odbiorcy<input maxLength="500" value={offerForm.rewardSummary} onChange={e=>setOfferForm({...offerForm,rewardSummary:e.target.value})} placeholder="Np. premia po spełnieniu warunków"/></label>
-            <div className="form-divider"><span>DANE REFERRALOWE</span><small>Szyfrowane przed zapisem</small></div>
-            <label>Link polecający<input type="url" value={offerForm.referralUrl} onChange={e=>setOfferForm({...offerForm,referralUrl:e.target.value})} placeholder="https://…"/></label>
-            <label>Kod polecający<input value={offerForm.referralCode} onChange={e=>setOfferForm({...offerForm,referralCode:e.target.value})} placeholder="Kod (opcjonalnie)"/></label>
-            <button className="form-submit" disabled={busy || !selectedVariantId}>{busy ? "Zapisuję…" : "Utwórz szkic oferty →"}</button>
-            {createdOfferId && <div className="created-box"><b>Szkic utworzony</b><code>{createdOfferId}</code><button type="button" onClick={publishCreated} disabled={busy}>Opublikuj ofertę</button></div>}
-            <small className="form-note">Oferta może dotyczyć wyłącznie wybranego, zatwierdzonego wariantu rynku.</small>
-          </> : <div className="empty-state"><h3>Brak zatwierdzonych programów</h3><p>Nie można jeszcze utworzyć oferty. Możesz zaproponować dostawcę — administrator zweryfikuje go przed dodaniem do katalogu.</p><button type="button" onClick={()=>setActiveTab("propose-provider")}>Zaproponuj nowego dostawcę</button></div>}
-        </form>
-      </div>}
+
 
       {activeTab === "my-referrals" && <div className="market-section my-referrals-page">
         <div className="section-heading"><div><p className="market-kicker">TWOJA BAZA</p><h2>Moje polecenia</h2><p>W jednym miejscu zarządzasz wpisami dodanymi do Katalogu i ofertami przeniesionymi ze starszej Giełdy.</p></div><button className="outline-button" disabled={busy} onClick={() => { refreshMyOffers().catch(e => setError(e.message)); refreshMyDirectoryReferrals().catch(e => setError(e.message)); }}>↻ Odśwież</button></div>
