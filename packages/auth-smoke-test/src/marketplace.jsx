@@ -65,6 +65,7 @@ function App() {
   const [avatarOpen, setAvatarOpen] = useState(false);
   const [createStep, setCreateStep] = useState(1);
   const [createDestination, setCreateDestination] = useState("directory");
+  const [createdReferralResult, setCreatedReferralResult] = useState(null);
   const [providerSearch, setProviderSearch] = useState("");
   const [wizardForm, setWizardForm] = useState({ title: "", description: "", rewardSummary: "", referralUrl: "", referralCode: "", category: "Finanse" });
   const [query, setQuery] = useState("");
@@ -513,10 +514,10 @@ function App() {
         <p className="rx-subtitle">Wybierz, jak chcesz wykorzystać swój referral.</p>
         <div className="rx-choice-grid">
           <button className="rx-choice rx-choice-catalog" onClick={() => beginReferralFlow("directory")}>
-            <span className="rx-choice-icon">▱</span><h2>Katalog</h2><p>Chcesz dodać referral do katalogu?</p><strong>Dodaj do katalogu <span>→</span></strong>
+            <span className="rx-choice-icon">＋</span><h2>Dodaj link</h2><p>Utwórz jedno polecenie, którym zarządzisz później w Moich poleceniach.</p><strong>Dodaj link <span>→</span></strong>
           </button>
-          <button className="rx-choice rx-choice-exchange" onClick={() => beginReferralFlow("exchange")}>
-            <span className="rx-choice-icon">⇄</span><h2>Giełda</h2><p>Wolisz wystawić referral na giełdzie?</p><strong>Wystaw na giełdę <span>→</span></strong>
+          <button className="rx-choice rx-choice-exchange" onClick={() => setActiveTab("discover")}>
+            <span className="rx-choice-icon">⇄</span><h2>Giełda</h2><p>Przeglądaj istniejące oferty i szukaj wymiany.</p><strong>Przeglądaj giełdę <span>→</span></strong>
           </button>
         </div>
         <div className="rx-benefits"><span>ϟ Szybko</span><span>♢ Bezpiecznie</span><span>♧ W społeczności</span></div>
@@ -550,10 +551,10 @@ function App() {
           </>}
           {createStep === 3 && <>
             <h1>Sprawdź szczegóły</h1><p className="rx-subtitle">Potwierdź dane przed wysłaniem.</p>
-            <div className="rx-summary"><span>DOSTAWCA</span><b>{selectedProvider?.providerName}</b><span>TYTUŁ</span><b>{wizardForm.title}</b><span>OPIS</span><p>{wizardForm.description || "—"}</p><span>LINK / KOD</span><b>{wizardForm.referralUrl || wizardForm.referralCode}</b><span>CEL</span><b>{createDestination === "directory" ? "Katalog publiczny · moderacja przed publikacją" : "Giełda · szkic oferty"}</b></div>
-            <div className="rx-form-actions"><button className="secondary" onClick={()=>setCreateStep(2)}>Wstecz</button><button disabled={busy} onClick={async()=>{if(createDestination==="directory"){const r=await task(()=>directoryCreateReferral({providerId:selectedProviderId,marketVariantId:selectedVariantId,title:wizardForm.title,category:wizardForm.category,description:wizardForm.description,referralUrl:wizardForm.referralUrl,referralCode:wizardForm.referralCode}),"Referral wysłany do moderacji.");if(r?.ok){setCreateStep(4);}}else{const r=await task(()=>marketplaceCreateOffer({title:wizardForm.title,description:wizardForm.description,rewardSummary:wizardForm.rewardSummary,referralUrl:wizardForm.referralUrl,referralCode:wizardForm.referralCode,programId:selectedProgramId,marketVariantId:selectedVariantId}),"Szkic oferty został utworzony.");if(r?.ok){setCreatedOfferId(r.body?.data?.offerId||"");setCreateStep(4);}}}}>Potwierdź i dodaj →</button></div>
+            <div className="rx-summary"><span>DOSTAWCA</span><b>{selectedProvider?.providerName}</b><span>TYTUŁ</span><b>{wizardForm.title}</b><span>OPIS</span><p>{wizardForm.description || "—"}</p><span>LINK / KOD</span><b>{wizardForm.referralUrl || wizardForm.referralCode}</b><span>CEL</span><b>Jedno polecenie · Moje polecenia · automatyczna weryfikacja</b></div>
+            <div className="rx-form-actions"><button className="secondary" onClick={()=>setCreateStep(2)}>Wstecz</button><button disabled={busy} onClick={async()=>{const r=await task(()=>directoryCreateReferral({providerId:selectedProviderId,marketVariantId:selectedVariantId,title:wizardForm.title,category:wizardForm.category,description:wizardForm.description,referralUrl:wizardForm.referralUrl,referralCode:wizardForm.referralCode}),"Referral zapisany w Moich poleceniach.");if(r?.ok){setCreatedReferralResult(r.body?.data?.referral || null);setCreateStep(4);refreshMyDirectoryReferrals().catch(e=>setError(e.message));}}}>Potwierdź i dodaj →</button></div>
           </>}
-          {createStep === 4 && <div className="rx-success"><span>✓</span><h1>{createDestination === "directory" ? "Referral wysłany!" : "Szkic został utworzony!"}</h1><p>{createDestination === "directory" ? "Wpis trafił do moderacji. Po zatwierdzeniu pojawi się w katalogu publicznym." : "Twoja oferta jest gotowa. Możesz ją teraz opublikować na giełdzie."}</p>{createDestination === "exchange" && createdOfferId && <button onClick={publishCreated} disabled={busy}>Opublikuj ofertę →</button>}<button className="secondary" onClick={()=>{setActiveTab(createDestination==="directory"?"directory":"discover");setCreateStep(1);setWizardForm({title:"",description:"",rewardSummary:"",referralUrl:"",referralCode:"",category:"Finanse"});}}>Przejdź dalej →</button></div>}
+          {createStep === 4 && <div className="rx-success"><span>✓</span><h1>Dodano do Moich poleceń</h1><p>{createdReferralResult?.validationStatus === "verified" ? "Link przeszedł automatyczną weryfikację i został opublikowany w Katalogu. Możesz go teraz wystawić na Giełdzie z poziomu Moich poleceń." : createdReferralResult?.validationStatus === "rejected" ? "Link nie spełnia zatwierdzonych reguł dostawcy. Nie został opublikowany. Sprawdź dane i dodaj poprawny link." : "Wpis został zapisany. Ponieważ nie ma zatwierdzonej reguły lub link wymaga dodatkowego sprawdzenia, pozostaje niepubliczny do czasu weryfikacji."}</p><button className="secondary" onClick={()=>{setActiveTab("my-referrals");setCreateStep(1);setWizardForm({title:"",description:"",rewardSummary:"",referralUrl:"",referralCode:"",category:"Finanse"});refreshMyOffers().catch(e=>setError(e.message));refreshMyDirectoryReferrals().catch(e=>setError(e.message));}}>Otwórz Moje polecenia →</button></div>}
         </div>
       </div>}
       {activeTab === "discover" && <div className="market-section marketplace-results">
