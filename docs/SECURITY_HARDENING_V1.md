@@ -56,3 +56,8 @@ This is an incremental security review of the Marketplace API, public referral d
 ## Environment boundary
 
 These code changes and regression tests do not alter `main` and do not merge any pull request. A new isolated Neon project (`referral-exchange-sandbox`, project `shy-cherry-29850471`, branch `br-plain-shadow-bdfej6cz`) was created in the existing free Neon organization, and Managed Better Auth was enabled there. No Marketplace migrations, application accounts, bot users, or seed records have been written to it yet. The legacy production-derived test project remains untouched. No Cloudflare deployment, production database write, custom-domain change or production promotion is authorized by this work.
+
+
+## Existing legacy test Worker boundary
+
+An existing Cloudflare Worker named `referral-exchange-api-test` already has `workers.dev` enabled. Its Hyperdrive binding points to the legacy `referral-exchange-test` Neon project and database `neondb`; it is not connected to the new sandbox. It was inspected read-only and left untouched. The new deployment workflow targets `referral-exchange-sandbox-api` to avoid overwriting it.
