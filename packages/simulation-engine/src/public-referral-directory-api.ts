@@ -107,6 +107,14 @@ async function optionalIdentityFor(
 function safeUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
+function uuidArray(value: unknown, key: string, max = 20): string[] {
+  if (!Array.isArray(value) || value.length > max || value.some(item => typeof item !== "string" || !safeUuid(item))) {
+    throw new DirectoryError(400, `${key} must be an array of at most ${max} UUIDs`);
+  }
+  const unique = [...new Set(value as string[])];
+  if (unique.length !== value.length) throw new DirectoryError(400, `${key} must not contain duplicates`);
+  return unique;
+}
 
 /** Public directory routes; discovery exclusion is shared through the My Referrals provider-membership view. */
 export async function handlePublicReferralDirectory(request: Request, deps: Dependencies): Promise<Response | null> {
@@ -311,14 +319,148 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
                r.moderation_note AS "moderationNote", r.created_at AS "createdAt",
                p.display_name AS "providerName", v.country_code AS "countryCode",
                e.referral_entry_id AS "referralEntryId",
-               e.validation_status AS "validationStatus", e.catalog_status AS "catalogStatus"
+               e.validation_status AS "validationStatus", e.catalog_status AS "catalogStatus",
+               COALESCE(listing.listing_status, 'not_listed') AS "listingStatus",
+               COALESCE(listing.matching_mode, 'open_to_proposals') AS "matchingMode",
+               COALESCE(ARRAY(
+                 SELECT wanted.provider_id::text
+                 FROM marketplace_listing_wanted_providers wanted
+                 WHERE wanted.listing_id=listing.listing_id
+                 ORDER BY wanted.provider_id
+               ), ARRAY[]::text[]) AS "wantedProviderIds"
         FROM public_referrals r JOIN referral_providers p ON p.provider_id=r.provider_id
         JOIN program_market_variants v ON v.variant_id=r.market_variant_id
         LEFT JOIN referral_entry_sources source
           ON source.source_type='public_referrals' AND source.source_record_id=r.referral_id
         LEFT JOIN referral_entries e ON e.referral_entry_id=source.referral_entry_id
+        LEFT JOIN marketplace_listings listing ON listing.referral_entry_id=e.referral_entry_id
         WHERE r.owner_account_id=$1 ORDER BY r.created_at DESC LIMIT 100`, [accountId]);
       return reply(200, { data: { referrals: result.rows } });
+    }
+    const listing = path.match(/^\\/v1\\/directory\\/me\\/referrals\\/([0-9a-f-]{36})\\/listing$/i);
+    if (listing && !safeUuid(listing[1]!)) throw new DirectoryError(400, "Invalid referral entry id");
+    if (request.method === "POST" && listing) {
+      const { accountId } = await identityFor(request, deps);
+      const body = await readBody(request);
+      assertOnlyKeys(body, ["matchingMode", "wantedProviderIds"]);
+      const matchingMode = textField(body, "matchingMode", 32)!;
+      if (!["open_to_proposals", "wanted_providers"].includes(matchingMode)) {
+        throw new DirectoryError(400, "Invalid listing matching mode");
+      }
+      const wantedProviderIds = uuidArray(body.wantedProviderIds ?? [], "wantedProviderIds");
+      if (matchingMode === "wanted_providers" && wantedProviderIds.length === 0) {
+        throw new DirectoryError(400, "Select at least one wanted provider");
+      }
+      if (matchingMode === "open_to_proposals" && wantedProviderIds.length > 0) {
+        throw new DirectoryError(400, "Open listings cannot restrict wanted providers");
+      }
+      if (wantedProviderIds.length) {
+        const providers = await deps.db.query<{ count: number }>(
+          "SELECT count(*)::int AS count FROM referral_providers WHERE provider_id = ANY($1::uuid[]) AND status='active'",
+          [wantedProviderIds],
+        );
+        if (Number(providers.rows[0]?.count || 0) !== wantedProviderIds.length) {
+          throw new DirectoryError(400, "One or more wanted providers are not active");
+        }
+      }
+      const result = await deps.db.query(`
+        WITH entry AS (
+          SELECT referral_entry_id, owner_account_id, program_id, market_variant_id, title, description,
+                 reward_summary, referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref
+          FROM referral_entries
+          WHERE referral_entry_id=$2 AND owner_account_id=$1
+            AND validation_status='verified' AND catalog_status='published' AND archived_at IS NULL
+        ), offer AS (
+          INSERT INTO referral_offers (
+            owner_account_id, program_id, market_variant_id, title, description, reward_summary,
+            referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref,
+            offer_status, published_at, referral_entry_id
+          )
+          SELECT owner_account_id, program_id, market_variant_id, title, description, reward_summary,
+                 referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref,
+                 'active', clock_timestamp(), referral_entry_id
+          FROM entry
+          ON CONFLICT (referral_entry_id) WHERE referral_entry_id IS NOT NULL
+          DO UPDATE SET offer_status='active',
+            published_at=COALESCE(referral_offers.published_at, clock_timestamp()),
+            closed_at=NULL, updated_at=clock_timestamp()
+          RETURNING offer_id, referral_entry_id
+        ), saved_listing AS (
+          INSERT INTO marketplace_listings (
+            referral_entry_id, legacy_offer_id, listing_status, matching_mode, published_at
+          )
+          SELECT offer.referral_entry_id, offer.offer_id, 'active', $3, clock_timestamp()
+          FROM offer
+          ON CONFLICT (referral_entry_id)
+          DO UPDATE SET legacy_offer_id=EXCLUDED.legacy_offer_id,
+            listing_status='active', matching_mode=EXCLUDED.matching_mode,
+            published_at=COALESCE(marketplace_listings.published_at, clock_timestamp()),
+            closed_at=NULL, updated_at=clock_timestamp()
+          RETURNING listing_id, referral_entry_id, legacy_offer_id, listing_status, matching_mode
+        ), deleted_wanted AS (
+          DELETE FROM marketplace_listing_wanted_providers wanted
+          USING saved_listing listing
+          WHERE wanted.listing_id=listing.listing_id
+          RETURNING wanted.listing_id
+        ), inserted_wanted AS (
+          INSERT INTO marketplace_listing_wanted_providers (listing_id, provider_id)
+          SELECT listing.listing_id, selected.provider_id
+          FROM saved_listing listing
+          CROSS JOIN (SELECT count(*) FROM deleted_wanted) deletion_barrier
+          CROSS JOIN unnest($4::uuid[]) AS selected(provider_id)
+          ON CONFLICT DO NOTHING
+          RETURNING listing_id
+        ), activity AS (
+          INSERT INTO referral_entry_activity (referral_entry_id, actor_account_id, action, changed_fields, safe_details)
+          SELECT referral_entry_id, $1, 'listing_updated',
+                 ARRAY['listing_status','matching_mode','wanted_provider_ids'],
+                 jsonb_build_object('matchingMode',$3,'wantedProviderCount',cardinality($4::uuid[]))
+          FROM saved_listing
+          RETURNING activity_id
+        )
+        SELECT listing_id AS "listingId", referral_entry_id AS "referralEntryId",
+               legacy_offer_id AS "offerId", listing_status AS "listingStatus",
+               matching_mode AS "matchingMode"
+        FROM saved_listing`, [accountId, listing[1], matchingMode, wantedProviderIds]);
+      if (!result.rows[0]) throw new DirectoryError(404, "Verified referral entry not found or not owned by this account");
+      return reply(201, { data: { listing: result.rows[0] } });
+    }
+    if (request.method === "PATCH" && listing) {
+      const { accountId } = await identityFor(request, deps);
+      const body = await readBody(request);
+      assertOnlyKeys(body, ["status"]);
+      const status = textField(body, "status", 20)!;
+      if (!["paused", "closed"].includes(status)) throw new DirectoryError(400, "Only pause or close is allowed");
+      const result = await deps.db.query(`
+        WITH changed AS (
+          UPDATE marketplace_listings listing
+          SET listing_status=$3, updated_at=clock_timestamp(),
+              closed_at=CASE WHEN $3='closed' THEN COALESCE(closed_at,clock_timestamp()) ELSE NULL END
+          FROM referral_entries entry
+          WHERE listing.referral_entry_id=entry.referral_entry_id
+            AND entry.referral_entry_id=$2 AND entry.owner_account_id=$1
+          RETURNING listing.listing_id, listing.referral_entry_id, listing.legacy_offer_id, listing.listing_status
+        ), offer AS (
+          UPDATE referral_offers legacy
+          SET offer_status=changed.listing_status,
+              closed_at=CASE WHEN changed.listing_status='closed' THEN COALESCE(legacy.closed_at,clock_timestamp()) ELSE NULL END,
+              updated_at=clock_timestamp()
+          FROM changed
+          WHERE legacy.offer_id=changed.legacy_offer_id
+          RETURNING legacy.offer_id
+        ), activity AS (
+          INSERT INTO referral_entry_activity (referral_entry_id, actor_account_id, action, changed_fields, safe_details)
+          SELECT referral_entry_id, $1,
+                 CASE WHEN listing_status='closed' THEN 'listing_closed' ELSE 'listing_updated' END,
+                 ARRAY['listing_status'], jsonb_build_object('listingStatus',listing_status)
+          FROM changed
+          RETURNING activity_id
+        )
+        SELECT listing_id AS "listingId", referral_entry_id AS "referralEntryId",
+               legacy_offer_id AS "offerId", listing_status AS "listingStatus"
+        FROM changed`, [accountId, listing[1], status]);
+      if (!result.rows[0]) throw new DirectoryError(404, "Exchange listing not found or not owned by this account");
+      return reply(200, { data: { listing: result.rows[0] } });
     }
     const own = path.match(/^\/v1\/directory\/me\/referrals\/([0-9a-f-]{36})$/i);
     if (request.method === "PATCH" && own) {
