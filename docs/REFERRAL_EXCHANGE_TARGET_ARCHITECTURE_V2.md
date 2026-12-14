@@ -177,8 +177,9 @@ Obecna implementacja nie realizuje jeszcze docelowego modelu Katalog + Giełda. 
 - Identyfikator konta tylko z uwierzytelnionej tożsamości.
 - Brak ujawniania wykluczonych rekordów w payloadzie.
 - Brak cache współdzielonego dla wyników spersonalizowanych.
-- Sekrety referralowe nadal szyfrowane w bazie; uprawnienia do ujawnienia URL/kodu zależą od kanału i zaakceptowanej transakcji.
-- Katalog może udostępniać publiczny link zgodnie z regułą wolnego dostępu; Giełda nie może ujawniać sekretu drugiej strony przed akceptacją warunków.
+- Sekrety referralowe nadal są szyfrowane w bazie.
+- Opublikowany wpis widoczny w Katalogu udostępnia link publicznie, bez zgłoszenia i bez logowania. Ponieważ ten sam wpis pojawia się na Giełdzie, link nie może być traktowany jako sekret dostępny wyłącznie po akceptacji wymiany. Giełda chroni zgłoszenia, propozycje wzajemne i dane transakcji, ale nie daje wyłączności na publicznie opublikowany link.
+- Ewentualny wpis przeznaczony wyłącznie do wymiany, bez publicznego linku w Katalogu, wymagałby osobnej decyzji o zakresie publikacji; nie jest częścią podstawowego, uzgodnionego przepływu.
 - Testy obejmują obejścia filtrów, nieprawidłowy token, SQL injection, manipulację parametrami, paginację i wyścigi zmian statusów.
 
 ## 9. Plan migracji — bez destrukcyjnych kroków na początku
@@ -208,8 +209,11 @@ Obecna implementacja nie realizuje jeszcze docelowego modelu Katalog + Giełda. 
 11. Transakcja jest zakończona dopiero po realizacji obu nóg.
 12. Wszystkie migracje początkowe są addytywne i odwracalne; brak automatycznego usuwania starych rekordów.
 
-## 11. Kwestie do rozstrzygnięcia przed migracją
+## 11. Uzgodnione decyzje i jedna kwestia do doprecyzowania
 
-- Czy każda pozycja dodana do biblioteczki automatycznie staje się publikacją w Katalogu i Giełdzie po moderacji, czy użytkownik wybiera powierzchnie osobno? Model zakłada jeden wpis kanoniczny i unika duplikatów; ekspozycja może być sterowana stanem publikacji.
-- Czy pełna publiczna biblioteczka pokazuje wyłącznie nazwy programów i opis dostępności, czy również jawne URL/kody? Model zachowuje szyfrowanie i rozdziela widoczność metadanych od ujawnienia sekretu.
-- Czy wykluczenie następuje dla całego dostawcy (provider), czy tylko dla konkretnego programu/rynku? Uzgodniona reguła w tym dokumencie przyjmuje dostawcę jako poziom wykluczenia.
+- Jedna pozycja referralowa jest źródłem danych dla Katalogu i Giełdy; nie tworzymy dwóch niezależnych wpisów.
+- Domyślny przepływ: aktywny, zatwierdzony wpis biblioteczki jest widoczny w Katalogu i Giełdzie. Wstrzymany, zamknięty lub niezatwierdzony wpis nie jest oferowany.
+- Cała biblioteczka jest publicznie widoczna. Dla opublikowanych wpisów Katalog udostępnia link bezpośrednio; ten sam link jest zatem publiczny również wtedy, gdy oferta pojawia się na Giełdzie.
+- Wykluczenie jest na poziomie kanonicznego dostawcy (`provider_id`) i obejmuje wszystkie programy oraz warianty rynkowe tego dostawcy.
+
+Do doprecyzowania pozostaje wyłącznie zachowanie przy pustej biblioteczce: użytkownik widzi wszystkie oferty (zgodnie z ustaloną regułą), ale nie ma jeszcze własnego referrala, który mógłby zaproponować w zamian. Domyślna propozycja UX w tym dokumencie: pozwolić mu przeglądać Giełdę, a przy próbie zgłoszenia jasno poprosić o dodanie przynajmniej jednego referrala do biblioteczki.
