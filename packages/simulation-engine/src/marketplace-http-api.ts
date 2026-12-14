@@ -224,12 +224,14 @@ export function createMarketplaceApiHandler(options: MarketplaceApiOptions): (re
         if (programId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(programId)) {
           throw new HttpError(400, "programId must be a UUID");
         }
+        const limit = parsePage("limit", 20, 50);
+        const offset = parsePage("offset", 0, 10_000);
         const viewerAccountId = await optionalAuthenticatedAccount(options, request);
         const offers = await options.service.listActiveOffers({
           ...(programId ? { programId } : {}),
           ...(viewerAccountId ? { viewerAccountId } : {}),
-          limit: parsePage("limit", 20, 50),
-          offset: parsePage("offset", 0, 10_000),
+          limit,
+          offset,
         });
         return json(200, { data: { offers } });
       }
