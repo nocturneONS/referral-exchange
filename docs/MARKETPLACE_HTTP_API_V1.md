@@ -42,13 +42,15 @@ claims. Deployment must fail closed if no real verifier is configured.
 ## Routes
 
 Command routes use `POST` or `PATCH`, bearer authentication, `Content-Type: application/json`
-and an `Idempotency-Key` header. Read routes use `GET`; public offer discovery needs no login,
-while exchange history is scoped to the verified account.
+and an `Idempotency-Key` header. Read routes use `GET`. Discovery is public: anonymous requests receive the full active set; when a valid optional bearer token is supplied, the backend excludes providers already present in the viewer's My Referrals. Exchange history remains scoped to the verified account.
 
 | Route | Purpose | Body |
 |---|---|---|
-| `GET /v1/offers?programId=&limit=&offset=` | Browse active offers (public fields only) | Query parameters; default limit 20, maximum 50 |
-| `GET /v1/me/exchanges?limit=&offset=` | Read the authenticated account’s exchanges | Bearer authentication; default limit 20, maximum 50 |\n| `GET /v1/me/exchanges/:exchangeId/referral` | Reveal decrypted referral data to either exchange participant after the exchange is accepted, in progress or completed | Bearer authentication; exchange must belong to the authenticated owner or requester; `Cache-Control: no-store` |\n| `POST /v1/me/encrypt-referral` | Encrypt a referral URL and/or code using the Worker-held AES-GCM key | `referralUrl` (HTTPS only), `referralCode`; authenticated; returns ciphertext and key reference |
+| `GET /v1/offers?programId=&limit=&offset=` | Browse active offers; optional bearer identity enables My Referrals exclusion | Query parameters; default limit 20, maximum 50; invalid supplied bearer token returns 401 |
+| `GET /v1/directory/referrals?q=&country=&provider=&category=&limit=&offset=` | Browse published catalog referrals; optional bearer identity applies the same provider exclusion | Query parameters; default limit 20, maximum 50 |
+| `GET /v1/directory/referrals/:referralId` | Read a published catalog referral; the same My Referrals exclusion applies to direct detail requests | Optional bearer identity; excluded providers return 404 |
+| `GET /v1/me/exchanges?limit=&offset=` | Read the authenticated account’s exchanges | Bearer authentication; default limit 20, maximum 50 |
+| `GET /v1/me/exchanges/:exchangeId/referral` | Reveal decrypted referral data to either exchange participant after the exchange is accepted, in progress or completed | Bearer authentication; exchange must belong to the authenticated owner or requester; `Cache-Control: no-store` |\n| `POST /v1/me/encrypt-referral` | Encrypt a referral URL and/or code using the Worker-held AES-GCM key | `referralUrl` (HTTPS only), `referralCode`; authenticated; returns ciphertext and key reference |
 | `POST /v1/offers` | Create a draft offer | `programId`, `title`, optional `description`, `rewardSummary`, `referralUrlCiphertext`, `referralCodeCiphertext`, `encryptionKeyRef` |
 | `PATCH /v1/offers/:offerId` | Edit owned offer title, description or reward summary | At least one of `title`, `description`, `rewardSummary` |
 | `POST /v1/offers/:offerId/publish` | Publish an owned draft/paused offer | `{}` |
@@ -66,6 +68,25 @@ non-exportable secret binding. Encryption uses a random 96-bit IV and field-spec
 additional authenticated data. The key is not returned to clients. Key rotation and
 envelope-encryption/KMS integration remain future hardening work. A referral offer with
 encrypted referral data is required before it can be published.
+
+## My Referrals discovery rule
+
+Both `/v1/offers` and `/v1/directory/referrals` resolve an optional bearer token on the server.
+The client never supplies an account ID. If no Authorization header is present, discovery is
+anonymous and returns all otherwise eligible active/published entries. If a bearer token is
+present, it must verify successfully; an invalid token returns 401 rather than silently falling
+back to anonymous access.
+
+For an authenticated viewer, SQL excludes every provider represented in
+`account_referral_provider_memberships`. The projection currently unions owner/provider
+membership from `referral_offers` and `public_referrals`, including draft, paused and
+moderation states. Exclusion is provider-wide, so all programs and market variants of that
+provider are omitted. The predicate is applied before ordering and pagination, and direct
+catalog detail reads apply the same predicate to prevent URL-based bypasses.
+
+Migration `019_my_referrals_provider_memberships.sql` creates the indexed membership view.
+It is additive and does not migrate or delete existing referral rows. The migration must be
+applied to the dedicated E2E Neon branch before the new Worker code is deployed.
 
 ## Response and error behavior
 
