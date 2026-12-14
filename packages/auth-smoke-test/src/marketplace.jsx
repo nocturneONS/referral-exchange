@@ -11,6 +11,7 @@ import {
   marketplaceListProviders, marketplaceSubmitProviderProposal, marketplaceListMyProviderProposals,
   marketplaceAdminProviderProposals, marketplaceAdminDecideProviderProposal,
   directoryCreateReferral, directoryMyReferrals, directoryUpdateReferral,
+  directoryCreateListing, directoryUpdateListing,
 } from "./auth.js";
 import "./style.css";
 import PublicDirectory from "./PublicDirectory.jsx";
@@ -56,6 +57,7 @@ function App() {
   const [myOffers, setMyOffers] = useState([]);
   const [myDirectoryReferrals, setMyDirectoryReferrals] = useState([]);
   const [editingOffer, setEditingOffer] = useState(null);
+  const [listingEditor, setListingEditor] = useState(null);
   const [activeTab, setActiveTab] = useState("directory");
   const [searchOpen, setSearchOpen] = useState(false);
   const [globalSearchQuery, setGlobalSearchQuery] = useState("");
@@ -186,6 +188,11 @@ function App() {
       source: "catalog", id: item.referralId, provider: item.providerName, market: item.countryCode,
       title: item.title, description: item.description || "", status: item.status,
       viewsCount: item.viewsCount || 0, moderationNote: item.moderationNote || "",
+      referralEntryId: item.referralEntryId || null,
+      validationStatus: item.validationStatus || null, catalogStatus: item.catalogStatus || null,
+      listingStatus: item.listingStatus || "not_listed",
+      matchingMode: item.matchingMode || "open_to_proposals",
+      wantedProviderIds: item.wantedProviderIds || [],
       createdAt: item.createdAt, updatedAt: item.updatedAt,
     })),
     ...myOffers.map(item => ({
@@ -363,6 +370,33 @@ function App() {
       status === "paused" ? "Polecenie zostało wstrzymane." : "Polecenie ponownie wysłane do weryfikacji."
     );
     if (result?.ok) await refreshMyDirectoryReferrals();
+  }
+  async function saveExchangeListing(event) {
+    event.preventDefault();
+    if (!listingEditor) return;
+    const { referralEntryId, matchingMode, wantedProviderIds } = listingEditor;
+    const result = await task(
+      () => directoryCreateListing(referralEntryId, { matchingMode, wantedProviderIds }),
+      "Polecenie zostało wystawione na Giełdzie."
+    );
+    if (result?.ok) {
+      setListingEditor(null);
+      await refreshMyDirectoryReferrals();
+      await refreshMyOffers();
+      await refreshOffers();
+    }
+  }
+  async function changeExchangeListing(referralEntryId, status) {
+    const result = await task(
+      () => directoryUpdateListing(referralEntryId, status),
+      status === "paused" ? "Wpis wstrzymany na Giełdzie. Nadal pozostaje w Katalogu i Moich poleceniach."
+        : "Wpis zamknięty na Giełdzie. Nadal pozostaje w Katalogu i Moich poleceniach."
+    );
+    if (result?.ok) {
+      await refreshMyDirectoryReferrals();
+      await refreshMyOffers();
+      await refreshOffers();
+    }
   }
   function submitGlobalSearch(event) {
     event.preventDefault();
@@ -644,7 +678,46 @@ function App() {
         <div className="section-heading"><div><p className="market-kicker">TWOJA BAZA</p><h2>Moje polecenia</h2><p>W jednym miejscu zarządzasz wpisami dodanymi do Katalogu i ofertami przeniesionymi ze starszej Giełdy.</p></div><button className="outline-button" disabled={busy} onClick={() => { refreshMyOffers().catch(e => setError(e.message)); refreshMyDirectoryReferrals().catch(e => setError(e.message)); }}>↻ Odśwież</button></div>
         {myReferralItems.length ? <div className="exchange-list">{myReferralItems.map(item => item.source === "catalog" ? <article className="exchange-card my-referral-card" key={"catalog-" + item.id}>
           <div className="exchange-main"><div><span className="exchange-role">KATALOG · {item.provider} · {item.market}</span><h3>{item.title}</h3><p>{item.viewsCount} wyświetleń{item.moderationNote ? " · " + item.moderationNote : ""}</p></div><span className={"exchange-status status-" + item.status}>{({pending_review:"Weryfikacja",published:"Opublikowany",paused:"Wstrzymany",rejected:"Odrzucony"})[item.status] || item.status}</span></div>
-          <div className="exchange-actions">{item.status === "published" && <button className="outline-button" disabled={busy} onClick={() => updateDirectoryReferral(item.id,"paused")}>Wstrzymaj</button>}{["paused","rejected"].includes(item.status) && <button disabled={busy} onClick={() => updateDirectoryReferral(item.id,"pending_review")}>Wyślij ponownie</button>}</div>
+          <div className="exchange-actions">
+            {item.status === "published" && <button className="outline-button" disabled={busy} onClick={() => updateDirectoryReferral(item.id,"paused")}>Wstrzymaj w Katalogu</button>}
+            {["paused","rejected"].includes(item.status) && <button disabled={busy} onClick={() => updateDirectoryReferral(item.id,"pending_review")}>Wyślij ponownie</button>}
+            {item.referralEntryId && item.validationStatus === "verified" && item.catalogStatus === "published" && <>
+              <button type="button" disabled={busy} onClick={() => setListingEditor({
+                referralEntryId: item.referralEntryId,
+                matchingMode: item.matchingMode || "open_to_proposals",
+                wantedProviderIds: item.wantedProviderIds || [],
+              })}>{item.listingStatus === "active" ? "Zmień ustawienia giełdy" : item.listingStatus === "paused" ? "Wznów / edytuj giełdę" : "Wystaw na giełdę"}</button>
+              {item.listingStatus === "active" && <button type="button" className="outline-button" disabled={busy} onClick={() => changeExchangeListing(item.referralEntryId,"paused")}>Wstrzymaj na giełdzie</button>}
+              {["active","paused"].includes(item.listingStatus) && <button type="button" className="danger-button" disabled={busy} onClick={() => changeExchangeListing(item.referralEntryId,"closed")}>Usuń z giełdy</button>}
+            </>}
+          </div>
+          {listingEditor?.referralEntryId === item.referralEntryId && <form className="listing-editor" onSubmit={saveExchangeListing}>
+            <div><b>Wystaw polecenie na Giełdzie</b><small>Wpis w Katalogu i Moich poleceniach pozostanie bez zmian.</small></div>
+            <label className="listing-mode-option">
+              <input type="radio" name={"listing-mode-" + item.id} checked={listingEditor.matchingMode === "open_to_proposals"} onChange={() => setListingEditor({...listingEditor,matchingMode:"open_to_proposals",wantedProviderIds:[]})}/>
+              <span><b>Oczekuję propozycji</b><small>Każdy użytkownik może zaproponować wymianę.</small></span>
+            </label>
+            <label className="listing-mode-option">
+              <input type="radio" name={"listing-mode-" + item.id} checked={listingEditor.matchingMode === "wanted_providers"} onChange={() => setListingEditor({...listingEditor,matchingMode:"wanted_providers"})}/>
+              <span><b>Wybieram dostawców</b><small>Wymiana tylko z wybranymi dostawcami.</small></span>
+            </label>
+            {listingEditor.matchingMode === "wanted_providers" && <div className="listing-provider-grid">
+              {providers.map(provider => <label key={provider.providerId}>
+                <input type="checkbox" checked={listingEditor.wantedProviderIds.includes(provider.providerId)} onChange={event => setListingEditor(current => ({
+                  ...current,
+                  wantedProviderIds: event.target.checked
+                    ? [...current.wantedProviderIds, provider.providerId]
+                    : current.wantedProviderIds.filter(id => id !== provider.providerId),
+                }))}/>
+                <span>{provider.providerName}</span>
+              </label>)}
+            </div>}
+            {listingEditor.matchingMode === "wanted_providers" && listingEditor.wantedProviderIds.length === 0 && <small className="listing-validation">Wybierz przynajmniej jednego dostawcę.</small>}
+            <div className="exchange-actions">
+              <button type="submit" disabled={busy || (listingEditor.matchingMode === "wanted_providers" && listingEditor.wantedProviderIds.length === 0)}>{busy ? "Zapisuję…" : "Zapisz ustawienia giełdy →"}</button>
+              <button type="button" className="outline-button" onClick={() => setListingEditor(null)}>Anuluj</button>
+            </div>
+          </form>}
         </article> : <article className="exchange-card my-referral-card" key={"exchange-" + item.id}>
           <div className="exchange-main"><div><span className="exchange-role">GIEŁDA · {item.provider} · {item.market}</span><h3>{item.title}</h3><p>{item.rewardSummary || "Bez opisu korzyści"} · aktualizacja {moneylessDate(item.updatedAt)}</p></div><span className={"exchange-status status-" + item.status}>{({draft:"Szkic",active:"Aktywna",paused:"Wstrzymana",closed:"Zamknięta"})[item.status] || item.status}</span></div>
           <div className="exchange-actions">
