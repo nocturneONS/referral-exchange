@@ -1,0 +1,38 @@
+name: Referral Exchange — multi-account bot smoke
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: referral-exchange-e2e-bots
+  cancel-in-progress: false
+
+jobs:
+  read-only-bot-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      REFERRAL_EXCHANGE_E2E_API: https://referral-exchange-api-test.psz3ola4.workers.dev
+      E2E_BOT_OWNER_TOKEN: ${{ secrets.E2E_BOT_OWNER_TOKEN }}
+      E2E_BOT_REQUESTER_TOKEN: ${{ secrets.E2E_BOT_REQUESTER_TOKEN }}
+      E2E_ADMIN_MODERATOR_TOKEN: ${{ secrets.E2E_ADMIN_MODERATOR_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate isolated test target and bot identities
+        run: |
+          test "$REFERRAL_EXCHANGE_E2E_API" = "https://referral-exchange-api-test.psz3ola4.workers.dev"
+          test -n "$E2E_BOT_OWNER_TOKEN"
+          test -n "$E2E_BOT_REQUESTER_TOKEN"
+          test -n "$E2E_ADMIN_MODERATOR_TOKEN"
+          test "$E2E_BOT_OWNER_TOKEN" != "$E2E_BOT_REQUESTER_TOKEN"
+          test "$E2E_BOT_OWNER_TOKEN" != "$E2E_ADMIN_MODERATOR_TOKEN"
+          test "$E2E_BOT_REQUESTER_TOKEN" != "$E2E_ADMIN_MODERATOR_TOKEN"
+          echo "Private E2E endpoint and three distinct actor tokens are configured."
+      - name: Run read-only multi-account API smoke tests
+        run: node scripts/e2e/multi-account-smoke.mjs
