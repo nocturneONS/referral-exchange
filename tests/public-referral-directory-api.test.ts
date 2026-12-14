@@ -40,6 +40,25 @@ function post(body: unknown): Request {
 }
 
 describe("public referral directory input security", () => {
+  it("uses canonical archive state for catalog list and direct-detail discovery", async () => {
+    const { deps, db } = setup();
+    const listResponse = await handlePublicReferralDirectory(
+      new Request("https://marketplace.test/v1/directory/referrals"),
+      deps,
+    );
+    expect(listResponse?.status).toBe(200);
+    expect(db.query.mock.calls[0]?.[0]).toContain("canonical.archived_at IS NOT NULL");
+    expect(db.query.mock.calls[0]?.[0]).toContain("canonical.catalog_status <> 'published'");
+
+    const detailResponse = await handlePublicReferralDirectory(
+      new Request("https://marketplace.test/v1/directory/referrals/44444444-4444-4444-8444-444444444444"),
+      deps,
+    );
+    expect(detailResponse?.status).toBe(404);
+    expect(db.query.mock.calls[1]?.[0]).toContain("canonical.archived_at IS NOT NULL");
+    expect(db.query.mock.calls[1]?.[0]).toContain("canonical.catalog_status <> 'published'");
+  });
+
   it("enforces the body limit while streaming instead of buffering an unbounded request", async () => {
     const { deps, db } = setup();
     const body = new ReadableStream<Uint8Array>({
