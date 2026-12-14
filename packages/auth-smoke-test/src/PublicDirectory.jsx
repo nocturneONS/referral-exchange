@@ -111,7 +111,7 @@ export default function PublicDirectory({ user, providers, adminAccess, busy, ru
         <h3>{item.providerName || item.title}</h3>
         <p>{item.description || item.title || "Sprawdź ofertę programu poleceń."}</p>
         <div className="directory-card-meta"><span>{item.category || "Polecenie"}</span>{item.countryCode && <span>{({PL:"🇵🇱",DE:"🇩🇪",GB:"🇬🇧",US:"🇺🇸",CZ:"🇨🇿",SK:"🇸🇰",FR:"🇫🇷",ES:"🇪🇸",IT:"🇮🇹",NL:"🇳🇱"})[item.countryCode] || "🌐"} {item.countryCode}</span>}</div>
-        <button className="directory-detail-button" onClick={()=>openDetail(item.referralId)}>Zobacz ofertę <span>→</span></button>
+        {safeExternalHref(item.referralUrl) ? <a className="directory-detail-button" href={safeExternalHref(item.referralUrl)} target="_blank" rel="noopener noreferrer">Zobacz ofertę <span>→</span></a> : <button className="directory-detail-button" onClick={()=>openDetail(item.referralId)}>Zobacz ofertę <span>→</span></button>}
         {user && <button className="directory-report" onClick={()=>setReporting(item.referralId)}>Zgłoś nieaktualny link</button>}
       </article>)}</div> : <div className="directory-empty"><b>Brak dostępnych poleceń</b><span>Spróbuj zmienić wyszukiwaną frazę lub wybrać inny kraj.</span></div>}
       {detail && <div className="directory-detail-panel"><button className="directory-detail-close" onClick={()=>setDetail(null)}>×</button><small>{detail.providerName} · {detail.category} · {detail.countryCode}</small><h3>{detail.title}</h3><p>{detail.description || "Brak dodatkowego opisu."}</p>{detail.referralCode && <code>{detail.referralCode}</code>}{safeExternalHref(detail.referralUrl) && <a href={safeExternalHref(detail.referralUrl)} target="_blank" rel="noopener noreferrer">Przejdź do programu poleceń ↗</a>}</div>}
