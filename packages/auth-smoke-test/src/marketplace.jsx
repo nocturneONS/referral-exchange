@@ -140,6 +140,7 @@ function App() {
     refreshCatalog().catch(e => setError(e.message));
   }, []);
   useEffect(() => {
+    refreshOffers().catch(e => setError(e.message));
     if (user) {
       refreshExchanges().catch(e => setError(e.message));
       refreshMyOffers().catch(e => setError(e.message));
