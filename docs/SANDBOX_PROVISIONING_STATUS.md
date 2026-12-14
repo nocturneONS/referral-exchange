@@ -47,3 +47,13 @@ The existing Cloudflare Worker `referral-exchange-api-test` had `workers.dev` en
 3. Bind the four rate limiters to the new sandbox Worker and verify their namespaces.
 4. Run authenticated HTTP E2E tests for admin, owner, requester, second bot and outsider identities.
 5. Keep deployment manual and gated; public Worker deployment requires separate explicit approval.
+
+## CI isolation correction (2026-12-14)
+
+A push-triggered CI run (49334706030) unexpectedly executed the destructive PostgreSQL integration suite against the legacy production-derived test project's root branch (purple-union-76629803 / br-small-glade-bda42y1d). The repository secret DATABASE_URL resolved to endpoint ep-falling-lab-bdkkt40d, which belongs to that root branch, not to the new sandbox. The suite passed 15/15 tests, but its setup includes migrations and a TRUNCATE ... RESTART IDENTITY CASCADE over Marketplace, referral, account, event and evidence tables. The root branch therefore now contains integration-test-generated data and must not be treated as an intact copy of its prior state.
+
+- The affected resource is the old test project, not the actual production Neon project. The live production project was not targeted.
+- Captured a point-in-time snapshot immediately before the test run: snap-cold-hall-bdi4p1mj (pre-ci-test-2026-12-14-1620Z).
+- Restored that snapshot into a separate recovery branch: recovery-pre-ci-2026-12-14 (br-withered-paper-bddlfxmk). The recovery branch was checked read-only and contains the pre-run data state. The original root branch was not overwritten or finalized.
+- Corrected .github/workflows/ci.yml: destructive Neon integration now requires both workflow_dispatch and repository variable REFERRAL_EXCHANGE_NEON_INTEGRATION_ENABLED=true. The next push run confirmed the Neon job was skipped.
+- Do not use the legacy project's root branch or the old DATABASE_URL secret for further integration tests. Only the new referral-exchange-sandbox project may be used for future synthetic E2E.
