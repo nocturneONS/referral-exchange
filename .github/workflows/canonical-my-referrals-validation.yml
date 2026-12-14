@@ -5,6 +5,7 @@ on:
     branches:
       - feature/marketplace-http-api-v1
     paths:
+      - "migrations/015_provider_catalog_and_proposals.sql"
       - "migrations/020_canonical_my_referrals.sql"
       - "tests/postgres.integration.test.ts"
       - "packages/auth-smoke-test/**"
