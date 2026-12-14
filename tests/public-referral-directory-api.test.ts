@@ -146,7 +146,7 @@ describe("public referral directory input security", () => {
     expect(saveCall[0]).toContain("INSERT INTO marketplace_listings");
     expect(saveCall[0]).toContain("marketplace_listing_wanted_providers");
     expect(saveCall[0]).toContain("referral_entry_activity");
-    expect(saveCall[1]).toContain(wantedProviderId);
+    expect(saveCall[1]?.[3]).toContain(wantedProviderId);
   });
 
   it("rejects malformed or duplicate wanted-provider IDs before database writes", async () => {
