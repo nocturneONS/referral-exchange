@@ -535,7 +535,7 @@ function App() {
               <button type="button" className={searchScope === "directory" ? "selected" : ""} onClick={() => setSearchScope("directory")}>Katalog</button>
               <button type="button" className={searchScope === "exchange" ? "selected" : ""} onClick={() => setSearchScope("exchange")}>Giełda</button>
             </div>
-            <input autoFocus value={globalSearchQuery} onChange={event => setGlobalSearchQuery(event.target.value)} placeholder="Szukaj dostawcy lub oferty…" maxLength="120" aria-label="Szukaj dostawcy lub oferty"/>
+            <input value={globalSearchQuery} onChange={event => setGlobalSearchQuery(event.target.value)} placeholder="Szukaj dostawcy lub oferty…" maxLength="120" aria-label="Szukaj dostawcy lub oferty"/>
             <button type="submit" className="nav-search-submit" disabled={!searchOpen || !globalSearchQuery.trim()}>↵</button>
           </form>
         </div>
