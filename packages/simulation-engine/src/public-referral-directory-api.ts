@@ -1,4 +1,5 @@
 import type { MarketplaceAuthenticator, VerifiedMarketplaceIdentity } from "./marketplace-authenticator.js";
+import { validateProviderReferralLink, type ProviderReferralLinkRule } from "./referral-link-validator.js";
 import type { PostgresMarketplaceService } from "./postgres-marketplace-service.js";
 
 type Db = {
@@ -198,37 +199,108 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       const title = textField(body, "title", 140)!;
       const category = textField(body, "category", 60)!;
       const description = textField(body, "description", 2000, false) || "";
-      const referralUrl = textField(body, "referralUrl", 4096, false);
+      const referralUrl = textField(body, "referralUrl", 2048, false);
       const referralCode = textField(body, "referralCode", 512, false);
       if (!safeUuid(providerId) || !safeUuid(marketVariantId)) throw new DirectoryError(400, "Invalid provider or market variant");
       if (!referralUrl?.trim() && !referralCode?.trim()) throw new DirectoryError(400, "A referral URL or code is required");
-      if (referralUrl) {
-        let parsed: URL;
-        try { parsed = new URL(referralUrl); } catch { throw new DirectoryError(400, "Referral URL must be HTTPS"); }
-        if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new DirectoryError(400, "Referral URL must be a credential-free HTTPS URL");
-      }
       const recent = await deps.db.query<{ count: string }>(
         "SELECT count(*)::text AS count FROM public_referrals WHERE owner_account_id=$1 AND created_at > clock_timestamp() - interval '24 hours'",
         [accountId],
       );
       if (Number(recent.rows[0]?.count || 0) >= 10) throw new DirectoryError(429, "Daily referral submission limit reached");
+
+      // Rules are administrator-controlled, exact-host allowlists. No URL is fetched or redirected.
+      const activeRule = await deps.db.query<{
+        rule_id: string; program_id: string; rule_version: number; allowed_hosts: string[];
+        allowed_path_prefixes: string[]; required_query_keys: string[]; required_path_prefixes: string[];
+        allow_host_only: boolean; allow_code_only: boolean;
+      }>(`
+        SELECT rule.rule_id, rule.program_id, rule.rule_version, rule.allowed_hosts,
+               rule.allowed_path_prefixes, rule.required_query_keys, rule.required_path_prefixes,
+               rule.allow_host_only, rule.allow_code_only
+        FROM program_market_variants variant
+        JOIN referral_programs program ON program.program_id=variant.program_id
+          AND program.provider_id=$1 AND program.program_status='active'
+        JOIN referral_providers provider ON provider.provider_id=program.provider_id AND provider.status='active'
+        JOIN provider_referral_link_rules rule ON rule.program_id=program.program_id AND rule.status='active'
+        WHERE variant.variant_id=$2 AND variant.status='active'
+        LIMIT 1`, [providerId, marketVariantId]);
+      const ruleRow = activeRule.rows[0];
+      const rule: ProviderReferralLinkRule | null = ruleRow ? {
+        allowedHosts: ruleRow.allowed_hosts,
+        allowedPathPrefixes: ruleRow.allowed_path_prefixes,
+        requiredQueryKeys: ruleRow.required_query_keys,
+        requiredPathPrefixes: ruleRow.required_path_prefixes,
+        allowHostOnly: ruleRow.allow_host_only,
+        allowCodeOnly: ruleRow.allow_code_only,
+      } : null;
+      const validation = validateProviderReferralLink({ referralUrl, referralCode, rule });
+      const catalogStatus = validation.status === "verified" ? "published"
+        : validation.status === "rejected" ? "rejected" : "pending_review";
       const encrypted = await deps.encryptReferral({ ...(referralUrl ? { referralUrl } : {}), ...(referralCode ? { referralCode } : {}) });
+      const urlCiphertext = encrypted.referralUrlCiphertext ? Buffer.from(encrypted.referralUrlCiphertext, "base64") : null;
+      const codeCiphertext = encrypted.referralCodeCiphertext ? Buffer.from(encrypted.referralCodeCiphertext, "base64") : null;
       const inserted = await deps.db.query(`
-        INSERT INTO public_referrals (owner_account_id, provider_id, market_variant_id, title, category, description,
-          referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref)
-        SELECT $1, p.provider_id, v.variant_id, $4, $5, $6, $7, $8, $9
-        FROM referral_providers p
-        JOIN referral_programs rp ON rp.provider_id=p.provider_id AND rp.program_status='active'
-        JOIN program_market_variants v ON v.program_id=rp.program_id AND v.variant_id=$3 AND v.status='active'
-        WHERE p.provider_id=$2 AND p.status='active'
-          AND (SELECT count(*) FROM public_referrals prior
-               WHERE prior.owner_account_id=$1 AND prior.created_at > clock_timestamp() - interval '24 hours') < 10
-        RETURNING referral_id AS "referralId", status`,
-        [accountId, providerId, marketVariantId, title, category, description,
-         encrypted.referralUrlCiphertext ? Buffer.from(encrypted.referralUrlCiphertext, "base64") : null,
-         encrypted.referralCodeCiphertext ? Buffer.from(encrypted.referralCodeCiphertext, "base64") : null,
-         encrypted.encryptionKeyRef]);
-      if (!inserted.rows[0]) throw new DirectoryError(400, "Provider or market variant is not approved");
+        WITH selected AS (
+          SELECT program.program_id, provider.provider_id, variant.variant_id
+          FROM referral_providers provider
+          JOIN referral_programs program ON program.provider_id=provider.provider_id AND program.program_status='active'
+          JOIN program_market_variants variant ON variant.program_id=program.program_id
+            AND variant.variant_id=$3 AND variant.status='active'
+          WHERE provider.provider_id=$2 AND provider.status='active'
+        ), canonical AS (
+          INSERT INTO referral_entries (
+            owner_account_id, provider_id, program_id, market_variant_id, title, category, description,
+            referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref,
+            validation_status, validation_rule_version, validated_at, catalog_status
+          )
+          SELECT $1, selected.provider_id, selected.program_id, selected.variant_id, $4, $5, $6,
+                 $7, $8, $9, $10, $11, clock_timestamp(), $12
+          FROM selected
+          WHERE (SELECT count(*) FROM public_referrals prior
+                 WHERE prior.owner_account_id=$1 AND prior.created_at > clock_timestamp() - interval '24 hours') < 10
+          RETURNING referral_entry_id, owner_account_id, provider_id, market_variant_id,
+                    title, category, description, referral_url_ciphertext, referral_code_ciphertext,
+                    encryption_key_ref, catalog_status
+        ), legacy AS (
+          INSERT INTO public_referrals (
+            owner_account_id, provider_id, market_variant_id, title, category, description,
+            referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref, status
+          )
+          SELECT owner_account_id, provider_id, market_variant_id, title, category, description,
+                 referral_url_ciphertext, referral_code_ciphertext, encryption_key_ref,
+                 CASE catalog_status WHEN 'published' THEN 'published'
+                   WHEN 'rejected' THEN 'rejected' ELSE 'pending_review' END
+          FROM canonical
+          RETURNING referral_id, owner_account_id, provider_id, market_variant_id, title, status, created_at
+        ), linked AS (
+          INSERT INTO referral_entry_sources (source_type, source_record_id, referral_entry_id)
+          SELECT 'public_referrals', legacy.referral_id, canonical.referral_entry_id
+          FROM legacy CROSS JOIN canonical
+          RETURNING referral_entry_id
+        ), audited AS (
+          INSERT INTO referral_link_validation_events (
+            referral_entry_id, rule_id, rule_version, result, reason_code, safe_details
+          )
+          SELECT canonical.referral_entry_id, $13::uuid, $11::integer, $10, $14, $15::jsonb
+          FROM canonical
+          RETURNING validation_event_id
+        ), activity AS (
+          INSERT INTO referral_entry_activity (referral_entry_id, actor_account_id, action, changed_fields, safe_details)
+          SELECT referral_entry_id, $1, 'created',
+                 ARRAY['provider_id','market_variant_id','title','category','description','referral_secret'],
+                 jsonb_build_object('validation_status',$10,'catalog_status',$12)
+          FROM canonical
+          RETURNING activity_id
+        )
+        SELECT legacy.referral_id AS "referralId", legacy.status,
+               canonical.referral_entry_id AS "referralEntryId",
+               $10::text AS "validationStatus", $12::text AS "catalogStatus"
+        FROM legacy CROSS JOIN canonical`,
+        [accountId, providerId, marketVariantId, title, category, description, urlCiphertext, codeCiphertext,
+         encrypted.encryptionKeyRef, validation.status, ruleRow?.rule_version ?? null, catalogStatus,
+         ruleRow?.rule_id ?? null, validation.reasonCode, JSON.stringify(validation.safeDetails)]);
+      if (!inserted.rows[0]) throw new DirectoryError(400, "Provider or market variant is not approved, or the daily submission limit was reached");
       return reply(201, { data: { referral: inserted.rows[0] } });
     }
     if (request.method === "GET" && path === "/v1/directory/me/referrals") {
