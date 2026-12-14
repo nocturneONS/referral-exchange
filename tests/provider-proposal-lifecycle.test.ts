@@ -34,7 +34,7 @@ function poolWithQuery(query: ReturnType<typeof vi.fn>) {
 
 describe("provider proposal lifecycle", () => {
   it("submits a pending proposal with parameterized values and an audit event", async () => {
-    const query = vi.fn(async (sql: string) => {
+    const query = vi.fn(async (sql: string, _values?: unknown[]) => {
       if (sql.includes("SELECT proposal_id, request_fingerprint")) return { rows: [] };
       if (sql.includes("SELECT count(*)")) return { rows: [{ count: 0 }] };
       if (sql.includes("SELECT 1 FROM referral_providers")) return { rows: [] };
@@ -86,7 +86,7 @@ describe("provider proposal lifecycle", () => {
     const input = proposal();
     const { idempotencyKey: _key, ...fingerprintPayload } = input;
     const fingerprint = createHash("sha256").update(JSON.stringify(fingerprintPayload)).digest();
-    const query = vi.fn(async (sql: string) => {
+    const query = vi.fn(async (sql: string, _values?: unknown[]) => {
       if (sql.includes("SELECT proposal_id, request_fingerprint")) return {
         rows: [{ proposal_id: proposalId, request_fingerprint: fingerprint }],
       };
@@ -100,7 +100,7 @@ describe("provider proposal lifecycle", () => {
   });
 
   it("rolls back when the same idempotency key is reused with changed content", async () => {
-    const query = vi.fn(async (sql: string) => {
+    const query = vi.fn(async (sql: string, _values?: unknown[]) => {
       if (sql.includes("SELECT proposal_id, request_fingerprint")) return {
         rows: [{ proposal_id: proposalId, request_fingerprint: Buffer.from("different-request") }],
       };
@@ -114,7 +114,7 @@ describe("provider proposal lifecycle", () => {
   });
 
   it.each(["needs_changes", "reject"] as const)("records administrator decision %s and audit history", async decision => {
-    const query = vi.fn(async (sql: string) => {
+    const query = vi.fn(async (sql: string, _values?: unknown[]) => {
       if (sql.includes("SELECT submitter_account_id")) return {
         rows: [{
           submitter_account_id: accountId, proposed_provider_name: "Synthetic Partner",
@@ -140,7 +140,7 @@ describe("provider proposal lifecycle", () => {
   });
 
   it("refuses to decide a proposal outside the review queue and rolls back", async () => {
-    const query = vi.fn(async (sql: string) => {
+    const query = vi.fn(async (sql: string, _values?: unknown[]) => {
       if (sql.includes("SELECT submitter_account_id")) return { rows: [{
         submitter_account_id: accountId, proposed_provider_name: "Already reviewed", status: "approved",
       }] };
