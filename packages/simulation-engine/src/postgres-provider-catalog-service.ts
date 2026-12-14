@@ -166,6 +166,12 @@ export class PostgresProviderCatalogService {
         [input.accountId],
       );
       if (Number(count.rows[0]?.count ?? 0) >= 2) throw new Error("Proposal limit reached. You may submit at most 2 provider proposals in 30 days.");
+      // Serialize domain checks across accounts as well; otherwise two users
+      // could race and submit the same provider domain simultaneously.
+      await client.query(
+        "SELECT pg_advisory_xact_lock(hashtextextended('provider-domain:' || $1::text, 0))",
+        [host.replace(/^www\\./, "")],
+      );
       const duplicate = await client.query(
         `SELECT 1 FROM referral_providers
          WHERE lower(regexp_replace(regexp_replace(split_part(regexp_replace(official_website, '^https?://', ''), '/', 1), '^www\\.', ''), ':[0-9]+$', '')) = $1
