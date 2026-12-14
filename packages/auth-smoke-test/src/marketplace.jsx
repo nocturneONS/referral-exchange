@@ -303,7 +303,7 @@ function App() {
     if (result?.ok) { setCreatedOfferId(""); await refreshOffers(); setActiveTab("discover"); }
   }
   async function requestExchange(offerId) {
-    const result = await task(() => import("./auth.js").then(m => m.callMarketplaceRequestExchange(offerId)), "Wysłano prośbę o wymianę.");
+    const result = await task(() => callMarketplaceRequestExchange(offerId), "Wysłano prośbę o wymianę.");
     if (result?.ok) await refreshExchanges();
   }
   async function saveOfferEdit(e) {
@@ -450,7 +450,7 @@ function App() {
           {filteredOffers.length ? <div className="offer-grid">{filteredOffers.map(offer => <article className="offer-card" key={offer.offerId}>
             <div className="offer-card-top"><div className="provider-identity"><span className="provider-logo">{String(offer.providerKey || "R").slice(0,1).toUpperCase()}</span><div><b>{offer.providerKey}</b><small>{offer.programName}</small></div></div><span className="verified-tag">✓ Zweryfikowana</span></div>
             <div className="reward-box"><small>PREMIA ZA POLECENIE</small><b>{offer.rewardSummary || offer.title}</b><p>{offer.description || "Warunki programu sprawdź przed rozpoczęciem wymiany."}</p></div>
-            <div className="offer-card-footer"><div className="seller-identity"><span className="seller-avatar">{String(offer.ownerHandle || "U").slice(0,1).toUpperCase()}</span><span><b>@{offer.ownerHandle}</b><small>Użytkownik Referral Exchange</small></span></div><button disabled={busy || !user} onClick={() => requestExchange(offer.offerId)}>{user ? "Zobacz szczegóły" : "Zaloguj się"}</button></div>
+            <div className="offer-card-footer"><div className="seller-identity"><span className="seller-avatar">{String(offer.ownerHandle || "U").slice(0,1).toUpperCase()}</span><span><b>@{offer.ownerHandle}</b><small>Użytkownik Referral Exchange</small></span></div><button disabled={busy || !user} onClick={() => requestExchange(offer.offerId)}>{user ? "Poproś o wymianę" : "Zaloguj się"}</button></div>
           </article>)}</div> : <div className="empty-state"><span>⌕</span><h3>Nie znaleziono ofert</h3><p>Spróbuj zmienić kategorię lub wyszukiwaną frazę.</p></div>}
         </div>
       </div>}
