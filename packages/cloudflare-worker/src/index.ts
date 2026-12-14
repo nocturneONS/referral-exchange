@@ -218,7 +218,7 @@ export default {
       return createPreflightResponse(request);
     }
     if (request.method === "GET" && url.pathname === "/healthz") {
-      return withSecurityHeaders(Response.json({ status: "ok", service: "referral-exchange-api-test" }, {
+      return withSecurityHeaders(Response.json({ status: "ok", service: "referral-exchange-sandbox-api" }, {
         headers: { "cache-control": "no-store" },
       }));
     }
