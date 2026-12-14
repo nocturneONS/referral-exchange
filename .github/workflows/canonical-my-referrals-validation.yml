@@ -10,6 +10,7 @@ on:
       - "migrations/021_canonical_referral_lifecycle.sql"
       - "migrations/022_canonical_membership_archive_semantics.sql"
       - "migrations/023_provider_proposal_idempotency.sql"
+      - "migrations/024_marketplace_offer_terminal_events.sql"
       - "packages/simulation-engine/src/referral-link-validator.ts"
       - "tests/referral-link-validator.test.ts"
       - "tests/public-referral-directory-api.test.ts"

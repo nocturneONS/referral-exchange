@@ -111,6 +111,7 @@ beforeAll(async () => {
   const migration21 = await readFile(new URL("../migrations/021_canonical_referral_lifecycle.sql", import.meta.url), "utf8");
   const migration22 = await readFile(new URL("../migrations/022_canonical_membership_archive_semantics.sql", import.meta.url), "utf8");
   const migration23 = await readFile(new URL("../migrations/023_provider_proposal_idempotency.sql", import.meta.url), "utf8");
+  const migration24 = await readFile(new URL("../migrations/024_marketplace_offer_terminal_events.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
@@ -141,6 +142,7 @@ beforeAll(async () => {
   await pool.query(migration21);
   await pool.query(migration22);
   await pool.query(migration23);
+  await pool.query(migration24);
   const resetMarketplaceTestData = `TRUNCATE
     referral_entry_activity, referral_entry_reports,
     referral_link_validation_events, marketplace_listing_wanted_providers, marketplace_listings,
@@ -395,9 +397,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       encryptionKeyRef: "kms://integration/test-key",
     })).rejects.toThrow(/Idempotency key reused/);
 
-    await expect(service.updateOffer({
-      actorAccountId: requester, idempotencyKey: "unauthorized-edit-" + suffix,
-      entityId: offerId, title: "Unauthorized edit",
+    await expect(service.updateOffer({      actorAccountId: requester, idempotencyKey: "unauthorized-edit-" + suffix,      entityId: offerId, title: "Unauthorized edit",
     })).rejects.toThrow();
     await service.updateOffer({
       actorAccountId: owner, idempotencyKey: "edit-offer-" + suffix,
@@ -796,7 +796,6 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
       providerKey: "limited-provider-" + suffix, providerReference: "external-" + suffix,
       evidenceEventId: evidence.event.eventId,
     });
-
     // A second exchange exercises manual two-party completion under the restricted runtime role.
     const manualExchangeId = await service.requestExchange({
       actorAccountId: requester, idempotencyKey: "manual-request-" + suffix, entityId: offerId,
@@ -860,6 +859,56 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     await assertDenied("SELECT * FROM event_outbox WHERE event_id = $1::uuid", [evidence.event.eventId]);
     await assertDenied("UPDATE event_outbox SET topic = 'changed' WHERE event_id = $1::uuid", [evidence.event.eventId]);
   }, 15_000);
+
+  it("persists pause and close offer lifecycle events in PostgreSQL", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const platformSource = "offer-terminal-events-" + suffix;
+    await provisionPlatformSource(platformSource, [
+      "account.created", "referral_offer.created", "referral_offer.published",
+      "referral_offer.paused", "referral_offer.closed",
+    ]);
+    const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
+    const owner = await service.provisionAccount({
+      authProvider: "offer-terminal-test", verifiedSubjectId: "owner-" + suffix,
+      handle: "terminal_owner_" + suffix, displayName: "Terminal lifecycle owner",
+    });
+    const program = await createTestProgram("terminal-provider-" + suffix, "terminal-program-" + suffix, "Terminal lifecycle program");
+    const variant = await createTestMarketVariant(program);
+    const offerId = await service.createOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-create-" + suffix,
+      programId: program, marketVariantId: variant, title: "Synthetic terminal lifecycle offer",
+      referralUrlCiphertext: Buffer.from("encrypted-terminal-lifecycle-" + suffix),
+      encryptionKeyRef: "kms://integration/terminal-lifecycle",
+    });
+    await service.publishOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-publish-" + suffix, entityId: offerId,
+    });
+
+    await service.pauseOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-pause-" + suffix, entityId: offerId,
+    });
+    const paused = await service.listMyOffers({ accountId: owner });
+    expect(paused.find(offer => offer.offerId === offerId)?.offerStatus).toBe("paused");
+    expect((await service.listActiveOffers({ limit: 50, offset: 0 })).some(offer => offer.offerId === offerId)).toBe(false);
+
+    await service.publishOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-republish-" + suffix, entityId: offerId,
+    });
+    await service.closeOffer({
+      actorAccountId: owner, idempotencyKey: "terminal-close-" + suffix, entityId: offerId,
+    });
+    const closed = await service.listMyOffers({ accountId: owner });
+    expect(closed.find(offer => offer.offerId === offerId)?.offerStatus).toBe("closed");
+    expect((await service.listActiveOffers({ limit: 50, offset: 0 })).some(offer => offer.offerId === offerId)).toBe(false);
+
+    const events = await pool!.query(
+      "SELECT event_type FROM event_ledger WHERE subject_id=$1 ORDER BY occurred_at, event_id",
+      [owner],
+    );
+    expect(events.rows.map(row => row.event_type)).toEqual(expect.arrayContaining([
+      "referral_offer.paused", "referral_offer.closed",
+    ]));
+  }, 20_000);
 
   it("excludes every provider already present in My Referrals across legacy referral sources", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
