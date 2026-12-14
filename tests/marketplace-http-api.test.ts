@@ -174,6 +174,35 @@ describe("marketplace HTTP command API", () => {
     expect(service.listActiveOffers).toHaveBeenCalledTimes(1);
   });
 
+  it("personalizes public offer discovery when an optional verified bearer token is supplied", async () => {
+    const { handler, service, authenticator } = setup();
+    const response = await handler(new Request("https://marketplace.test/v1/offers?limit=9&offset=3", {
+      headers: { authorization: "Bearer signed-token" },
+    }));
+    expect(response.status).toBe(200);
+    expect(authenticator.verifyAuthorizationHeader).toHaveBeenCalledWith("Bearer signed-token");
+    expect(service.provisionAccount).toHaveBeenCalledWith({
+      authProvider: identity.authProvider,
+      verifiedSubjectId: identity.subjectId,
+      handle: identity.handle,
+      displayName: identity.displayName,
+    });
+    expect(service.listActiveOffers).toHaveBeenCalledWith({
+      viewerAccountId: accountId, limit: 9, offset: 3,
+    });
+  });
+
+  it("fails closed when a public discovery request supplies an invalid bearer token", async () => {
+    const { handler, service, authenticator } = setup();
+    authenticator.verifyAuthorizationHeader.mockRejectedValueOnce(new Error("invalid token"));
+    const response = await handler(new Request("https://marketplace.test/v1/offers", {
+      headers: { authorization: "Bearer invalid-token" },
+    }));
+    expect(response.status).toBe(401);
+    expect(service.provisionAccount).not.toHaveBeenCalled();
+    expect(service.listActiveOffers).not.toHaveBeenCalled();
+  });
+
   it("serves only the authenticated account's own offers with bounded pagination", async () => {
     const { handler, service } = setup();
     const response = await handler(new Request("https://marketplace.test/v1/me/offers?limit=7&offset=2", {
