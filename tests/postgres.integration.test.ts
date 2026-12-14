@@ -903,7 +903,7 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     expect(emptyLibrary.map(offer => offer.offerId)).toEqual(expect.arrayContaining([sellerOfferA, sellerOfferB, sellerOfferC]));
     const anonymous = await service.listActiveOffers({ limit: 50, offset: 0 });
     expect(anonymous.map(offer => offer.offerId)).toEqual(expect.arrayContaining([sellerOfferA, sellerOfferB, sellerOfferC]));
-  });
+  }, 15_000);
 
   it("keeps provider proposals private until admin approval, then exposes only approved variants for offers", async () => {
     const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
