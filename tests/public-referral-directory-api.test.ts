@@ -139,7 +139,9 @@ describe("public referral directory input security", () => {
     expect(query).toHaveBeenCalledTimes(2);
     expect(query.mock.calls[0]?.[0]).toContain("provider_id = ANY($1::uuid[])");
     const saveCall = query.mock.calls[1]!;
-    expect(saveCall[0]).toContain("validation_status='verified'");
+    expect(saveCall[0]).toContain("validation_status IN ('verified','legacy_moderated')");
+    expect(saveCall[0]).toContain("catalog_status='published'");
+    expect(saveCall[0]).toContain("archived_at IS NULL");
     expect(saveCall[0]).toContain("INSERT INTO referral_offers");
     expect(saveCall[0]).toContain("INSERT INTO marketplace_listings");
     expect(saveCall[0]).toContain("marketplace_listing_wanted_providers");
