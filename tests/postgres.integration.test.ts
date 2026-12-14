@@ -227,7 +227,8 @@ beforeAll(async () => {
   const migration21OfferLink = await pool.query(
     "SELECT referral_entry_id FROM referral_offers WHERE offer_id=$1::uuid",
     [migration20Offer],
-  );  const myCanonicalOffers = await migration20Service.listMyOffers({ accountId: migration20Owner, limit: 50 });
+  );
+  const myCanonicalOffers = await migration20Service.listMyOffers({ accountId: migration20Owner, limit: 50 });
   expect(myCanonicalOffers.find(offer => offer.offerId === migration20Offer)?.referralEntryId)
     .toBe(migration21OfferLink.rows[0].referral_entry_id);
   expect(migration21OfferLink.rows[0].referral_entry_id).toBe(
