@@ -113,6 +113,79 @@ describe("public referral directory input security", () => {
   });
 
 
+
+  it("creates an Exchange listing from a verified canonical referral and records wanted providers", async () => {
+    const wantedProviderId = "88888888-8888-4888-8888-888888888888";
+    const referralEntryId = "55555555-5555-4555-8555-555555555555";
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ count: 1 }] })
+      .mockResolvedValueOnce({ rows: [{
+        listingId: "99999999-9999-4999-8999-999999999999",
+        referralEntryId, offerId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        listingStatus: "active", matchingMode: "wanted_providers",
+      }] });
+    const { deps } = setup(query);
+    const response = await handlePublicReferralDirectory(
+      new Request(`https://marketplace.test/v1/directory/me/referrals/${referralEntryId}/listing`, {
+        method: "POST",
+        headers: { authorization: "Bearer valid-test-token", "content-type": "application/json" },
+        body: JSON.stringify({ matchingMode: "wanted_providers", wantedProviderIds: [wantedProviderId] }),
+      }),
+      deps,
+    );
+    expect(response?.status).toBe(201);
+    const payload = await response!.json() as { data: { listing: Record<string, unknown> } };
+    expect(payload.data.listing).toMatchObject({ listingStatus: "active", matchingMode: "wanted_providers" });
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(query.mock.calls[0]?.[0]).toContain("provider_id = ANY($1::uuid[])");
+    const saveCall = query.mock.calls[1]!;
+    expect(saveCall[0]).toContain("validation_status='verified'");
+    expect(saveCall[0]).toContain("INSERT INTO referral_offers");
+    expect(saveCall[0]).toContain("INSERT INTO marketplace_listings");
+    expect(saveCall[0]).toContain("marketplace_listing_wanted_providers");
+    expect(saveCall[0]).toContain("referral_entry_activity");
+    expect(saveCall[1]).toContain(wantedProviderId);
+  });
+
+  it("rejects malformed or duplicate wanted-provider IDs before database writes", async () => {
+    const query = vi.fn();
+    const { deps } = setup(query);
+    const referralEntryId = "55555555-5555-4555-8555-555555555555";
+    const wantedProviderId = "88888888-8888-4888-8888-888888888888";
+    const response = await handlePublicReferralDirectory(
+      new Request(`https://marketplace.test/v1/directory/me/referrals/${referralEntryId}/listing`, {
+        method: "POST",
+        headers: { authorization: "Bearer valid-test-token", "content-type": "application/json" },
+        body: JSON.stringify({ matchingMode: "wanted_providers", wantedProviderIds: [wantedProviderId, wantedProviderId] }),
+      }),
+      deps,
+    );
+    expect(response?.status).toBe(400);
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("pauses or closes only the owner's Exchange listing and its compatibility offer", async () => {
+    const query = vi.fn().mockResolvedValueOnce({ rows: [{
+      listingId: "99999999-9999-4999-8999-999999999999",
+      referralEntryId: "55555555-5555-4555-8555-555555555555",
+      offerId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      listingStatus: "paused",
+    }] });
+    const { deps } = setup(query);
+    const response = await handlePublicReferralDirectory(
+      new Request("https://marketplace.test/v1/directory/me/referrals/55555555-5555-4555-8555-555555555555/listing", {
+        method: "PATCH",
+        headers: { authorization: "Bearer valid-test-token", "content-type": "application/json" },
+        body: JSON.stringify({ status: "paused" }),
+      }),
+      deps,
+    );
+    expect(response?.status).toBe(200);
+    expect(query.mock.calls[0]?.[0]).toContain("UPDATE marketplace_listings");
+    expect(query.mock.calls[0]?.[0]).toContain("UPDATE referral_offers");
+    expect(query.mock.calls[0]?.[0]).toContain("entry.owner_account_id=$1");
+  });
+
   it("automatically publishes a canonical entry only when an admin-approved provider rule verifies the URL", async () => {
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [{ count: "0" }] })
