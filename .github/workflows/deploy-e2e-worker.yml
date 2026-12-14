@@ -70,3 +70,34 @@ jobs:
         run: |
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN repository Actions secret"; exit 1; }
           npx --yes wrangler@4 deploy --config wrangler.jsonc
+
+      - name: Smoke test deployed E2E Worker
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://referral-exchange-api-test.psz3ola4.workers.dev"
+
+          health_code="000"
+          for attempt in {1..10}; do
+            health_code="$(curl -sS --max-time 10 -o /tmp/health.json -w '%{http_code}' "$base/healthz" || true)"
+            if [[ "$health_code" == "200" ]] && jq -e '.status == "ok" and .service == "referral-exchange-api-test"' /tmp/health.json >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          test "$health_code" = "200"
+          echo "Health endpoint: HTTP 200"
+
+          for path in /v1/offers /v1/directory/referrals; do
+            status="$(curl -sS --max-time 15 -o /tmp/response.json -w '%{http_code}' -H 'Origin: https://nocturneons.github.io' "$base$path" || true)"
+            if [[ "$status" != "200" ]]; then
+              echo "::error::Anonymous GET $path returned HTTP $status"
+              exit 1
+            fi
+            jq -e 'type == "object"' /tmp/response.json >/dev/null
+            echo "Anonymous GET $path: HTTP 200"
+          done
+
+          cors_status="$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://nocturneons.github.io' -H 'Access-Control-Request-Method: GET' -H 'Access-Control-Request-Headers: authorization' "$base/v1/offers")"
+          test "$cors_status" = "204"
+          echo "CORS preflight: HTTP 204"
