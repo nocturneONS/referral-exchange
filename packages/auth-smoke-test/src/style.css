@@ -869,3 +869,38 @@ body{background:#050d1b;color:#edf5ff}
 .provider-proposal-intro .security-note{max-width:none;margin:0}
 .provider-proposal-form{min-width:0}
 @media(max-width:850px){.provider-proposal-layout{grid-template-columns:1fr}.provider-proposal-page .section-heading{align-items:flex-start}}
+
+
+/* Public directory — neutral marketplace surface and compact country search */
+.market-shell .directory-shell{background:transparent!important;background-image:none!important;color:var(--mx-text);padding:0}
+.market-shell .directory-heading{display:block;margin:30px 0 22px;padding:0;background:transparent!important}
+.market-shell .directory-heading h2{margin:0;color:var(--mx-text)!important;font:800 clamp(29px,3.8vw,40px) Manrope;letter-spacing:-.045em}
+.market-shell .directory-heading h2 em{color:var(--mx-accent,#65aaf0)!important;text-shadow:none!important;font-style:normal}
+.market-shell .directory-heading p:not(.matrix-kicker){margin:9px 0 0;color:var(--mx-muted)!important;font-size:13px;line-height:1.6}
+.market-shell .directory-search-row{display:flex;align-items:center;gap:10px;width:100%;margin:0 0 22px}
+.market-shell .directory-search{display:flex;align-items:center;gap:12px;flex:1;min-width:0;height:50px;padding:0 16px;border:1px solid var(--mx-line);border-radius:12px;background:var(--mx-panel)!important;color:var(--mx-muted)}
+.market-shell .directory-search>span{font-size:23px;line-height:1;color:var(--mx-muted)}
+.market-shell .directory-search input{width:100%;min-width:0;height:100%;padding:0;border:0!important;outline:0;background:transparent!important;box-shadow:none!important;color:var(--mx-text)!important;font:13px "DM Sans"}
+.market-shell .directory-search input::placeholder{color:var(--mx-muted);opacity:.8}
+.market-shell .directory-country{flex:0 0 142px}
+.market-shell .directory-country select{width:100%;height:50px;padding:0 12px;border:1px solid var(--mx-line);border-radius:12px;background:var(--mx-panel)!important;color:var(--mx-text)!important;font:12px "DM Sans";cursor:pointer}
+.market-shell .directory-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.market-shell .directory-card{display:flex;flex-direction:column;min-height:188px;padding:16px;border:1px solid var(--mx-line);border-radius:14px;background:var(--mx-card,var(--mx-panel))!important;background-image:none!important;box-shadow:0 5px 18px #0000000a;transition:border-color .18s,transform .18s,box-shadow .18s}
+.market-shell .directory-card:hover{transform:translateY(-2px);border-color:var(--mx-accent,#65aaf0);box-shadow:0 10px 24px #00000012}
+.market-shell .directory-card-brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.market-shell .directory-provider-logo{display:grid;place-items:center;width:40px;height:40px;border:1px solid var(--mx-line);border-radius:11px;background:var(--mx-surface,var(--mx-panel));color:var(--mx-text);font:800 19px Manrope}
+.market-shell .directory-verified{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#d9f7e9;color:#168653;font-size:12px;font-weight:900}
+.market-shell .directory-card h3{margin:0 0 5px;color:var(--mx-text)!important;font:750 16px Manrope}
+.market-shell .directory-card>p{flex:1;min-height:36px;margin:0 0 13px;color:var(--mx-muted)!important;font-size:11px;line-height:1.5}
+.market-shell .directory-card-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:13px}
+.market-shell .directory-card-meta span{padding:4px 8px;border:1px solid var(--mx-line);border-radius:20px;background:var(--mx-surface,var(--mx-panel));color:var(--mx-muted);font-size:9px}
+.market-shell .directory-detail-button{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;margin:0;padding:10px 12px;border:1px solid var(--mx-accent,#65aaf0);border-radius:9px;background:var(--mx-accent,#65aaf0)!important;color:#fff!important;font-size:11px;font-weight:750}
+.market-shell .directory-detail-button span{font-size:15px}
+.market-shell .directory-empty{min-height:150px;display:grid;align-content:center;justify-items:center;gap:8px;padding:25px;border:1px dashed var(--mx-line);border-radius:13px;background:var(--mx-panel)!important;color:var(--mx-muted)}
+.market-shell .directory-empty b{color:var(--mx-text)!important;font:700 14px Manrope;letter-spacing:0}
+.market-shell .directory-empty span{font-size:12px}
+.market-shell .directory-report{margin:8px auto 0}
+.market-shell[data-theme="light"] .directory-card{background:#fff!important}
+.market-shell[data-theme="light"] .directory-provider-logo{background:#f3f7fc}
+@media(max-width:560px){.market-shell .directory-heading{margin:22px 0 18px}.market-shell .directory-search-row{gap:7px}.market-shell .directory-search{height:46px;padding:0 11px}.market-shell .directory-country{flex-basis:112px}.market-shell .directory-country select{height:46px;padding:0 8px}.market-shell .directory-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.market-shell .directory-card{padding:12px;min-height:180px}.market-shell .directory-card h3{font-size:14px}}
+@media(max-width:380px){.market-shell .directory-grid{grid-template-columns:1fr}}
