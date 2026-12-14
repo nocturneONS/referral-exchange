@@ -71,16 +71,63 @@ describe("public referral directory input security", () => {
   it("keeps SQL metacharacters in bound values and never interpolates them into SQL", async () => {
     const query = vi.fn()
       .mockResolvedValueOnce({ rows: [{ count: "0" }] })
-      .mockResolvedValueOnce({ rows: [{ referralId: "44444444-4444-4444-8444-444444444444", status: "pending_review" }] });
+      .mockResolvedValueOnce({ rows: [] }) // no admin-approved rule: keep the entry private for review
+      .mockResolvedValueOnce({ rows: [{
+        referralId: "44444444-4444-4444-8444-444444444444",
+        referralEntryId: "55555555-5555-4555-8555-555555555555",
+        status: "pending_review", validationStatus: "review_required", catalogStatus: "pending_review",
+      }] });
     const { deps } = setup(query);
     const title = "Promo'); DROP TABLE public_referrals; --";
     const response = await handlePublicReferralDirectory(post({
       providerId, marketVariantId: variantId, title, category: "Finanse", referralCode: "SAVE10",
     }), deps);
     expect(response?.status).toBe(201);
-    const insertCall = query.mock.calls[1]!;
+    const insertCall = query.mock.calls[2]!;
+    expect(insertCall[0]).toContain("INSERT INTO referral_entries");
+    expect(insertCall[0]).toContain("INSERT INTO referral_link_validation_events");
     expect(insertCall[0]).not.toContain(title);
     expect(insertCall[1]).toContain(title);
+    expect(insertCall[1]).toContain("review_required");
+    expect(insertCall[1]).toContain("pending_review");
+  });
+
+
+  it("automatically publishes a canonical entry only when an admin-approved provider rule verifies the URL", async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ count: "0" }] })
+      .mockResolvedValueOnce({ rows: [{
+        rule_id: "66666666-6666-4666-8666-666666666666",
+        program_id: "77777777-7777-4777-8777-777777777777",
+        rule_version: 3,
+        allowed_hosts: ["example.test"],
+        allowed_path_prefixes: ["/"],
+        required_query_keys: [],
+        required_path_prefixes: ["/ref"],
+        allow_host_only: false,
+        allow_code_only: false,
+      }] })
+      .mockResolvedValueOnce({ rows: [{
+        referralId: "44444444-4444-4444-8444-444444444444",
+        referralEntryId: "55555555-5555-4555-8555-555555555555",
+        status: "published", validationStatus: "verified", catalogStatus: "published",
+      }] });
+    const { deps } = setup(query);
+    const response = await handlePublicReferralDirectory(post({
+      providerId, marketVariantId: variantId, title: "Verified referral", category: "SaaS",
+      referralUrl: "https://example.test/ref/abc",
+    }), deps);
+    expect(response?.status).toBe(201);
+    const payload = await response!.json() as { data: { referral: Record<string, unknown> } };
+    expect(payload.data.referral).toMatchObject({
+      validationStatus: "verified", catalogStatus: "published", status: "published",
+    });
+    const insertCall = query.mock.calls[2]!;
+    expect(insertCall[0]).toContain("INSERT INTO referral_entries");
+    expect(insertCall[0]).toContain("INSERT INTO public_referrals");
+    expect(insertCall[1]).toContain("verified");
+    expect(insertCall[1]).toContain("published");
+    expect(insertCall[1]).toContain("66666666-6666-4666-8666-666666666666");
   });
 
   it("rejects invalid UUIDs in owner and moderation routes before querying the database", async () => {
