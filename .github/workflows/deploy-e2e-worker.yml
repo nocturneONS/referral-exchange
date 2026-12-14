@@ -7,15 +7,8 @@ on:
     paths:
       - ".github/workflows/deploy-e2e-worker.yml"
   workflow_dispatch:
-    inputs:
-      artifact_run_id:
-        description: "Successful Build private Cloudflare Worker bundle run ID"
-        required: true
-        type: string
-        default: "49248768344"
 
 permissions:
-  actions: read
   contents: read
 
 concurrency:
@@ -27,30 +20,29 @@ jobs:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
-      - name: Download verified Worker bundle
-        uses: actions/download-artifact@v4
+      - name: Check out the verified application source
+        uses: actions/checkout@v4
         with:
-          name: referral-exchange-worker-bundle
-          path: dist-worker
-          run-id: ${{ github.event_name == 'workflow_dispatch' && inputs.artifact_run_id || '49248768344' }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          ref: d260f062a5bcc7fc9a160824f31b3de975ebd898
 
-      - name: Verify bundle integrity
+      - name: Verify source revision
         run: |
-          test -s dist-worker/worker.js
-          echo "733726f56bcb88650594b349b6328957a303c9ef534bc869fd23bf81eab59b74  dist-worker/worker.js" | sha256sum --check
+          test "$(git rev-parse HEAD)" = "d260f062a5bcc7fc9a160824f31b3de975ebd898"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
 
+      - name: Install application dependencies
+        run: npm install
+
       - name: Configure isolated E2E Worker
         run: |
           cat > wrangler.jsonc <<'JSON'
           {
             "name": "referral-exchange-api-test",
-            "main": "dist-worker/worker.js",
+            "main": "packages/cloudflare-worker/src/index.ts",
             "compatibility_date": "2026-12-11",
             "compatibility_flags": ["nodejs_compat"],
             "workers_dev": true,
