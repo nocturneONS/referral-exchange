@@ -135,7 +135,45 @@ describe("public directory input security", () => {
     expect(sql).toContain("r.status='published'");
     expect(sql).toContain("p.status='active'");
     expect(sql).toContain("v.status='active'");
-    expect(values).toEqual([providerId]);
+    expect(sql).toContain("account_referral_provider_memberships");
+    expect(values).toEqual([providerId, null]);
     expect(deps.decryptReferral).not.toHaveBeenCalled();
+  });
+
+  it("applies the My Referrals provider exclusion in SQL for anonymous and authenticated directory discovery", async () => {
+    const { deps, db } = setup();
+    db.query.mockResolvedValueOnce({ rows: [] });
+    const anonymous = await handlePublicReferralDirectory(new Request(
+      "https://example.test/v1/directory/referrals?limit=12&offset=4",
+    ), deps as Parameters<typeof handlePublicReferralDirectory>[1]);
+    expect(anonymous?.status).toBe(200);
+    const [anonymousSql, anonymousValues] = db.query.mock.calls[0]!;
+    expect(anonymousSql).toContain("account_referral_provider_memberships");
+    expect(anonymousValues).toEqual(["", "", "", "", null, 12, 4]);
+    expect(deps.authenticator.verifyAuthorizationHeader).not.toHaveBeenCalled();
+
+    db.query.mockClear();
+    db.query.mockResolvedValueOnce({ rows: [] });
+    const authenticated = await handlePublicReferralDirectory(new Request(
+      "https://example.test/v1/directory/referrals",
+      { headers: { authorization: "Bearer valid-token" } },
+    ), deps as Parameters<typeof handlePublicReferralDirectory>[1]);
+    expect(authenticated?.status).toBe(200);
+    expect(deps.authenticator.verifyAuthorizationHeader).toHaveBeenCalledWith("Bearer valid-token");
+    expect(deps.marketplace.provisionAccount).toHaveBeenCalled();
+    const [authenticatedSql, authenticatedValues] = db.query.mock.calls[0]!;
+    expect(authenticatedSql).toContain("account_referral_provider_memberships");
+    expect(authenticatedValues).toEqual(["", "", "", "", accountId, 20, 0]);
+  });
+
+  it("does not fall back to anonymous discovery when an optional bearer token is invalid", async () => {
+    const { deps, db } = setup();
+    deps.authenticator.verifyAuthorizationHeader.mockRejectedValueOnce(new Error("invalid token"));
+    const response = await handlePublicReferralDirectory(new Request(
+      "https://example.test/v1/directory/referrals",
+      { headers: { authorization: "Bearer invalid-token" } },
+    ), deps as Parameters<typeof handlePublicReferralDirectory>[1]);
+    expect(response?.status).toBe(401);
+    expect(db.query).not.toHaveBeenCalled();
   });
 });
