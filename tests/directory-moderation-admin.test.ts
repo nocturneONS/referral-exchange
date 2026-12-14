@@ -21,7 +21,11 @@ function setup(options: { admin?: boolean; query?: ReturnType<typeof vi.fn> } = 
     encryptReferral: vi.fn(),
     decryptReferral: vi.fn().mockResolvedValue({}),
   };
-  return { deps, query, marketplace: deps.marketplace };
+  return {
+    deps: deps as unknown as Parameters<typeof handlePublicReferralDirectory>[1],
+    query,
+    marketplace: deps.marketplace,
+  };
 }
 
 function adminRequest(path: string, method = "GET", body?: unknown) {
