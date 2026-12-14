@@ -190,8 +190,8 @@ describe("directory moderation and report administration", () => {
     expect(response?.status).toBe(200);
     expect(query).toHaveBeenCalledTimes(1);
     const [sql, values] = query.mock.calls[0]!;
-    expect(sql).toContain("ILIKE");
+    expect(sql).toContain("plainto_tsquery");
     expect(sql).not.toContain("' OR 1=1");
-    expect(values).toContain("%' OR 1=1 --%");
+    expect(values).toContain("' OR 1=1 --");
   });
 });
