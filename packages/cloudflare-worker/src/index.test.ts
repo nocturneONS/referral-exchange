@@ -46,12 +46,12 @@ describe("Referral Exchange Cloudflare Worker", () => {
   it("exposes a non-database health endpoint without requiring rate-limit bindings", async () => {
     const response = await worker.fetch(
       new Request("https://referral-exchange-api-test.example/healthz"),
-      {} as never,
+      { WORKER_SERVICE_NAME: "referral-exchange-sandbox-api" } as never,
     );
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       status: "ok",
-      service: "referral-exchange-api-test",
+      service: "referral-exchange-sandbox-api",
     });
     expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.get("x-content-type-options")).toBe("nosniff");
