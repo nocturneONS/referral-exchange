@@ -111,6 +111,7 @@ beforeAll(async () => {
   const migration21 = await readFile(new URL("../migrations/021_canonical_referral_lifecycle.sql", import.meta.url), "utf8");
   const migration22 = await readFile(new URL("../migrations/022_canonical_membership_archive_semantics.sql", import.meta.url), "utf8");
   const migration23 = await readFile(new URL("../migrations/023_provider_proposal_idempotency.sql", import.meta.url), "utf8");
+  const migration24 = await readFile(new URL("../migrations/024_marketplace_offer_terminal_events.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
@@ -141,6 +142,7 @@ beforeAll(async () => {
   await pool.query(migration21);
   await pool.query(migration22);
   await pool.query(migration23);
+  await pool.query(migration24);
   const resetMarketplaceTestData = `TRUNCATE
     referral_entry_activity, referral_entry_reports,
     referral_link_validation_events, marketplace_listing_wanted_providers, marketplace_listings,
