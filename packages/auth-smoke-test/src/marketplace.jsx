@@ -337,15 +337,21 @@ function App() {
 
   return <main className="market-shell" data-theme={theme}>
     <header className="market-header">
-      <a className="market-brand" href="#" aria-label="Referral Exchange — strona główna"><span className="market-mark">↔</span><b>Referral Exchange</b></a>
-      <nav className="market-nav">
-        <button className={activeTab === "start" ? "nav-active" : ""} onClick={() => setActiveTab("start")}>⌂ Start</button>
-        <button className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}>▤ Katalog</button>
-        <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}>⇄ Giełda</button>
-        <button className={activeTab === "providers" ? "nav-active" : ""} onClick={() => setActiveTab("providers")}>Dostawcy</button>
-        {user && <><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}>Wymiany <span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}>Moje oferty</button>{adminAccess && <button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}>Admin</button>}</>}
+      <a className="market-brand" href="#" aria-label="Referral Exchange — strona główna">
+        <span className="market-mark" aria-hidden="true"><svg viewBox="0 0 32 32" focusable="false"><path d="M12.2 19.8 9.5 22.5a5.2 5.2 0 0 1-7.3-7.3l6-6a5.2 5.2 0 0 1 7.3 0" /><path d="m19.8 12.2 2.7-2.7a5.2 5.2 0 0 1 7.3 7.3l-6 6a5.2 5.2 0 0 1-7.3 0" /><path d="m11 21 10-10" /></svg></span>
+        <b>Referral Exchange</b>
+      </a>
+      <nav className="market-nav" aria-label="Główna nawigacja">
+        <button className={activeTab === "start" ? "nav-active" : ""} onClick={() => setActiveTab("start")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7h-6v7H4a1 1 0 0 1-1-1z" /></svg><span>Start</span></button>
+        <button className={activeTab === "directory" ? "nav-active" : ""} onClick={() => setActiveTab("directory")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5M3 16l9 5 9-5" /></svg><span>Katalog</span></button>
+        <button className={activeTab === "discover" ? "nav-active" : ""} onClick={() => setActiveTab("discover")}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h14l-4-4M17 17H3l4 4M21 7l-4 4M3 17l4-4" /></svg><span>Giełda</span></button>
+        <button className={activeTab === "providers" ? "nav-active" : ""} onClick={() => setActiveTab("providers")}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Dostawcy</span></button>
+        {user && <><button className={activeTab === "activity" ? "nav-active" : ""} onClick={() => setActiveTab("activity")}><span>Wymiany</span><span className="nav-count">{exchanges.length}</span></button><button className={activeTab === "my-offers" ? "nav-active" : ""} onClick={() => { setActiveTab("my-offers"); refreshMyOffers().catch(e => setError(e.message)); }}><span>Moje oferty</span></button>{adminAccess && <button className={activeTab === "admin" ? "nav-active" : ""} onClick={() => { setActiveTab("admin"); refreshAdminData().catch(e => setError(e.message)); }}><span>Admin</span></button>}</>}
       </nav>
-      <div className="market-account"><button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"} title={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span><span>{theme === "dark" ? "Light" : "Dark"}</span></button>{user ? <><span className="account-dot"></span><span>{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <><button className="secondary" onClick={() => setActiveTab("account")}>Zaloguj się</button><button onClick={() => setActiveTab("account")}>Załóż konto</button></>}</div>
+      <div className="market-account">
+        <button className="theme-toggle" type="button" onClick={() => setTheme(current => current === "dark" ? "light" : "dark")} aria-label={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"} title={theme === "dark" ? "Włącz jasny motyw" : "Włącz ciemny motyw"}><span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span></button>
+        {user ? <><span className="account-dot"></span><span className="account-identity">{user.name || user.email}</span><button className="text-button" onClick={signOut} disabled={busy}>Wyloguj</button></> : <><button className="secondary" onClick={() => setActiveTab("account")}>Zaloguj się</button><button className="account-primary" onClick={() => { setMode("signup"); setActiveTab("account"); }}>Załóż konto</button></>}
+      </div>
     </header>
 
     {activeTab === "discover" && <section className="market-hero marketplace-hero">
