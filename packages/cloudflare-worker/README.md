@@ -37,9 +37,44 @@ inherits the `NOLOGIN` group role `referral_exchange_marketplace_runtime`; it
 does not use `neondb_owner`.
 No database URL, password, JWT, or encryption key belongs in this repository.
 
+## Request rate limiting
+
+The Worker uses Cloudflare's Rate Limiting API bindings. All keys are SHA-256
+fingerprints; raw IP addresses, bearer tokens, and verified subject IDs are not
+stored in the rate-limit key.
+
+| Binding | Key scope | Threshold |
+| --- | --- | ---: |
+| `REFERRAL_EXCHANGE_IP_LIMITER` | Cloudflare client IP fingerprint | 180 / 60 seconds |
+| `REFERRAL_EXCHANGE_IP_MUTATION_LIMITER` | Client IP fingerprint, mutating requests | 30 / 60 seconds |
+| `REFERRAL_EXCHANGE_ACCOUNT_LIMITER` | Verified issuer + subject fingerprint | 90 / 60 seconds |
+| `REFERRAL_EXCHANGE_ACCOUNT_MUTATION_LIMITER` | Verified account fingerprint, mutating requests | 20 / 60 seconds |
+
+The IP bucket is applied before opening a database connection. For valid bearer
+tokens, the Worker verifies the signed identity and applies account-scoped
+buckets as well. Invalid tokens do not become account keys; they remain covered
+by the IP buckets and are rejected by the Marketplace API.
+
+**Important accuracy and fairness limits:** Cloudflare's Worker Rate Limiting
+API is approximate and counters are local to each Cloudflare location. Requests
+may exceed the configured thresholds while counters synchronize. It is not a
+strict global quota, a transactional lock, or an authorization control. The IP
+bucket can group people behind the same NAT or corporate/VPN egress, so the
+higher IP threshold is a coarse abuse guard and the verified-account bucket
+provides the more specific limit. A strict global cross-location limit would
+require a coordinated Durable Object or another strongly coordinated service;
+that is intentionally not introduced in this increment.
+
+A 429 response includes `Retry-After: 60`. Rate-limit binding failures fail
+closed with the generic 503 response; the Worker does not silently disable
+protection when a required binding is absent.
+
 ## Runtime behavior
 
-- `GET /healthz` is a non-database process health check.
+- `GET /healthz` is a non-database process health check and does not consume an
+  application rate-limit bucket.
+- Other API requests are rate-limited before a request-scoped PostgreSQL pool
+  is opened.
 - Other requests are passed to the existing framework-neutral Marketplace API.
 - Neon JWT verification remains provider-adapter based and fails closed.
 - A request-scoped `pg` pool is closed after the handler completes; Hyperdrive
@@ -54,11 +89,20 @@ Do not deploy or expose the Marketplace API until all of these are complete:
    inheriting `referral_exchange_marketplace_runtime`; never use an owner role.
 2. Create the new Hyperdrive config against only that test database and role.
 3. Confirm the Worker and Hyperdrive resource names do not already exist.
-4. Configure the three runtime variables and the new Hyperdrive binding.
+4. Configure the three runtime variables, the Hyperdrive binding, and all four
+   rate-limit bindings.
 5. Verify real Neon-issued JWTs server-side and run database integration tests.
 6. Obtain separate explicit approval before deploying a publicly reachable API.
 
-The test API is publicly reachable through its existing `workers.dev` hostname because the GitHub Pages beta frontend calls that endpoint directly. This is not a private deployment. Deployments are performed only by a manually dispatched GitHub Actions run; ordinary pushes build a diagnostic bundle but do not deploy. The Wrangler configuration keeps `workers_dev` enabled for the existing API hostname and disables preview URLs. The deploy step requires the repository Actions secret `CLOUDFLARE_API_TOKEN`; never put that token in source control or chat. Do not treat CORS as authentication or as a request-rate control.
+The test API is publicly reachable through its existing `workers.dev` hostname
+because the GitHub Pages beta frontend calls that endpoint directly. This is
+not a private deployment. Deployments are performed only by a manually
+dispatched GitHub Actions run from `main`; ordinary pushes and merges do not
+deploy the Worker. The Wrangler configuration keeps `workers_dev` enabled for
+the existing API hostname and disables preview URLs. The deploy step requires
+the repository Actions secret `CLOUDFLARE_API_TOKEN`; never put that token in
+source control or chat. Do not treat CORS as authentication or as a request-rate
+control.
 
 The runtime database grants are tracked in
 `migrations/007_marketplace_runtime_grants.sql`, narrowed for updates by
@@ -70,7 +114,10 @@ them for an eligible requester. These grants do not replace requester checks in
 the application service. They are assigned to the NOLOGIN
 `referral_exchange_marketplace_runtime` group inherited by the dedicated test
 login. The runtime cannot delete records, mutate the append-only event ledger,
-or modify evidence-source registries. Keep the existing beta endpoint limited to test data and the dedicated test database. A separate explicit approval is required before promoting it to production, adding a custom domain, or broadening access.
+or modify evidence-source registries. Keep the existing beta endpoint limited to
+test data and the dedicated test database. A separate explicit approval is
+required before promoting it to production, adding a custom domain, or
+broadening access.
 
 The esbuild artifact produced on ordinary pushes is a diagnostic bundle only;
 the actual deploy uses Wrangler's Cloudflare-aware bundler so Node compatibility
