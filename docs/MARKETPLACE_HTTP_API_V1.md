@@ -85,8 +85,9 @@ provider are omitted. The predicate is applied before ordering and pagination, a
 catalog detail reads apply the same predicate to prevent URL-based bypasses.
 
 Migration `019_my_referrals_provider_memberships.sql` creates the indexed membership view.
-It is additive and does not migrate or delete existing referral rows. The migration must be
-applied to the dedicated E2E Neon branch before the new Worker code is deployed.
+It is additive and does not migrate or delete existing referral rows. It was applied and verified
+on the dedicated E2E Neon branch `referral-exchange-e2e-20261211` on 2026-12-14. The new Worker
+bundle builds successfully, but the manual E2E Worker deployment is still pending.
 
 ## Response and error behavior
 
