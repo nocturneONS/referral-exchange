@@ -600,7 +600,7 @@ export class PostgresMarketplaceService {
                  COALESCE(ARRAY(
                    SELECT wanted.provider_id::text FROM marketplace_listing_wanted_providers wanted
                    WHERE wanted.listing_id=listing.listing_id ORDER BY wanted.provider_id
-                 ), ARRAY[]::text[]) AS wanted_provider_ids,
+                 ), ARRAY[]::text[]) AS wanted_provider_ids
           FROM referral_offers o
          JOIN referral_programs p ON p.program_id = o.program_id AND p.program_status = 'active'
          JOIN referral_providers provider ON provider.provider_id = p.provider_id AND provider.status = 'active'
