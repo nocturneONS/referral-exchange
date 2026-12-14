@@ -26,6 +26,24 @@ for (const [name, token] of Object.entries(actors)) {
 if (new Set(Object.values(actors)).size !== 3) {
   throw new Error("Each bot/admin must use a distinct JWT; shared identities are not accepted.");
 }
+function decodeJwtPayload(token) {
+  const part = token.split(".")[1];
+  if (!part) throw new Error("Actor token is not a JWT.");
+  return JSON.parse(Buffer.from(part, "base64url").toString("utf8"));
+}
+const claims = Object.entries(actors).map(([role, token]) => ({ role, ...decodeJwtPayload(token) }));
+if (claims.some(claim => typeof claim.sub !== "string" || !claim.sub || typeof claim.iss !== "string")) {
+  throw new Error("Every actor JWT must contain issuer and subject claims.");
+}
+if (new Set(claims.map(claim => claim.sub)).size !== 3) {
+  throw new Error("Bot/admin JWTs resolve to fewer than three distinct Neon Auth subjects.");
+}
+if (new Set(claims.map(claim => claim.iss)).size !== 1) {
+  throw new Error("Bot/admin JWTs must be issued by the same test Neon Auth instance.");
+}
+if (claims.some(claim => typeof claim.exp !== "number" || claim.exp <= Math.floor(Date.now() / 1000))) {
+  throw new Error("One or more actor JWTs are expired.");
+}
 
 const results = [];
 let failures = 0;
