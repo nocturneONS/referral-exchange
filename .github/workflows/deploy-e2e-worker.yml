@@ -95,7 +95,8 @@ jobs:
             "vars": {
               "NEON_AUTH_BASE_URL": "$NEON_AUTH_BASE_URL",
               "NEON_AUTH_JWKS_URL": "$NEON_AUTH_JWKS_URL",
-              "MARKETPLACE_PLATFORM_SOURCE_ID": "$PLATFORM_SOURCE_ID"
+              "MARKETPLACE_PLATFORM_SOURCE_ID": "$PLATFORM_SOURCE_ID",
+              "WORKER_SERVICE_NAME": "referral-exchange-sandbox-api"
             }
           }
           JSON
