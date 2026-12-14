@@ -11,7 +11,7 @@ import {
   marketplaceListProviders, marketplaceSubmitProviderProposal, marketplaceListMyProviderProposals,
   marketplaceAdminProviderProposals, marketplaceAdminDecideProviderProposal,
   marketplaceAdminListLinkRules, marketplaceAdminCreateLinkRule,
-  directoryCreateReferral, directoryMyReferrals, directoryUpdateReferral,
+  directoryCreateReferral, directoryMyReferrals, directoryUpdateReferral, directoryArchiveReferral,
   directoryCreateListing, directoryUpdateListing, directoryAdminQueue, directoryAdminDecision,
 } from "./auth.js";
 import "./style.css";
@@ -464,6 +464,18 @@ function App() {
     );
     if (result?.ok) await refreshMyDirectoryReferrals();
   }
+  async function archiveDirectoryReferral(referralId) {
+    if (!window.confirm("Usunąć polecenie z Twojej listy? Zostanie zarchiwizowane, a powiązane ogłoszenie na Giełdzie zamknięte. Historia wymian pozostanie zachowana.")) return;
+    const result = await task(
+      () => directoryArchiveReferral(referralId),
+      "Polecenie zostało usunięte z Twojej listy i zarchiwizowane."
+    );
+    if (result?.ok) {
+      await refreshMyDirectoryReferrals();
+      await refreshMyOffers();
+      await refreshOffers();
+    }
+  }
   async function saveExchangeListing(event) {
     event.preventDefault();
     if (!listingEditor) return;
@@ -766,7 +778,8 @@ function App() {
         {filteredMyReferralItems.length ? <div className="exchange-list my-referral-list">{filteredMyReferralItems.map(item => item.source === "catalog" ? <article className="exchange-card my-referral-card" key={"catalog-" + item.id}>
           <div className="exchange-main"><div><span className="exchange-role">KATALOG · {item.provider} · {item.market}</span><h3>{item.title}</h3><p>{item.viewsCount} wyświetleń{item.moderationNote ? " · " + item.moderationNote : ""}</p></div><span className={"exchange-status status-" + item.status}>{({pending_review:"Weryfikacja",published:"Opublikowany",paused:"Wstrzymany",rejected:"Odrzucony"})[item.status] || item.status}</span></div>
           <div className="exchange-actions">
-            {item.status === "published" && <button className="outline-button" disabled={busy} onClick={() => updateDirectoryReferral(item.id,"paused")}>Wstrzymaj w Katalogu</button>}
+            {item.status === "published" && <button className="outline-button" disabled={busy} onClick={() => updateDirectoryReferral(item.id,"paused")}>Wstrzymaj</button>}
+            {item.status !== "archived" && <button type="button" className="danger-button" disabled={busy} onClick={() => archiveDirectoryReferral(item.id)}>Usuń</button>}
             {["paused","rejected"].includes(item.status) && <button disabled={busy} onClick={() => updateDirectoryReferral(item.id,"pending_review")}>Wyślij ponownie</button>}
             {item.referralEntryId && ["verified","legacy_moderated"].includes(item.validationStatus) && item.catalogStatus === "published" && <>
               <button type="button" disabled={busy} onClick={() => setListingEditor({
