@@ -10,6 +10,8 @@ on:
       - "migrations/021_canonical_referral_lifecycle.sql"
       - "packages/simulation-engine/src/referral-link-validator.ts"
       - "tests/referral-link-validator.test.ts"
+      - "tests/public-referral-directory-api.test.ts"
+      - "tests/public-referral-directory-security.test.ts"
       - "tests/postgres.integration.test.ts"
       - "packages/auth-smoke-test/**"
       - "packages/simulation-engine/**"
