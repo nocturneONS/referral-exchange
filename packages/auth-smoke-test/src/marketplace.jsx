@@ -723,9 +723,8 @@ function App() {
       </div>}
 
       {activeTab === "my-referrals" && <div className="market-section my-referrals-page">
-        <div className="my-referrals-heading">
-          <div><p className="market-kicker">MOJA BAZA // REFERRALE</p><h2>Moje <em>polecenia</em></h2><p>Zarządzaj swoimi referralami, dodanymi do Katalogu i wystawionymi na Giełdzie.</p></div>
-          <div className="my-referrals-quick-actions"><button className="outline-button" onClick={() => beginReferralFlow("directory")}>＋ Dodaj do katalogu</button><button onClick={() => beginReferralFlow("exchange")}>⇄ Wystaw na giełdę</button></div>
+        <div className="my-referrals-heading"><div className="my-referrals-heading-copy">
+          <div><p className="market-kicker">MOJA BAZA // REFERRALE</p><h2>Moje <em>polecenia</em></h2><p>Zarządzaj swoimi referralami, dodanymi do Katalogu i wystawionymi na Giełdzie.</p></div></div>
         </div>
         <div className="my-referral-stats">
           <div className="my-referral-stat stat-total"><span>▤</span><b>{myReferralItems.length}</b><small>Wszystkie polecenia</small></div>
