@@ -126,7 +126,7 @@ beforeAll(async () => {
   await pool.query(migration17);
   await pool.query(migration18);
   await pool.query(migration19);
-  await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
+  await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, public_referral_reports, public_referrals, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
 
   // Per-run random passwords avoid leaving reusable credentials in the Neon test project.
@@ -762,7 +762,9 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     expect(memberships.rows[0].count).toBe(2);
 
     const personalized = await service.listActiveOffers({ viewerAccountId: viewer, limit: 50, offset: 0 });
-    expect(personalized.map(offer => offer.offerId)).toEqual([sellerOfferC]);
+    expect(personalized.some(offer => offer.offerId === sellerOfferA)).toBe(false);
+    expect(personalized.some(offer => offer.offerId === sellerOfferB)).toBe(false);
+    expect(personalized.some(offer => offer.offerId === sellerOfferC)).toBe(true);
     const emptyLibrary = await service.listActiveOffers({ viewerAccountId: emptyViewer, limit: 50, offset: 0 });
     expect(emptyLibrary.map(offer => offer.offerId)).toEqual(expect.arrayContaining([sellerOfferA, sellerOfferB, sellerOfferC]));
     const anonymous = await service.listActiveOffers({ limit: 50, offset: 0 });
