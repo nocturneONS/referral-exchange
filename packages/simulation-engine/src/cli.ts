@@ -50,15 +50,31 @@ if (args.has("sl6-robustness")) {
       totalUsers: numberArg("users", 500), foundingUsers: numberArg("founding", 25),
       exchangeCount: numberArg("exchanges", 1200), scenario,
     });
-    return { scenario, source, report: buildSl6RobustnessReport(source.observableProfiles, source.analystOracle, { generatedAt: asOf }) };
+    if (scenario === "organic_control") {
+      const organicSubjects = source.analystOracle.filter(row => row.cohort === "organic_control").length;
+      if (organicSubjects !== source.accountCount || source.analystOracle.some(row => row.cohort === "coordinated_abuse")) {
+        throw new Error("Organic baseline must contain only organic_control subjects");
+      }
+      return { scenario, source, report: null, baseline: {
+        accountCount: source.accountCount,
+        exchangeCount: source.exchangeCount,
+        organicControlSubjects: organicSubjects,
+        evidenceRecordCount: source.evidenceRecordCount,
+      } };
+    }
+    const report = buildSl6RobustnessReport(source.observableProfiles, source.analystOracle, { generatedAt: asOf });
+    if (report.baselineAttackSubjects < 1 || report.organicControlSubjects < 1) {
+      throw new Error(`SL6 scenario ${scenario} is missing attack or matched organic control subjects`);
+    }
+    return { scenario, source, report, baseline: null };
   });
   const campaign = {
     runId, generatedAt: new Date(asOf).toISOString(),
     mode: "seven-scenario-robustness-matrix",
-    scenarios: reports.map(({ scenario, source, report }) => ({
+    scenarios: reports.map(({ scenario, source, report, baseline }) => ({
       scenario, accounts: source.accountCount, exchanges: source.exchangeCount,
       attackExchanges: source.attackExchangeCount, matchedOrganicControls: source.controlExchangeCount,
-      evidenceRecords: source.evidenceRecordCount, report,
+      evidenceRecords: source.evidenceRecordCount, report, baseline,
     })),
   };
   const markdown = [
@@ -68,22 +84,35 @@ if (args.has("sl6-robustness")) {
     `- Synthetic accounts per scenario: ${numberArg("users", 500)}`,
     `- Attack exchanges per adversarial scenario: ${numberArg("exchanges", 1200)}`,
     "",
-    ...reports.flatMap(({ scenario, report }) => [
-      `## ${scenario}`, "",
-      `- Baseline coordinated subjects: ${report.baselineAttackSubjects}`,
-      `- Organic control subjects: ${report.organicControlSubjects}`,
-      `- Camouflaged attack subjects: ${report.camouflagedAttackSubjects}`,
-      `- Legitimate recurring-pair counterfactuals: ${report.legitimateRecurringPairControls}`,
-      `- Cross-cohort identical fingerprint groups: ${report.crossCohortIdenticalFingerprintGroups}`,
-      "",
-      "| Min completed | Max counterparties | Min concentration | Baseline recall | Camouflaged recall | Benign false-positive rate |",
-      "|---:|---:|---:|---:|---:|---:|",
-      ...report.thresholds.map(row => `| ${row.minCompleted} | ${row.maxCounterparties} | ${row.minConcentration.toFixed(2)} | ${(row.baselineRecall ?? 0).toFixed(3)} | ${(row.camouflagedRecall ?? 0).toFixed(3)} | ${(row.benignFalsePositiveRate ?? 0).toFixed(3)} |`),
-      "",
-      ...report.interpretation.map(row => `- ${row}`), "",
-    ]),
+    ...reports.flatMap(({ scenario, report, baseline }) => {
+      if (scenario === "organic_control" && baseline) return [
+        "## organic_control — pure baseline", "",
+        `- Accounts: ${baseline.accountCount}`,
+        `- Exchanges: ${baseline.exchangeCount}`,
+        `- Organic control subjects: ${baseline.organicControlSubjects}`,
+        `- Evidence records: ${baseline.evidenceRecordCount}`,
+        "- No coordinated-abuse cohort is expected in this scenario.",
+        "",
+      ];
+      if (!report) throw new Error(`Missing SL6 report for adversarial scenario ${scenario}`);
+      return [
+        `## ${scenario}`, "",
+        `- Baseline coordinated subjects: ${report.baselineAttackSubjects}`,
+        `- Organic control subjects: ${report.organicControlSubjects}`,
+        `- Camouflaged attack subjects: ${report.camouflagedAttackSubjects}`,
+        `- Legitimate recurring-pair counterfactuals: ${report.legitimateRecurringPairControls}`,
+        `- Cross-cohort identical fingerprint groups: ${report.crossCohortIdenticalFingerprintGroups}`,
+        "",
+        "| Min completed | Max counterparties | Min concentration | Baseline recall | Camouflaged recall | Benign false-positive rate |",
+        "|---:|---:|---:|---:|---:|---:|",
+        ...report.thresholds.map(row => `| ${row.minCompleted} | ${row.maxCounterparties} | ${row.minConcentration.toFixed(2)} | ${(row.baselineRecall ?? 0).toFixed(3)} | ${(row.camouflagedRecall ?? 0).toFixed(3)} | ${(row.benignFalsePositiveRate ?? 0).toFixed(3)} |`),
+        "",
+        ...report.interpretation.map(row => `- ${row}`), "",
+      ];
+    }),
     "## Safety and limitations", "",
     "- Synthetic local-only research; no Neon, auth, Marketplace or provider integration.",
+    "- The pure organic baseline is reported separately and is not relabeled as an attack cohort.",
     "- Thresholds are probes, not a validated classifier or production policy.",
     "- Identical observable histories cannot establish intent.",
     "",
@@ -92,12 +121,15 @@ if (args.has("sl6-robustness")) {
   await writeFile(resolve(outputDir, `${runId}.sl6-robustness.md`), markdown, "utf8");
   process.stdout.write(JSON.stringify({
     runId,
-    scenarios: reports.map(({ scenario, report }) => ({
-      scenario, baselineAttackSubjects: report.baselineAttackSubjects,
-      camouflagedAttackSubjects: report.camouflagedAttackSubjects,
-      recurringPairControls: report.legitimateRecurringPairControls,
-      fingerprintCollisions: report.crossCohortIdenticalFingerprintGroups,
-      thresholds: report.thresholds,
+    scenarios: reports.map(({ scenario, report, baseline }) => scenario === "organic_control" ? ({
+      scenario, baseline: true, organicControlSubjects: baseline!.organicControlSubjects,
+    }) : ({
+      scenario,
+      baselineAttackSubjects: report!.baselineAttackSubjects,
+      camouflagedAttackSubjects: report!.camouflagedAttackSubjects,
+      recurringPairControls: report!.legitimateRecurringPairControls,
+      fingerprintCollisions: report!.crossCohortIdenticalFingerprintGroups,
+      thresholds: report!.thresholds,
     })),
   }, null, 2) + "\n");
 } else if (args.has("evidence-matrix") || args.has("evidence-scenario")) {

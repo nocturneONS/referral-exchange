@@ -41,7 +41,35 @@ export * from "./hmac-authenticator.js";
 export * from "./postgres-evidence-nonce-store.js";
 export * from "./postgres-outbox-worker.js";
 export * from "./postgres-marketplace-service.js";
+export * from "./referral-link-validator.js";
+
+export * from "./marketplace-authenticator.js";
+export * from "./marketplace-http-api.js";
+export * from "./provider-callback-http-api.js";
+
+export * from "./neon-better-authenticator.js";
+export * from "./postgres-provider-subject-resolver.js";
+export * from "./provider-normalizer-registry.js";
+
+export {
+  SIMULATION_LAB_VERSION,
+  validateSimulationRunConfig,
+  createSimulationRunManifest,
+  transitionSimulationRun,
+  isTerminalSimulationRunStatus,
+} from "./simulation-run-manifest.js";
+export type {
+  SimulationRunStatus,
+  SimulationEnvironment,
+  SimulationRunConfig as SimulationLabRunConfig,
+  SimulationRunManifest,
+} from "./simulation-run-manifest.js";
+
+export * from "./local-simulation-lab.js";
+
+export * from "./local-marketplace-journey.js";
 
 export * from "./sl4-trust-evaluation.js";
+
 export * from "./scenario-evidence-evaluation.js";
 export * from "./sl6-robustness-evaluation.js";

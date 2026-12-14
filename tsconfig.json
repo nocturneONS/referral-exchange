@@ -6,6 +6,7 @@
   "include": [
     "packages/**/*.ts",
     "tests/**/*.ts",
-    "vitest.config.ts"
+    "vitest.config.ts",
+    "scripts/**/*.ts"
   ]
 }

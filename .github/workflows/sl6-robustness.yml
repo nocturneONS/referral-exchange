@@ -48,6 +48,7 @@ jobs:
           node-version: 24
       - run: npm install
       - run: npm test
+      - run: npx vitest run tests/sl6-robustness-evaluation.test.ts
       - run: npm run typecheck
       - run: npm run build
       - name: Run seven-scenario SL6 robustness matrix

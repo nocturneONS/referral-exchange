@@ -11,17 +11,20 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
-    "simulate": "tsx packages/simulation-engine/src/cli.ts"
+    "simulate": "tsx packages/simulation-engine/src/cli.ts",
+    "provision:provider-mapping": "tsx scripts/provision-provider-subject-mapping.ts",
+    "revoke:provider-mapping": "tsx scripts/revoke-provider-subject-mapping.ts"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "tsx": "^4.20.0",
     "typescript": "^5.9.0",
-    "vitest": "^3.2.0",
-    "pg": "^8.16.3",
+    "vitest": "^4.1.12",
     "@types/pg": "^8.15.5"
   },
   "dependencies": {
-    "zod": "^4.1.0"
+    "zod": "^4.1.0",
+    "jose": "^6.1.0",
+    "pg": "^8.16.3"
   }
 }
