@@ -177,6 +177,14 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         JOIN referral_providers p ON p.provider_id = r.provider_id AND p.status = 'active'
         JOIN program_market_variants v ON v.variant_id = r.market_variant_id AND v.status = 'active'
         WHERE r.status = 'published'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM referral_entry_sources source
+            JOIN referral_entries canonical ON canonical.referral_entry_id=source.referral_entry_id
+            WHERE source.source_type='public_referrals'
+              AND source.source_record_id=r.referral_id
+              AND (canonical.archived_at IS NOT NULL OR canonical.catalog_status <> 'published')
+          )
           AND ($1 = '' OR to_tsvector('simple', r.title || ' ' || r.category || ' ' || r.description || ' ' || p.display_name) @@ plainto_tsquery('simple', $1))
           AND ($2 = '' OR v.country_code = $2)
           AND ($3 = '' OR p.provider_key = $3)
@@ -213,6 +221,14 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         FROM public_referrals r JOIN referral_providers p ON p.provider_id=r.provider_id
         JOIN program_market_variants v ON v.variant_id=r.market_variant_id
         WHERE r.referral_id=$1 AND r.status='published' AND p.status='active' AND v.status='active'
+          AND NOT EXISTS (
+            SELECT 1
+            FROM referral_entry_sources source
+            JOIN referral_entries canonical ON canonical.referral_entry_id=source.referral_entry_id
+            WHERE source.source_type='public_referrals'
+              AND source.source_record_id=r.referral_id
+              AND (canonical.archived_at IS NOT NULL OR canonical.catalog_status <> 'published')
+          )
           AND ($2::uuid IS NULL OR NOT EXISTS (
             SELECT 1 FROM account_referral_provider_memberships mine
             WHERE mine.account_id = $2::uuid AND mine.provider_id = p.provider_id
