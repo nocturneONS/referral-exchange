@@ -560,6 +560,7 @@ function App() {
           {avatarOpen && <div className="nav-popover avatar-menu">
             <div className="avatar-menu-identity"><b>{user.name || "Twoje konto"}</b><small>{user.email}</small></div>
             <button type="button" onClick={() => { setActiveTab("my-referrals"); setAvatarOpen(false); refreshMyOffers().catch(e => setError(e.message)); refreshMyDirectoryReferrals().catch(e => setError(e.message)); }}>Moje polecenia</button>
+            <button type="button" onClick={() => { setActiveTab("propose-provider"); setAvatarOpen(false); refreshMyProviderProposals().catch(e => setError(e.message)); }}>Moje zgłoszenia dostawców</button>
             <button type="button" onClick={() => { setActiveTab("activity"); setAvatarOpen(false); }}>Moje wymiany</button>
             {adminAccess && <>
               <button type="button" onClick={() => { setActiveTab("provider-admin"); setAvatarOpen(false); refreshAdminProviderProposals().catch(e => setError(e.message)); }}>Propozycje dostawców</button>
@@ -695,11 +696,8 @@ function App() {
       </div>}
 
       {activeTab === "propose-provider" && <div className="market-section provider-proposal-page">
-        <div className="section-heading"><div><p className="market-kicker">ZGŁOSZENIE DO KATALOGU</p><h2>Zaproponuj innego <em>dostawcę</em></h2><p>Dodaj markę, której brakuje w katalogu. Zgłoszenie trafi do administracji i nie opublikuje automatycznie Twojego referrala.</p></div><button type="button" className="outline-button" onClick={()=>setActiveTab("providers")}>← Wróć do dostawców</button></div>
+        <div className="section-heading provider-proposal-heading"><div><h2>Zaproponuj innego <em>dostawcę</em></h2><p>Dodaj markę, której brakuje w katalogu. Zgłoszenie trafi do administracji i nie opublikuje automatycznie Twojego referrala.</p></div></div>
         <div className="provider-proposal-layout">
-        <div className="provider-proposal-intro"><div className="security-note"><b>Ważne</b><span>Nie podawaj tutaj własnego linku ani kodu polecającego. Zgłoszenie służy wyłącznie do uzupełnienia katalogu dostawców.</span></div>
-          <h3>Moje zgłoszenia</h3>{myProviderProposals.length ? myProviderProposals.map(p=><div className="provider-program-line" key={p.proposalId}><b>{p.providerName} · {p.programName}</b><small>{({pending_review:"Oczekuje na weryfikację",needs_changes:"Wymaga uzupełnienia",approved:"Zatwierdzono",rejected:"Odrzucono"})[p.status] || p.status}</small>{p.reviewNote && <p>{p.reviewNote}</p>}</div>) : <p>Nie wysłano jeszcze żadnej propozycji.</p>}
-        </div>
         <form className="market-form create-card provider-proposal-form" onSubmit={submitProviderProposal}>
           <label>Nazwa dostawcy / marki<input required minLength="2" maxLength="160" value={providerProposalForm.providerName} onChange={e=>setProviderProposalForm({...providerProposalForm,providerName:e.target.value})}/></label>
           <label className="proposal-field-icon"><span aria-hidden="true">▦</span><div>Kategoria działalności *<select required value={providerProposalForm.providerCategory} onChange={e=>setProviderProposalForm({...providerProposalForm,providerCategory:e.target.value})}><option value="">Wybierz kategorię</option>{["Finanse","Kryptowaluty","Trading","E-commerce","Telekomunikacja","SaaS / Technologia","Podróże","Gaming","Inne"].map(c=><option key={c} value={c}>{c}</option>)}</select></div></label>
@@ -719,7 +717,6 @@ function App() {
         </form>
         </div>
       </div>}
-
 
       {activeTab === "my-referrals" && <div className="market-section my-referrals-page">
         <div className="my-referrals-heading">
