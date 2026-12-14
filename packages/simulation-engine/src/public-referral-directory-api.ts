@@ -115,7 +115,6 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         path === "/v1/admin/directory" || path.startsWith("/v1/admin/directory/"))) return null;
   try {
     if (request.method === "GET" && path === "/v1/directory/referrals") {
-      const viewer = await optionalIdentityFor(request, deps);
       const limit = pageNumber(url, "limit", 20, 50);
       const offset = pageNumber(url, "offset", 0, 10000);
       const q = (url.searchParams.get("q") || "").trim();
@@ -126,6 +125,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
       if (provider.length > 80 || /[\u0000-\u001F\u007F]/.test(provider)) throw new DirectoryError(400, "provider is invalid or too long");
       const category = (url.searchParams.get("category") || "").trim();
       if (category.length > 60 || /[\u0000-\u001F\u007F]/.test(category)) throw new DirectoryError(400, "category is invalid or too long");
+      const viewer = await optionalIdentityFor(request, deps);
       const result = await deps.db.query(`
         SELECT r.referral_id AS "referralId", r.title, r.category, r.description, r.status,
                r.views_count AS "viewsCount", r.clicks_count AS "clicksCount",
