@@ -17,8 +17,8 @@ function ids(body,key,idField) {
 function disjoint(a,b) { return [...a].every(x=>!b.has(x)); }
 
 const browser=await chromium.launch({headless:true});
+const bots={};
 try {
-  const bots={};
   for (const role of ["owner","requester"]) {
     const context=await browser.newContext();
     const page=await context.newPage();
