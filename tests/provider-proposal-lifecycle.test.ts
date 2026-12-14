@@ -139,6 +139,41 @@ describe("provider proposal lifecycle", () => {
     )).toBe(true);
   });
 
+
+  it("approves a proposal into provider, program and market catalog records exactly once", async () => {
+    const providerId = "44444444-4444-4444-8444-444444444444";
+    const programId = "55555555-5555-4555-8555-555555555555";
+    const query = vi.fn(async (sql: string, _values?: unknown[]) => {
+      if (sql.includes("SELECT submitter_account_id")) return { rows: [{
+        submitter_account_id: accountId, proposed_provider_name: "Synthetic Partner",
+        provider_category: "retail", official_website: "https://synthetic-partner.example/",
+        proposed_program_name: "Synthetic Rewards", country_codes: ["PL"],
+        reward_details: [{
+          countryCode: "PL", locale: "pl-PL", currency: "PLN",
+          rewardType: "percentage", rewardValue: "10", rewardDescription: "10% reward",
+        }],
+        eligibility_and_conditions: "New customers only.", terms_url: null, status: "pending_review",
+      }] };
+      if (sql.includes("INSERT INTO referral_providers")) return { rows: [{ provider_id: providerId }] };
+      if (sql.includes("SELECT program_id FROM referral_programs")) return { rows: [] };
+      if (sql.includes("INSERT INTO referral_programs")) return { rows: [{ program_id: programId }] };
+      return { rows: [] };
+    });
+    const pool = poolWithQuery(query);
+    const service = new PostgresProviderCatalogService(pool as never);
+    await expect(service.decideProposal({
+      actorAccountId: "33333333-3333-4333-8333-333333333333",
+      proposalId, decision: "approve", note: "Verified synthetic provider.",
+    })).resolves.toEqual({ proposalId, providerId });
+
+    expect(query.mock.calls.filter(([sql]) => sql.includes("INSERT INTO referral_providers"))).toHaveLength(1);
+    expect(query.mock.calls.filter(([sql]) => sql.includes("INSERT INTO referral_programs"))).toHaveLength(1);
+    expect(query.mock.calls.filter(([sql]) => sql.includes("INSERT INTO program_market_variants"))).toHaveLength(1);
+    expect(query.mock.calls.some(([sql]) => sql.includes("UPDATE provider_proposals"))).toBe(true);
+    expect(query.mock.calls.some(([sql]) => sql.includes("INSERT INTO provider_proposal_audit_log"))).toBe(true);
+    expect(query).toHaveBeenCalledWith("COMMIT");
+  });
+
   it("refuses to decide a proposal outside the review queue and rolls back", async () => {
     const query = vi.fn(async (sql: string, _values?: unknown[]) => {
       if (sql.includes("SELECT submitter_account_id")) return { rows: [{
