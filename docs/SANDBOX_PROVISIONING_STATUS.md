@@ -27,7 +27,7 @@ This is a new synthetic-only project. The legacy `referral-exchange-test` projec
 - No synthetic Neon Auth users or Marketplace application accounts have been created. The available Neon Auth user-provisioning action creates passwordless users; these are not treated as usable test accounts.
 - No Hyperdrive configuration has been created. The dedicated DB login exists, but its connection credential has not been installed in Cloudflare.
 - No Cloudflare Worker has been deployed. The repository deployment gate remains disabled.
-- No production resource, database, domain, or deployment was changed.
+- No production resource, database, domain, or deployment was changed. The existing legacy test Worker and its Hyperdrive config were read-only inspected and left untouched.
 
 ## Next safe steps
 
