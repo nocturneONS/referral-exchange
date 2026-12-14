@@ -246,7 +246,7 @@ function App() {
       const matchesFilter = myReferralFilter === "all"
         || (myReferralFilter === "catalog" && item.source === "catalog")
         || (myReferralFilter === "exchange" && (item.source === "exchange" || item.listingStatus === "active"))
-        || (myReferralFilter === "drafts" && ["draft", "pending_review"].includes(status));
+        || (myReferralFilter === "drafts" && status === "draft");
       const matchesSearch = !term || [item.provider, item.market, item.title, item.description].join(" ").toLowerCase().includes(term);
       return matchesFilter && matchesSearch;
     }).sort((a,b) => myReferralSort === "oldest"
