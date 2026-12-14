@@ -17,10 +17,7 @@ A new Neon project was provisioned specifically for this test environment:
 - Auth URL: `https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth`
 - JWKS URL: `https://ep-lively-paper-bd3xus96.neonauth.c-8.us-east-2.aws.neon.tech/referral_exchange_test/auth/.well-known/jwks.json`
 
-This is a newly created project, not a branch or copy of production. Its
-application schema migrations, least-privilege runtime role, platform event
-source, and synthetic auth users have **not** yet been provisioned. Do not
-deploy the Worker until those steps have been completed and verified.
+This is a newly created project, not a branch or copy of production. All repository migrations (001–023), the least-privilege runtime group and LOGIN role, and the platform event source are provisioned. The LOGIN role has been verified against the database privilege boundary. Synthetic Neon Auth users, application test accounts, and Hyperdrive are still outstanding. Do not deploy the Worker until connectivity and usable test identities have been completed and verified.
 
 The existing `referral-exchange-test` Neon project is separate and its E2E
 branch was forked from production. It contains production-derived data and is
@@ -98,15 +95,12 @@ protection when a required binding is absent.
 
 Do not deploy or expose the Marketplace API until all of these are complete:
 
-1. Apply the repository migrations to the new synthetic-only Neon project.
-2. Create the dedicated `referral_exchange_marketplace_runtime` NOLOGIN role,
-   then a LOGIN role with only the required grants; never use an owner role.
-3. Create a new Hyperdrive config against only this database and login role.
-4. Create the platform event source and seed synthetic-only records.
-5. Create test identities and verify real Neon-issued JWTs server-side.
-6. Confirm the Worker and Hyperdrive resource names do not already exist.
-7. Set the repository variables listed below and obtain separate explicit
-   approval before deploying a publicly reachable API.
+1. Migrations 001–023, the `referral_exchange_marketplace_runtime` NOLOGIN group, a dedicated LOGIN role and the platform event source are already provisioned on the sandbox.
+2. Create a new Hyperdrive config against only this database and LOGIN role.
+3. Create usable test identities through Neon Auth and verify real Neon-issued JWTs server-side. The current Neon user-provisioning action creates passwordless users and is not sufficient for this step.
+4. Seed synthetic-only Marketplace records and test admin, owner, requester, second bot and outsider authorization paths.
+5. Confirm the Worker and Hyperdrive resource names do not already exist.
+6. Set the repository variables listed below and obtain separate explicit approval before deploying a publicly reachable API.
 
 The GitHub Actions deploy workflow is manual-only and main-only. It also
 requires the repository variable `REFERRAL_EXCHANGE_E2E_DEPLOY_ENABLED=true`;
