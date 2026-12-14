@@ -104,6 +104,10 @@ beforeAll(async () => {
   const migration14 = await readFile(new URL("../migrations/014_abuse_admin_console.sql", import.meta.url), "utf8");
   const migration15 = await readFile(new URL("../migrations/015_provider_catalog_and_proposals.sql", import.meta.url), "utf8");
   const migration16 = await readFile(new URL("../migrations/016_provider_proposal_program_name.sql", import.meta.url), "utf8");
+  const migration16Directory = await readFile(new URL("../migrations/016_public_referral_directory.sql", import.meta.url), "utf8");
+  const migration17 = await readFile(new URL("../migrations/017_grant_runtime_program_insert.sql", import.meta.url), "utf8");
+  const migration18 = await readFile(new URL("../migrations/018_fix_runtime_catalog_and_offer_read_grants.sql", import.meta.url), "utf8");
+  const migration19 = await readFile(new URL("../migrations/019_my_referrals_provider_memberships.sql", import.meta.url), "utf8");
   await pool.query(migration1);
   await pool.query(migration2);
   await pool.query(migration3);
@@ -118,6 +122,10 @@ beforeAll(async () => {
   await pool.query(migration14);
   await pool.query(migration15);
   await pool.query(migration16);
+  await pool.query(migration16Directory);
+  await pool.query(migration17);
+  await pool.query(migration18);
+  await pool.query(migration19);
   await pool.query(`TRUNCATE marketplace_command_idempotency, referral_attributions, exchange_event_links, exchanges, referral_offers, referral_programs, accounts, event_outbox, event_lineage, event_ledger, evidence_delivery_nonces,
     evidence_source_event_permissions, evidence_source_registry RESTART IDENTITY CASCADE`);
 
@@ -686,6 +694,79 @@ describeIfDatabase("PostgreSQL 17 integration: event ledger, nonce claims and ou
     await assertDenied("DELETE FROM referral_offers WHERE offer_id = $1::uuid", [offerId]);
     await assertDenied("SELECT * FROM event_outbox WHERE event_id = $1::uuid", [evidence.event.eventId]);
     await assertDenied("UPDATE event_outbox SET topic = 'changed' WHERE event_id = $1::uuid", [evidence.event.eventId]);
+  });
+
+  it("excludes every provider already present in My Referrals across legacy referral sources", async () => {
+    const suffix = randomUUID().replaceAll("-", "").slice(0, 12);
+    const platformSource = "my-referrals-filter-" + suffix;
+    await provisionPlatformSource(platformSource, [
+      "account.created", "referral_offer.created", "referral_offer.published",
+    ]);
+    const service = new PostgresMarketplaceService({ pool: pg, platformSourceId: platformSource });
+    const viewer = await service.provisionAccount({
+      authProvider: "my-referrals-test", verifiedSubjectId: "viewer-" + suffix,
+      handle: "myref_view_" + suffix, displayName: "My Referrals viewer",
+    });
+    const seller = await service.provisionAccount({
+      authProvider: "my-referrals-test", verifiedSubjectId: "seller-" + suffix,
+      handle: "myref_sell_" + suffix, displayName: "Offer owner",
+    });
+    const emptyViewer = await service.provisionAccount({
+      authProvider: "my-referrals-test", verifiedSubjectId: "empty-" + suffix,
+      handle: "myref_empty_" + suffix, displayName: "Empty My Referrals",
+    });
+
+    const programA = await createTestProgram("myref-provider-a-" + suffix, "program-a-" + suffix, "Provider A");
+    const programB = await createTestProgram("myref-provider-b-" + suffix, "program-b-" + suffix, "Provider B");
+    const programC = await createTestProgram("myref-provider-c-" + suffix, "program-c-" + suffix, "Provider C");
+    const variantA = await createTestMarketVariant(programA);
+    const variantB = await createTestMarketVariant(programB);
+    const variantC = await createTestMarketVariant(programC);
+
+    // A draft in My Referrals counts as membership and excludes all offers for provider A.
+    await service.createOffer({
+      actorAccountId: viewer, idempotencyKey: "myref-own-a-" + suffix,
+      programId: programA, marketVariantId: variantA, title: "My Provider A referral",
+    });
+    // Existing public-directory entries also count until the old write path is retired.
+    const providerB = await pool!.query("SELECT provider_id FROM referral_programs WHERE program_id=$1::uuid", [programB]);
+    await pool!.query(
+      "INSERT INTO public_referrals (owner_account_id, provider_id, market_variant_id, title, category, description, referral_url_ciphertext, encryption_key_ref, status) " +
+      "VALUES ($1::uuid, $2::uuid, $3::uuid, 'My Provider B referral', 'Finanse', '', $4::bytea, 'kms://integration/my-referrals', 'pending_review')",
+      [viewer, providerB.rows[0].provider_id, variantB, Buffer.from("encrypted-test-secret")],
+    );
+
+    const sellerOfferA = await service.createOffer({
+      actorAccountId: seller, idempotencyKey: "myref-seller-a-" + suffix,
+      programId: programA, marketVariantId: variantA, title: "Seller offer A",
+    });
+    const sellerOfferB = await service.createOffer({
+      actorAccountId: seller, idempotencyKey: "myref-seller-b-" + suffix,
+      programId: programB, marketVariantId: variantB, title: "Seller offer B",
+    });
+    const sellerOfferC = await service.createOffer({
+      actorAccountId: seller, idempotencyKey: "myref-seller-c-" + suffix,
+      programId: programC, marketVariantId: variantC, title: "Seller offer C",
+    });
+    for (const [offerId, key] of [[sellerOfferA, "a"], [sellerOfferB, "b"], [sellerOfferC, "c"]] as const) {
+      await service.publishOffer({
+        actorAccountId: seller, idempotencyKey: "myref-publish-" + key + "-" + suffix,
+        entityId: offerId,
+      });
+    }
+
+    const memberships = await pool!.query(
+      "SELECT count(*)::int AS count FROM account_referral_provider_memberships WHERE account_id=$1::uuid",
+      [viewer],
+    );
+    expect(memberships.rows[0].count).toBe(2);
+
+    const personalized = await service.listActiveOffers({ viewerAccountId: viewer, limit: 50, offset: 0 });
+    expect(personalized.map(offer => offer.offerId)).toEqual([sellerOfferC]);
+    const emptyLibrary = await service.listActiveOffers({ viewerAccountId: emptyViewer, limit: 50, offset: 0 });
+    expect(emptyLibrary.map(offer => offer.offerId)).toEqual(expect.arrayContaining([sellerOfferA, sellerOfferB, sellerOfferC]));
+    const anonymous = await service.listActiveOffers({ limit: 50, offset: 0 });
+    expect(anonymous.map(offer => offer.offerId)).toEqual(expect.arrayContaining([sellerOfferA, sellerOfferB, sellerOfferC]));
   });
 
   it("keeps provider proposals private until admin approval, then exposes only approved variants for offers", async () => {
