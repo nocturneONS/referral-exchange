@@ -28,6 +28,7 @@ export interface ReferralExchangeWorkerEnv {
   REFERRAL_EXCHANGE_ENCRYPTION_KEY?: CryptoKey;
   /** Optional HMAC pepper; raw IP addresses are never persisted. */
   ABUSE_SIGNAL_HMAC_SECRET?: string;
+  WORKER_SERVICE_NAME?: string;
 }
 
 const ALLOWED_BROWSER_ORIGIN = "https://nocturneons.github.io";
@@ -218,7 +219,7 @@ export default {
       return createPreflightResponse(request);
     }
     if (request.method === "GET" && url.pathname === "/healthz") {
-      return withSecurityHeaders(Response.json({ status: "ok", service: "referral-exchange-sandbox-api" }, {
+      return withSecurityHeaders(Response.json({ status: "ok", service: env.WORKER_SERVICE_NAME?.trim() || "referral-exchange-api" }, {
         headers: { "cache-control": "no-store" },
       }));
     }
