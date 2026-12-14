@@ -96,6 +96,13 @@ async function identityFor(request: Request, deps: Dependencies): Promise<{ iden
   });
   return { identity, accountId };
 }
+async function optionalIdentityFor(
+  request: Request,
+  deps: Dependencies,
+): Promise<{ identity: VerifiedMarketplaceIdentity; accountId: string } | null> {
+  if (request.headers.get("authorization") === null) return null;
+  return identityFor(request, deps);
+}
 function safeUuid(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -108,6 +115,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         path === "/v1/admin/directory" || path.startsWith("/v1/admin/directory/"))) return null;
   try {
     if (request.method === "GET" && path === "/v1/directory/referrals") {
+      const viewer = await optionalIdentityFor(request, deps);
       const limit = pageNumber(url, "limit", 20, 50);
       const offset = pageNumber(url, "offset", 0, 10000);
       const q = (url.searchParams.get("q") || "").trim();
@@ -134,8 +142,12 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
           AND ($2 = '' OR v.country_code = $2)
           AND ($3 = '' OR p.provider_key = $3)
           AND ($4 = '' OR r.category = $4)
-        ORDER BY r.created_at DESC LIMIT $5 OFFSET $6`,
-        [q, country, provider, category, limit, offset]);
+          AND ($5::uuid IS NULL OR NOT EXISTS (
+            SELECT 1 FROM account_referral_provider_memberships mine
+            WHERE mine.account_id = $5::uuid AND mine.provider_id = p.provider_id
+          ))
+        ORDER BY r.created_at DESC LIMIT $6 OFFSET $7`,
+        [q, country, provider, category, viewer?.accountId ?? null, limit, offset]);
       const referrals = await Promise.all(result.rows.map(async row => {
         const { referralUrlCiphertext, referralCodeCiphertext, encryptionKeyRef, ...publicRow } = row as Record<string, any>;
         let secret: { referralUrl?: string; referralCode?: string } = {};
@@ -153,6 +165,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
     const detail = path.match(/^\/v1\/directory\/referrals\/([0-9a-f-]{36})$/i);
     if (request.method === "GET" && detail) {
       if (!safeUuid(detail[1]!)) throw new DirectoryError(400, "Invalid referral id");
+      const viewer = await optionalIdentityFor(request, deps);
       const result = await deps.db.query(`
         SELECT r.referral_id AS "referralId", r.title, r.category, r.description, r.referral_url_ciphertext AS "referralUrlCiphertext",
                r.referral_code_ciphertext AS "referralCodeCiphertext", r.encryption_key_ref AS "encryptionKeyRef",
@@ -160,7 +173,11 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
                v.country_code AS "countryCode", v.locale, v.currency
         FROM public_referrals r JOIN referral_providers p ON p.provider_id=r.provider_id
         JOIN program_market_variants v ON v.variant_id=r.market_variant_id
-        WHERE r.referral_id=$1 AND r.status='published' AND p.status='active' AND v.status='active'`, [detail[1]]);
+        WHERE r.referral_id=$1 AND r.status='published' AND p.status='active' AND v.status='active'
+          AND ($2::uuid IS NULL OR NOT EXISTS (
+            SELECT 1 FROM account_referral_provider_memberships mine
+            WHERE mine.account_id = $2::uuid AND mine.provider_id = p.provider_id
+          ))`, [detail[1], viewer?.accountId ?? null]);
       const row = result.rows[0] as Record<string, any> | undefined;
       if (!row) throw new DirectoryError(404, "Referral not found");
       await deps.db.query("UPDATE public_referrals SET views_count=views_count+1 WHERE referral_id=$1", [detail[1]]);
