@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, feature/marketplace-http-api-v1]
   workflow_dispatch:
     inputs:
       run_id:
@@ -20,6 +20,8 @@ on:
         options:
           - single
           - matrix
+          - evidence-single
+          - evidence-matrix
       scenario:
         description: "Scenario used in single mode"
         required: true
@@ -88,6 +90,32 @@ jobs:
         with:
           node-version: 24
       - run: npm install
+      - name: Audit dependencies (fail on high or critical findings)
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const audit = JSON.parse(fs.readFileSync("/tmp/npm-audit.json", "utf8"));
+            if (audit.error) {
+              console.error("npm audit could not complete:", audit.error);
+              process.exit(1);
+            }
+            const totals = audit.metadata?.vulnerabilities ?? {};
+            console.log("Dependency audit totals:", JSON.stringify(totals));
+            for (const [name, item] of Object.entries(audit.vulnerabilities ?? {})) {
+              console.log(JSON.stringify({
+                name,
+                severity: item.severity,
+                direct: item.isDirect,
+                range: item.range,
+                fixAvailable: item.fixAvailable,
+                via: item.via.map(v => typeof v === "string" ? v : { title: v.title, url: v.url, range: v.range })
+              }));
+            }
+            const blocking = Object.entries(audit.vulnerabilities ?? {})
+              .filter(([, item]) => ["high", "critical"].includes(item.severity));
+            if (blocking.length) process.exit(1);
+          '
       - run: npm test
       - name: Run reliability evidence profile regression tests
         run: npx vitest run tests/reliability-evidence.test.ts
@@ -136,7 +164,11 @@ jobs:
           --run-id=push-moderation-cohorts-${{ github.sha }}
       - name: Run experiment
         run: |
-          if [ "${{ inputs.experiment_mode || 'single' }}" = "matrix" ]; then
+          if [ "${{ inputs.experiment_mode || 'single' }}" = "evidence-matrix" ]; then
+            npm run simulate -- --evidence-matrix --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --run-id="${{ inputs.run_id || 'sl5-evidence-matrix' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
+          elif [ "${{ inputs.experiment_mode || 'single' }}" = "evidence-single" ]; then
+            npm run simulate -- --evidence-scenario="${{ inputs.scenario || 'organic_control' }}" --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --run-id="${{ inputs.run_id || 'sl5-evidence-single' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
+          elif [ "${{ inputs.experiment_mode || 'single' }}" = "matrix" ]; then
             npm run simulate -- --matrix --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --run-id="${{ inputs.run_id || 'ci-matrix' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"
           else
             npm run simulate -- --seed="${{ inputs.seed || '20261209' }}" --users="${{ inputs.users || '500' }}" --founding="${{ inputs.founding || '25' }}" --exchanges="${{ inputs.exchanges || '1200' }}" --scenario="${{ inputs.scenario || 'organic_control' }}" --run-id="${{ inputs.run_id || 'ci-smoke' }}" --as-of="${{ inputs.as_of || '2026-12-09T10:00:00.000Z' }}"

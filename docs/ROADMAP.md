@@ -67,10 +67,12 @@
 - [x] Add a server-side evidence ingestion reference contract with injected source authentication, allow-listed normalization, subject mapping, SHA-256 digesting and source-scoped idempotency tests (reference only; no real authentication/DB adapter).
 - [x] Add a PostgreSQL EventStore adapter with transaction, unique-conflict replay checks, same-subject lineage and transactional outbox (driver-agnostic contract; no live database attached).
 - [x] Add HMAC-SHA256 request authentication over exact raw body bytes, timestamp/nonce/delivery binding, constant-time signature comparison and PostgreSQL-backed replay claims (reference implementation; secret manager and live DB still required).
-- [x] Add a PostgreSQL Outbox worker with SKIP LOCKED leases, at-least-once delivery, exponential retry and dead-letter state (reference implementation; live DB and consumer still required).\n- [x] Run SQL/concurrency integration tests against ephemeral PostgreSQL 17 in CI (concurrent event replay, nonce claims, rollback, SKIP LOCKED, lease expiry, retries and dead-letter).
+- [x] Add a PostgreSQL Outbox worker with SKIP LOCKED leases, at-least-once delivery, exponential retry and dead-letter state (reference implementation; live DB and consumer still required).
+- [x] Run SQL/concurrency integration tests against ephemeral PostgreSQL 17 in CI (concurrent event replay, nonce claims, rollback, SKIP LOCKED, lease expiry, retries and dead-letter).
 - [x] Verify event ingestion, idempotent replay, nonce claims and Outbox delivery under a non-owner PostgreSQL role with restricted column-level UPDATE grants.
 - [x] Configure a dedicated Neon test-database CI job using the repository `DATABASE_URL` secret, Neon-host/TLS validation and no pull-request secret exposure.
-- [x] Validate the first Neon CI run and provider-specific migration behavior against the dedicated disposable test project (migrations 001–003; nine integration tests).
+- [x] Validate the first Neon CI run against the dedicated disposable test project (migrations 001–004; ten integration tests).
+- [x] Apply and verify migrations 005–006 on the dedicated Neon test project, including existing platform-source permission for `referral_offer.updated` and generated referral-secret presence.
 - [ ] Complete production key rotation/revocation operations and validate deployment-specific roles later.
 - [x] Specify a PostgreSQL ledger schema, transactional idempotency contract, append-only enforcement and privacy boundaries.
 - [x] Add versioned migrations for ledger, source registry, event permissions, lineage validation and outbox.
@@ -87,12 +89,23 @@
 - [x] Define and test the server-side authenticated evidence adapter contract (reference only).
 - [ ] Add versioned policy audit records and productionize source authentication, deploy the migration and wire the outbox worker.
 - [x] Add an auth-provider-neutral account provisioning method that accepts only a verified external subject (actual authentication-provider integration remains pending).
-- [ ] Add public API/auth integration, offer edit/pause/close, provider callback ingress and application DB roles.
+- [x] Add a framework-neutral authenticated marketplace HTTP command API with account identity resolved only from an injected verified identity (provider verifier and deployment remain pending).
+- [x] Select and enable Neon Managed Better Auth on the dedicated test project; require verified email for email/password sign-in.
+- [x] Implement a JWKS-backed JWT verifier with issuer, audience, expiry, required-claim and token-purpose checks plus cryptographic regression tests.
+- [x] Complete a live sign-in/token smoke test against Neon Auth and confirm actual issuer/audience/header claims (dedicated test branch; browser flow verified).
+- [x] Mount the API in the isolated Cloudflare test Worker and verify it through the browser E2E panel (not a production deployment).
+- [x] Provision the column-scoped `referral_exchange_marketplace_runtime` NOLOGIN role in the dedicated Neon test project; validate the same grants with a disposable login on an isolated Neon branch.
+- [x] Create the application login principal, grant it membership in the marketplace runtime role, and verify the app connects using that non-owner principal on the dedicated E2E branch.
+- [x] Add owner-authorized offer pause/close commands with transactional event-ledger records.
+- [x] Add public active-offer discovery and authenticated account-scoped exchange reads with bounded pagination.
+- [x] Add owner-authorized offer metadata editing with idempotent commands and event-ledger records.
+- [x] Add framework-neutral provider callback HTTP ingress with exact raw-body HMAC verification, replay protection, provider allow-lists and idempotent event ingestion.
+- [ ] Add richer cursor pagination.
 - [ ] Identity and network feature extraction.
 - [ ] Risk engine and decision explanations.
 - [ ] Versioned policy configuration and audit records.
 
-## Milestone 3 — Red Team
+## Marketplace frontend (next implementation milestone)\n- [ ] Replace the temporary auth/E2E smoke panel with a user-facing marketplace shell.\n- [ ] Add offer discovery, filters, offer detail and authenticated account navigation.\n- [ ] Add seller offer creation/editing and publish/pause/close lifecycle UI.\n- [ ] Add buyer exchange request, status tracking, accept/start/cancel/dispute actions.\n- [ ] Add requester-only referral reveal with explicit no-store handling and no secret persistence in browser storage.\n- [ ] Add loading, empty, validation and recoverable error states; responsive accessibility pass.\n- [ ] Add component/API contract tests and browser E2E coverage using isolated synthetic accounts.\n\n## Milestone 3 — Red Team
 - [x] Initial attack scenario templates.
 - [x] Deterministic scenario-only parameter sweep across strict, baseline, permissive and time-window variants.
 - [ ] Exploit-to-regression-test workflow.
@@ -111,9 +124,10 @@
 - [ ] Validate long-horizon results with expanded seeds and organic churn models.
 
 ## Milestone 6 — Production readiness
-- [ ] API and integration contracts.
+- [x] API and integration contracts for the current test implementation. Production contract review remains open.
 - [ ] Privacy, security, and abuse-operation review.
 - [ ] KYC provider due diligence and data-retention design.
 - [ ] Human moderation workflow, evidence log and appeal process.
+- [x] Derive and test a column-scoped Marketplace API runtime grant matrix with a non-owner PostgreSQL role, including denial of referral ciphertext reads/updates and administrative/ledger mutations.
 - [ ] Migration and rollout plan.
 - [ ] Documented limitations and residual risks.

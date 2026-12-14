@@ -1,0 +1,78 @@
+name: Canonical My Referrals Validation
+
+on:
+  push:
+    branches:
+      - feature/marketplace-http-api-v1
+    paths:
+      - "migrations/015_provider_catalog_and_proposals.sql"
+      - "migrations/020_canonical_my_referrals.sql"
+      - "migrations/021_canonical_referral_lifecycle.sql"
+      - "migrations/022_canonical_membership_archive_semantics.sql"
+      - "migrations/023_provider_proposal_idempotency.sql"
+      - "packages/simulation-engine/src/referral-link-validator.ts"
+      - "tests/referral-link-validator.test.ts"
+      - "tests/public-referral-directory-api.test.ts"
+      - "tests/public-referral-directory-security.test.ts"
+      - "tests/postgres.integration.test.ts"
+      - "packages/auth-smoke-test/**"
+      - "packages/simulation-engine/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/canonical-my-referrals-validation.yml"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: canonical-my-referrals-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+      - name: Unit tests
+        run: npm test
+      - name: TypeScript validation
+        run: npm run typecheck
+      - name: Build authenticated application
+        run: npm run build --workspace @referral-exchange/auth-smoke-test
+        env:
+          GITHUB_PAGES: "true"
+          VITE_BASE_PATH: /referral-exchange/e2e/
+          VITE_NEON_AUTH_URL: https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth
+          VITE_NEON_AUTH_JWKS_URL: https://ep-sweet-moon-bdehabzy.neonauth.c-8.us-east-2.aws.neon.tech/neondb/auth/.well-known/jwks.json
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate isolated Neon test database
+        run: |
+          test -n "$DATABASE_URL" || { echo "::error::Missing dedicated test DATABASE_URL"; exit 1; }
+          node --input-type=module -e '
+            const url = new URL(process.env.DATABASE_URL);
+            if (!url.hostname.endsWith(".neon.tech")) throw new Error("DATABASE_URL must point to Neon");
+            if (url.protocol !== "postgres:" && url.protocol !== "postgresql:") throw new Error("DATABASE_URL must use PostgreSQL");
+            if (url.searchParams.get("sslmode") !== "require") throw new Error("Neon connection must require TLS");
+            console.log("Validated isolated Neon host:", url.hostname);
+          '
+      - run: npm install
+      - name: Run PostgreSQL migrations and integration suite
+        run: npx vitest run tests/postgres.integration.test.ts
