@@ -540,7 +540,7 @@ export class PostgresMarketplaceService {
   }
 
 
-  async listActiveOffers(input: { programId?: string; limit?: number; offset?: number } = {}): Promise<Array<{
+  async listActiveOffers(input: { programId?: string; viewerAccountId?: string; limit?: number; offset?: number } = {}): Promise<Array<{
     offerId: string; title: string; description: string; rewardSummary: string;
     programId: string; programName: string; providerKey: string; ownerHandle: string;
     createdAt: string; publishedAt: string;
@@ -548,6 +548,7 @@ export class PostgresMarketplaceService {
     const limit = Math.max(1, Math.min(50, Math.trunc(input.limit ?? 20)));
     const offset = Math.max(0, Math.min(10_000, Math.trunc(input.offset ?? 0)));
     if (input.programId) uuid(input.programId, "programId");
+    if (input.viewerAccountId) uuid(input.viewerAccountId, "viewerAccountId");
     const client = await this.options.pool.connect();
     try {
       const result = await client.query<{
@@ -565,9 +566,13 @@ export class PostgresMarketplaceService {
            AND mv.variant_id = o.market_variant_id AND mv.status = 'active'
          JOIN accounts a ON a.account_id = o.owner_account_id AND a.account_status = 'active'
          WHERE o.offer_status = 'active' AND ($1::uuid IS NULL OR o.program_id = $1::uuid)
+           AND ($4::uuid IS NULL OR NOT EXISTS (
+             SELECT 1 FROM account_referral_provider_memberships mine
+             WHERE mine.account_id = $4::uuid AND mine.provider_id = provider.provider_id
+           ))
          ORDER BY o.published_at DESC, o.offer_id
          LIMIT $2 OFFSET $3`,
-        [input.programId ?? null, limit, offset],
+        [input.programId ?? null, limit, offset, input.viewerAccountId ?? null],
       );
       return result.rows.map(row => ({
         offerId: row.offer_id, title: row.title, description: row.description,
