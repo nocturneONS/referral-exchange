@@ -337,7 +337,7 @@ export async function handlePublicReferralDirectory(request: Request, deps: Depe
         WHERE r.owner_account_id=$1 ORDER BY r.created_at DESC LIMIT 100`, [accountId]);
       return reply(200, { data: { referrals: result.rows } });
     }
-    const listing = path.match(/^\\/v1\\/directory\\/me\\/referrals\\/([0-9a-f-]{36})\\/listing$/i);
+    const listing = path.match(/^\/v1\/directory\/me\/referrals\/([0-9a-f-]{36})\/listing$/i);
     if (listing && !safeUuid(listing[1]!)) throw new DirectoryError(400, "Invalid referral entry id");
     if (request.method === "POST" && listing) {
       const { accountId } = await identityFor(request, deps);
